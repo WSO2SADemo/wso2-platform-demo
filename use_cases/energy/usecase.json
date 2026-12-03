@@ -1,0 +1,592 @@
+{
+  "id": "energy",
+  "displayName": "Solara Energía",
+  "industry": "energy",
+  "description": "Customer/employee portals, customer + internal AI agents (OBO, MCP, RAG), guardrail lab, durable bill refunds (auto-approve ≤ €50, else ICP billing review), B2B partner orgs and wallet (VC) login, on APIM AIO, the Platform Gateway and the AI Gateway with WSO2 IS 7.4.0.",
+  "_doc": "Read by scripts/usecase/{teardown,deploy,switch,status}-usecase.sh. Lists what this use case OWNS on each product (removed by teardown, recreated by deploy.steps). Everything not listed belongs to the shared platform and is never touched. See scripts/usecase/README.md.",
+  "scaffold": {
+    "_doc": "scripts/usecase/new-usecase.py <new-id> --from energy: what to rename when this pack is copied into a new industry. brand/brandDisplay/short/typos are this pack's own spellings; external = files this use case owns outside its directory (copied INTO the new pack at the mapped path, with ../.. depth fixed); exclude = globs (relative to the pack) not copied; review = domain words reported per file afterwards (rewrite them by hand).",
+    "brand": "SolaraEnergia",
+    "brandDisplay": "Solara Energía",
+    "short": "enrg",
+    "typos": [],
+    "external": {},
+    "exclude": [
+      "README.md",
+      "TODO.md",
+      "CLEAN_CLUSTER_DEPLOYMENT.md",
+      "architecture-diagram.excalidraw",
+      "branding/login-hero.*",
+      "*-retired",
+      "scripts/test-create-llm-proxy.sh",
+      "scripts/asgardeo-authz-model.md",
+      "*.yaml_no_agent",
+      "branding/hero-prompt.json"
+    ],
+    "review": [
+      "energy",
+      "tariff",
+      "bill",
+      "reading",
+      "kWh",
+      "CUPS",
+      "supply point",
+      "solar",
+      "charger",
+      "outage",
+      "gas",
+      "electricity",
+      "bono social",
+      "SolTech",
+      "VoltCharge",
+      "soltech",
+      "voltcharge",
+      "contract",
+      "BillingReviewer",
+      "BillingFinance",
+      "Madrid",
+      "Night Saver",
+      "EV charger",
+      "EV Drive",
+      "meter reading",
+      "smart meter",
+      "meter photo"
+    ]
+  },
+  "hosts": [
+    "energy-customer.demo.choreolabs.com",
+    "energy-employee.demo.choreolabs.com",
+    "energy-guardrail.demo.choreolabs.com",
+    "energy-b2b.demo.choreolabs.com"
+  ],
+  "identity": {
+    "_doc": "WSO2 IS 7.4.0 (carbon.super). Created by setup-is-identity-resources.sh (+ setup-is-verifiable-credentials.sh for the wallet login on the customer app). Deleting an app also deletes its application-audience roles.",
+    "applications": [
+      "EnergyCustomerPortalApp",
+      "EnergyPortalApp",
+      "EnergyAgentServiceApp",
+      "EnergyInternalAgentServiceApp",
+      "EnergyGuardrailApp",
+      "EnergyB2BPortalApp",
+      "EnergyB2BProvisioner"
+    ],
+    "roles": [
+      "enrg_customer_role",
+      "enrg_employee_role",
+      "enrg_manager_role",
+      "enrg_customer_obo_role",
+      "enrg_manager_obo_role",
+      "enrg_manager_internal_obo_role",
+      "organisation_energy_agent_role",
+      "organisation_energy_internal_agent_role",
+      "organisation_energy_guardrail_agent_role",
+      "soltech_role",
+      "voltcharge_role"
+    ],
+    "agents": [
+      "Energy Agent",
+      "Internal energy agent",
+      "Energy Guardrail Agent"
+    ],
+    "groups": [
+      "enrg_customer",
+      "enrg_employee",
+      "enrg_manager"
+    ],
+    "users": [
+      "sam@gmail.com",
+      "pam@gmail.com",
+      "rami.desilva@gmail.com",
+      "emp@enrg.demo.choreolabs.com",
+      "manager@enrg.demo.choreolabs.com"
+    ],
+    "apiResources": [
+      "mcp://energy-mcp"
+    ],
+    "apimSharedScopes": [
+      "user_action",
+      "update_contract",
+      "list_contracts",
+      "energy_agent_ops"
+    ],
+    "organizations": [
+      "SolTech Instaladores",
+      "VoltCharge"
+    ],
+    "orgSwitchApp": "EnergyB2BProvisioner",
+    "credentialsKeys": {
+      "_doc": "credentials.json IdentityServer740 entries that belong to this use case (cleared by teardown, rewritten by setup-is-identity-resources.sh)",
+      "applications": [
+        "EnergyCustomerPortalApp",
+        "EnergyPortalApp",
+        "EnergyAgentServiceApp",
+        "EnergyInternalAgentServiceApp",
+        "EnergyGuardrailApp",
+        "EnergyB2BPortalApp",
+        "EnergyB2BProvisioner"
+      ],
+      "agents": [
+        "energy_customer_agent",
+        "energy_internal_agent",
+        "energy_guardrail_agent"
+      ],
+      "users": [
+        "sam",
+        "pam",
+        "rami",
+        "emp",
+        "manager"
+      ],
+      "groups": [
+        "enrg_customer",
+        "enrg_employee",
+        "enrg_manager"
+      ],
+      "organizations": [
+        "solTech",
+        "voltCharge"
+      ]
+    }
+  },
+  "apim": {
+    "_doc": "APIM AIO. Platform* APIs are deployed to the platform-gw environment (Platform Gateway); deleting them in APIM undeploys them there.",
+    "devportalApps": [
+      "EnergyAgentServiceApp",
+      "EnergyCustomerPortalApp",
+      "EnergyPortalApp",
+      "EnergyGuardrailApp"
+    ],
+    "apis": [
+      "EnergyAgentChatAPI",
+      "EnergyCustomerAPI",
+      "EnergyInternalAPI",
+      "EnergyInternalAgentChatAPI",
+      "EnergyRefundAPI",
+      "EnergyTariffAssistanceRAGAPI",
+      "PlatformEnergyAgentChatAPI",
+      "PlatformEnergyAiGwRelayAPI",
+      "PlatformEnergyRefundAPI",
+      "PlatformEnergyCustomerAPI",
+      "PlatformEnergyGuardrailChatAPI",
+      "PlatformEnergyInternalAgentChatAPI",
+      "PlatformEnergyInternalAPI",
+      "EnergyAiGwRelayAPI",
+      "EnergyGuardrailChatAPI",
+      "PlatformEnergyTariffAssistanceRAGAPI"
+    ],
+    "mcpServers": [
+      "EnergyMcp"
+    ],
+    "sharedScopes": [
+      "user_action",
+      "update_contract",
+      "list_contracts",
+      "energy_agent_ops"
+    ]
+  },
+  "aiWorkspace": {
+    "_doc": "AI Workspace project. Teardown exports every proxy first (scripts/usecase/snapshot-ai-workspace.sh -> .state/, gitignored) and restore-ai-workspace.sh puts hand-made proxies/policies back after the scripts ran. LLM providers are shared and never touched.",
+    "project": "energy",
+    "retain": {
+      "llmProxies": [],
+      "mcpProxies": []
+    },
+    "proxyKeys": {
+      "claudecodeproxy": "claude.codeProxy.energy.apiKey",
+      "_doc": "proxy id -> credentials.json path of its client API key (restore mints a new key there when it has to recreate the proxy)",
+      "energy-llmproxy-openai": "openAI.energy_app_customer_llm_proxy",
+      "energy-llmproxy-openai-internal": "openAI.energy_app_employee_llm_proxy",
+      "energy-llmproxy": "mistral.energy_app_customer_llm_proxy",
+      "energy-llmproxy-internal": "mistral.energy_app_employee_llm_proxy",
+      "energy-guardrail-proxy": "openAI.energy_app_guardrail_llm_proxy",
+      "energy-semantic-guard-proxy": "openAI.energy_app_semantic_guard_llm_proxy",
+      "energy-refunds-agent-llmproxy": "openAI.energy_app_refunds_agent_llm_proxy",
+      "energy-guardrail-proxy-3": "openAI.energy_app_guardrail3_llm_proxy",
+      "energyguardrailproxy4": "openAI.energy_app_guardrail4_llm_proxy"
+    }
+  },
+  "kubernetes": {
+    "ballerina": {
+      "deployments": [
+        "energy-backend-deployment",
+        "customer-agent-deployment",
+        "internal-agent-deployment",
+        "energy-ai-guard-deployment",
+        "energy-ai-gw-re-deployment",
+        "energy-refund-w-deployment"
+      ],
+      "services": [
+        "energy-backend-svc",
+        "customer-agent",
+        "internal-agent",
+        "energy-ai-guard",
+        "energy-ai-gw-re",
+        "energy-refund-w"
+      ],
+      "configmaps": [
+        "ballerina-values-energy-backend",
+        "ballerina-values-energy-customer-agent",
+        "ballerina-values-energy-internal-agent",
+        "ballerina-values-energy-guardrail-agent",
+        "ballerina-values-energy-ai-gw-relay",
+        "ballerina-values-energy-refund-workflow"
+      ],
+      "secrets": [
+        "ballerina-energy-customer-agent-secrets",
+        "ballerina-energy-internal-agent-secrets",
+        "ballerina-energy-guardrail-agent-secrets",
+        "ballerina-energy-ai-gw-relay-secrets",
+        "ballerina-energy-refund-workflow-secrets"
+      ]
+    },
+    "sample-ui-apps": {
+      "deployments": [
+        "energy-customer-portal",
+        "energy-employee-portal",
+        "ai-ui-guardrail-app-energy",
+        "energy-b2b-landing"
+      ],
+      "services": [
+        "energy-customer-portal",
+        "energy-employee-portal",
+        "ai-ui-guardrail-app-energy",
+        "energy-b2b-landing"
+      ],
+      "ingresses": [
+        "energy-customer-portal-ingress",
+        "energy-employee-portal-ingress",
+        "ai-ui-guardrail-app-energy-ingress",
+        "energy-b2b-landing-ingress"
+      ]
+    }
+  },
+  "databases": {
+    "mysql": [
+      "energy_refunds"
+    ],
+    "mysqlUsers": [
+      "energy_refunds"
+    ]
+  },
+  "icp": {
+    "project": "energy",
+    "accessControl": [
+      {
+        "role": "BillingReviewer",
+        "group": "Billing Reviewers",
+        "ssoGroup": "enrg_employee",
+        "description": "Energy refund workflow human tasks"
+      },
+      {
+        "role": "BillingFinance",
+        "group": "Billing Finance",
+        "ssoGroup": "enrg_manager",
+        "description": "Energy refund workflow human tasks"
+      }
+    ],
+    "_doc": "Only torn down when ICP is running (icp-deployment is scaled to 0 since 2026-11-11); cached ids/secrets in credentials.json ICP.* are kept so redeploys reuse them. accessControl: ICP roles (exact names the workflows' human tasks declare), the ICP groups that hold them in the project, and the is740 groups mapped to them at SSO login — created by configure-icp-access-control.sh, removed by teardown."
+  },
+  "claudeCode": {
+    "_doc": "The use case's own Claude Code proxy: its policies (prompt decorator, regex guardrail) are themed to the industry. Created from the definition by scripts/usecase/claude-code-proxy.sh, which also mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project.",
+    "definition": "use_cases/energy/ai_workspace/claudecodeproxy.json",
+    "keyPath": "claude.codeProxy.energy.apiKey",
+    "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
+  },
+  "credentials": {
+    "_doc": "credentials.json entries outside IdentityServer740 that belong to this use case: teardown removes them (backup first); the deploy steps write them again (proxy scripts mint keys, script 30 regenerates its DB password / API key). Patterns: dotted path, '*' glob allowed in the LAST segment.",
+    "remove": [
+      "openAI.energy_app_*",
+      "mistral.energy_app_*",
+      "energyRefundWorkflow",
+      "claude.codeProxy.energy"
+    ]
+  },
+  "audit": {
+    "_doc": "scripts/usecase/audit-usecase.sh: terms are case-insensitive substrings that mark this use case's objects (plus the exact names in identity.json / this manifest). keep: '<where> <what>' globs that are expected to stay after teardown.",
+    "terms": [
+      "energy",
+      "enrg_",
+      "enrg.demo.choreolabs.com",
+      "solaraenergia",
+      "soltech_role",
+      "voltcharge_role",
+      "soltech",
+      "voltcharge"
+    ],
+    "keep": [
+      "issuer(*)-user *",
+      "credentials ICP.*",
+      "credentials agentManagerCredentials.*",
+      "credentials Curity.*",
+      "credentials useCase.*",
+      "k8s-secrets(icp) *"
+    ]
+  },
+  "vc": {
+    "_doc": "Verifiable credentials for this use case (setup-is-verifiable-credentials.sh --usecase energy). The issuer comes from the catalog vc_issuers/<issuer>/issuer.json and is never torn down; holders listed here are added to it (emails must match this use case's customers). The verifier side lives in carbon.super: the presentation definition, the shared 'Personal Wallet' connection pointed at it, the wallet login on loginApps, and holderGroupRole (wallet-created users added to the group get the role).",
+    "issuer": "gov",
+    "credential": "person-identity",
+    "holders": [
+      {
+        "username": "sam@gmail.com",
+        "given": "Sam",
+        "family": "Customer"
+      },
+      {
+        "username": "jane@gmail.com",
+        "given": "Jane",
+        "family": "Doe"
+      },
+      {
+        "username": "mark.taylor@example.com",
+        "given": "Mark",
+        "family": "Taylor"
+      }
+    ],
+    "presentationDefinition": {
+      "identifier": "personal-data-verification",
+      "displayName": "Personal Data Verification",
+      "claims": [
+        {
+          "path": "email",
+          "mandatory": true
+        },
+        {
+          "path": "family_name",
+          "mandatory": true
+        },
+        {
+          "path": "given_name",
+          "mandatory": true
+        },
+        {
+          "path": "citizenship_status",
+          "mandatory": false
+        }
+      ]
+    },
+    "loginApps": [
+      "EnergyCustomerPortalApp"
+    ],
+    "holderGroupRole": {
+      "group": "citizen",
+      "role": "enrg_customer_role"
+    }
+  },
+  "platformGateway": {
+    "_doc": "Read by scripts/deployment/fix-platform-gw-after-restart.sh while this use case is active: a no-auth health URL that proves a request passes the gateway to an upstream, and the script that redeploys this use case's Platform Gateway APIs.",
+    "canary": "https://platform.gw.demo.choreolabs.com:8443/platformenergyaigwrelayapi/1.0.0/energy_ai_gw_relay/health",
+    "redeployStep": "use_cases/energy/scripts/02.3-deploy-apis-to-platform-gw.sh"
+  },
+  "apiPortal": {
+    "_doc": "Entries script 27 publishes to the API Portal (apiportal.demo.choreolabs.com). Teardown DELETEs them; the api-portal deploy step republishes. Token: password grant as the IS admin (holds ap_admin) on the API-Portal app.",
+    "apis": [
+      "platformenergycustomerapi-1-0-1",
+      "platformenergyinternalapi-1-0-1",
+      "platformenergyrefundapi-1-0-0",
+      "platformenergyagentchatapi-1-0-0",
+      "platformenergyinternalagentchatapi-1-0-0",
+      "platformenergyguardrailchatapi-1-0-0",
+      "platformenergyaigwrelayapi-1-0-0",
+      "platformenergytariffassistanceragapi-1-0-0",
+      "energy-llmproxy-openai",
+      "energy-llmproxy-openai-internal",
+      "energy-llmproxy",
+      "energy-llmproxy-internal",
+      "energy-guardrail-proxy",
+      "energy-semantic-guard-proxy"
+    ],
+    "mcpServers": [
+      "customer-employee-mcp-server"
+    ]
+  },
+  "agentManager": {
+    "teardown": false,
+    "agents": [
+      "energy_customer_agent",
+      "energy_internal_agent",
+      "energy_guardrail_agent"
+    ],
+    "_doc": "Manual by design: the user registers the agents in the Agent Manager console, pastes AMP_OTEL_ENDPOINT + AMP_AGENT_API_KEY into credentials.json agentManagerCredentials.<agent>, and tells Claude it is updated. Claude then syncs with scripts/wso2_component_configurations/configure-agent-manager-integration.sh (or the agent's deploy step). Teardown never touches Agent Manager."
+  },
+  "retainedNotes": [
+    "LLM providers (fullflow-ai-api*, full-flow-ai-api-anthropic, mistralprovider), Moesif, Pinecone index content (each pack has its own namespace in the shared index — energy = 'energy', loaded idempotently by scripts/33-load-rag-documents-into-pinecone.sh).",
+    "VC: the issuer (vc_issuers/gov — root org, citizens, credential template, gov-id-portal), the shared Personal Wallet connection, the carbon.super group 'citizen', the Verifier Portal app and vc-verifier-portal are kept. The vc-wallet-login step re-points the connection at this use case's presentation definition and re-attaches the wallet login to the recreated apps.",
+    "Agent Manager registrations (Cloud SaaS tracing + self-hosted evaluation): managed by hand by the user, see agentManager._doc."
+  ],
+  "deploy": {
+    "_doc": "Run in order by scripts/usecase/deploy-usecase.sh from the repo root. stdin = text piped to interactive prompts. optional steps warn instead of failing.",
+    "steps": [
+      {
+        "name": "identity",
+        "run": "scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase energy"
+      },
+      {
+        "name": "is-key-manager",
+        "run": "scripts/wso2_component_configurations/configure-is-key-manager.sh"
+      },
+      {
+        "name": "vc-wallet-login",
+        "run": "scripts/wso2_component_configurations/setup-is-verifiable-credentials.sh --usecase energy"
+      },
+      {
+        "name": "mock-backend",
+        "run": "use_cases/energy/scripts/01-deploy-mock-backend.sh"
+      },
+      {
+        "name": "ai-api-mistral",
+        "run": "use_cases/energy/scripts/02-create-and-deploy-ai-api.sh",
+        "stdin": "n\n"
+      },
+      {
+        "name": "openai-llm-proxies",
+        "run": "use_cases/energy/scripts/02.4-create-openai-provider-and-llm-proxies-in-ai-gw.sh"
+      },
+      {
+        "name": "apim-apis-mcp",
+        "run": "use_cases/energy/scripts/02.1-create-publish-and-deploy-apis-and-mcp-in-aio-gw.sh"
+      },
+      {
+        "name": "mcp-mistral-proxies",
+        "run": "use_cases/energy/scripts/02.2-deploy-mcp-and-llm-proxies-in-ai-gw.sh"
+      },
+      {
+        "name": "platform-gw-apis",
+        "run": "use_cases/energy/scripts/02.3-deploy-apis-to-platform-gw.sh"
+      },
+      {
+        "name": "guardrail-proxy",
+        "run": "use_cases/energy/scripts/16-create-guardrail-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "guardrail-policies",
+        "run": "use_cases/energy/scripts/18-attach-guardrail-policies-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "semantic-cache",
+        "run": "use_cases/energy/scripts/22-attach-semantic-cache-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "semantic-guard-proxy",
+        "run": "use_cases/energy/scripts/23-create-semantic-guard-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "semantic-guard",
+        "run": "use_cases/energy/scripts/24-attach-semantic-prompt-guard-to-semantic-guard-proxy.sh"
+      },
+      {
+        "name": "cost-ratelimit",
+        "run": "use_cases/energy/scripts/25-attach-cost-based-ratelimit-to-openai-proxies.sh"
+      },
+      {
+        "name": "llm-cost",
+        "run": "use_cases/energy/scripts/29-attach-llm-cost-and-guardrail-throttling.sh"
+      },
+      {
+        "name": "guardrail-lab-policies",
+        "run": "use_cases/energy/scripts/34-attach-pii-masking-and-spend-limit-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "refunds-agent-proxy",
+        "run": "use_cases/energy/scripts/31-create-refunds-agent-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "compression-proxy",
+        "run": "use_cases/energy/scripts/32-create-prompt-compression-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "rollout-proxy",
+        "run": "use_cases/energy/scripts/35-create-model-rollout-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "guardrail-lab-catalogue",
+        "run": "use_cases/energy/scripts/36-create-dummy-guardrail-proxy-and-guardrail-app.sh"
+      },
+      {
+        "name": "restore-ai-workspace",
+        "run": "scripts/usecase/restore-ai-workspace.sh energy"
+      },
+      {
+        "name": "claude-code-proxy",
+        "run": "scripts/usecase/claude-code-proxy.sh energy"
+      },
+      {
+        "name": "ui-apps",
+        "run": "use_cases/energy/scripts/06-deploy-sample-ui-apps.sh"
+      },
+      {
+        "name": "b2b-landing",
+        "run": "use_cases/energy/b2b_portal/deploy.sh"
+      },
+      {
+        "name": "icp-register",
+        "run": "scripts/usecase/register-icp-integrations.sh energy",
+        "optional": true,
+        "requires": "icp"
+      },
+      {
+        "name": "ai-gw-relay",
+        "run": "use_cases/energy/scripts/20-deploy-energy-ai-gw-relay.sh"
+      },
+      {
+        "name": "rag-documents",
+        "run": "use_cases/energy/scripts/33-load-rag-documents-into-pinecone.sh",
+        "optional": true
+      },
+      {
+        "name": "customer-agent",
+        "run": "use_cases/energy/scripts/12-deploy-integration-energy-customer-agent.sh",
+        "stdin": "y\n"
+      },
+      {
+        "name": "internal-agent",
+        "run": "use_cases/energy/scripts/13-deploy-integration-energy-internal-agent.sh",
+        "stdin": "y\n"
+      },
+      {
+        "name": "guardrail-agent",
+        "run": "use_cases/energy/scripts/17-deploy-integration-energy-ai-guardrailed-agent.sh"
+      },
+      {
+        "name": "refund-workflow",
+        "run": "use_cases/energy/scripts/30-deploy-integration-energy-refund-workflow.sh"
+      },
+      {
+        "name": "agent-chat-api",
+        "run": "use_cases/energy/scripts/07-publish-energy-agent-chat-api.sh"
+      },
+      {
+        "name": "devportal-apps",
+        "run": "use_cases/energy/scripts/09-create-and-subscribe-devportal-applications.sh"
+      },
+      {
+        "name": "publisher-roles",
+        "run": "scripts/wso2_component_configurations/configure-apim-publisher-roles.sh",
+        "optional": true
+      },
+      {
+        "name": "icp-access-control",
+        "run": "scripts/wso2_component_configurations/configure-icp-access-control.sh energy",
+        "optional": true,
+        "requires": "icp"
+      },
+      {
+        "name": "platform-gw-fix",
+        "run": "scripts/deployment/fix-platform-gw-after-restart.sh"
+      },
+      {
+        "name": "api-portal",
+        "run": "use_cases/energy/scripts/27-publish-gateway-apis-to-api-portal.sh"
+      },
+      {
+        "name": "trusted-tls",
+        "run": "scripts/deployment/15-setup-trusted-ingress-tls.sh apply",
+        "optional": true
+      }
+    ],
+    "smoke": [
+      "use_cases/energy/scripts/ai-gw-smoke-test.sh",
+      "scripts/usecase/status-usecase.sh energy"
+    ]
+  }
+}

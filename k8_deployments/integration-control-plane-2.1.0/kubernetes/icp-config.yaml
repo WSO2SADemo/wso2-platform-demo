@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: icp-config
+  namespace: icp
+data:
+  # Mounted at conf/deployment.toml inside the pod (replaces the image's own copy).
+  # bin/icp.sh sets BAL_CONFIG_FILES to this path when the file exists, so
+  # Ballerina reads it as config overrides for the configurable values in config.bal.
+  #
+  # ICP 2.1.0: publicBaseUrl is the ONE externally reachable URL. backendGraphqlEndpoint,
+  # backendAuthBaseUrl, backendObservabilityEndpoint and the new backendWorkflowEndpoint
+  # (/icp/workflow — durable-workflow views), backendTryitEndpoint and backendWsUrl
+  # (/runtime-status) plus the default CORS allowlist are all derived from it.
+  # Without it they default to https://localhost:9446 and the browser gets
+  # ERR_CONNECTION_REFUSED. Don't set the backend* keys individually (as 2.0.0 needed):
+  # that would leave the new endpoints on localhost.
+  deployment.toml: |
+    publicBaseUrl = "https://icp.demo.choreolabs.com"
+    authBackendUrl = "https://localhost:9447"
+    frontendJwtHMACSecret = "default-secret-key-at-least-32-characters-long-for-hs256"
+    schedulerIntervalSeconds = 30
+    logLevel = "INFO"
+    enableAuditLogging = true
+    enableMetrics = true
+
+    # Runtime marked OFFLINE after this many seconds without a heartbeat (ICP default 30).
+    # Raised to 150 because agents traced by Agent Manager heartbeat every 60 s, not 10 s
+    # (configure-agent-manager-integration.sh / configure-icp-integration.sh) — each heartbeat is a
+    # 5-span trace in the SaaS org while tracing is on (quota hit 2026-11-25). Keep > 2 x 60 s.
+    [icp_server.storage]
+    heartbeatTimeoutSeconds = 150
+
+    [[ballerina.log.modules]]
+    name = "wso2/icp_server"
+    level = "INFO"
+
+    [ballerina.http.traceLogAdvancedConfig]
+    console = false

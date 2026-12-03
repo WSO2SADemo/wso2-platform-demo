@@ -1,0 +1,36 @@
+# Template for Config.toml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py energy,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+
+mcpServerTokenURL = "https://{{cred:ngrok.domain}}/oauth2"
+oboIsBaseUrl = "https://{{cred:ngrok.domain}}"
+idpUseTruststore = true
+oboCallbackUrl = "http://localhost:9090/internal_energy_obo/obo_callback"
+agentAppClientId = "{{cred:IdentityServer740.applications.EnergyInternalAgentServiceApp.clientId}}"
+agentAppClientSecret = "{{cred:IdentityServer740.applications.EnergyInternalAgentServiceApp.clientSecret}}"
+redirectUri = "https://gw.demo.choreolabs.com/energyinternalagentmcp/1.0.0"
+
+agentID = "{{cred:IdentityServer740.agents.energy_internal_agent.agentId}}"
+agentSecret = "{{cred:IdentityServer740.agents.energy_internal_agent.agentSecret}}"
+
+keystorePath = "{{repo}}/generic_keystores_secrets/integration/keystore.p12"
+keystorePassword = "ballerina"
+truststorePath = "{{repo}}/generic_keystores_secrets/integration/truststore.p12"
+truststorePassword = "ballerina"
+
+llmProxyAccessToken = "{{cred:openAI.energy_app_employee_llm_proxy}}"
+
+pineconeURL = "{{cred:pinecone.url}}"
+pineConeKey = "{{cred:pinecone.APIKey}}"
+openAIKey = "{{cred:openAI.wso2openAIKey}}"
+
+wso2ProviderConfigServiceUrl = "https://7eff1239-64bb-4663-b256-30a00d187a5c-prod.e1-us-east-azure.choreoapis.dev/copilot/llm-api/v1.0/openai"
+wso2ProviderConfigAccessToken = "{{cred:wso2ModelProvider.aiKey}}"
+
+[ballerina.ai.wso2ProviderConfig]
+serviceUrl = "https://7eff1239-64bb-4663-b256-30a00d187a5c-prod.e1-us-east-azure.choreoapis.dev/copilot/llm-api/v1.0/openai"
+accessToken = "{{cred:wso2ModelProvider.aiKey}}"
+
+[ballerina.observe]
+tracingEnabled = false
+tracingProvider = "otel"

@@ -1,0 +1,36 @@
+# Feature curity/apim-km: extra helm values for the APIM AIO release (aio, namespace apim-aio).
+# Applied by ../enable.sh with `helm upgrade --reuse-values -f`; ../disable.sh resets them.
+#
+# - Mounts the connector jar (ConfigMap curity-km-connector) into the chart's config volume. The chart
+#   entrypoint copies wso2-config-volume/* into the server home on start, so the jar lands in dropins/.
+# - Turns on the backend JWT (X-JWT-Assertion), so an API called with an opaque Curity token still gets a
+#   signed JWT at the backend (phantom token pattern).
+kubernetes:
+  extraVolumes:
+    - name: curity-km-connector
+      configMap:
+        name: curity-km-connector
+  extraVolumeMounts:
+    - name: curity-km-connector
+      mountPath: /home/wso2carbon/wso2-config-volume/repository/components/dropins/curity.key.manager-1.0.0.jar
+      subPath: curity.key.manager-1.0.0.jar
+wso2:
+  apim:
+    configurations:
+      jwt:
+        enabled: true
+        # RFC 7515 (base64url) backend JWT. The default generator puts '+' and '/' in the JWT, which standard JWT
+        # libraries reject; encoding=base64url alone still leaves the SIGNATURE in plain Base64 (APIM 4.7.0 U14).
+        # URLSafeJWTGenerator (extends JWTGenerator) encodes every segment base64url.
+        encoding: base64url
+        generatorImpl: org.wso2.carbon.apimgt.keymgt.token.URLSafeJWTGenerator
+        # Ask the key manager for claims: the Curity connector's getUserClaims returns the token's Curity claims
+        # (e.g. partner_tier, scope), so they reach the backend inside the gateway-signed JWT.
+        enableUserClaims: true
+      cache:
+        # The JWT claim cache is keyed on user name + tenant, not on the token. For client-credentials tokens the
+        # "user" is the app owner, so every app of that owner would share one cached set of Curity claims, and a
+        # claim changed in Curity would show up only after expiry (15 min). Off: claims come from introspection
+        # once per new token (the backend JWT itself stays cached per token by the gateway).
+        jwt_claim:
+          enabled: false

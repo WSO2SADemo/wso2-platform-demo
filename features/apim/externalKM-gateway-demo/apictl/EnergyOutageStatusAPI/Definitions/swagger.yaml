@@ -1,0 +1,30 @@
+openapi: 3.0.0
+info:
+  title: Energy Outage Status API
+  description: Current power outages, optionally for one city
+  version: 1.0.0
+paths:
+  /energy/customer/outages:
+    get:
+      summary: Current outages (optionally for one city)
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Outages
+      security:
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+components:
+  securitySchemes:
+    default:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}

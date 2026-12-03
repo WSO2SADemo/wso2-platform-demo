@@ -1,0 +1,48 @@
+# Standalone OpenID4VP verifier (docs/README_verifiable_credentials.md, Step 7 / use case 4).
+# ONE replica: verification sessions are kept in memory (app.js `sessions` Map), so the browser's
+# 2 s polling must always hit the pod that created the session.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vc-verifier-portal
+  namespace: sample-ui-apps
+  labels:
+    app: vc-verifier-portal
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app: vc-verifier-portal
+  template:
+    metadata:
+      labels:
+        app: vc-verifier-portal
+    spec:
+      containers:
+        - name: vc-verifier-portal
+          image: ramilu90/vc-verifier-portal:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef: {name: vc-verifier-portal-config}     # IS_BASE_URL, ORG_ID, DEFINITION_ID
+            - secretRef:    {name: vc-verifier-portal-credentials} # CLIENT_ID, CLIENT_SECRET (M2M app "Verifier Portal")
+          readinessProbe:
+            httpGet: {path: /, port: 3001}
+            initialDelaySeconds: 3
+          resources:
+            requests: {cpu: "20m", memory: "48Mi"}
+            limits: {cpu: "200m", memory: "192Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vc-verifier-portal
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: vc-verifier-portal
+  ports:
+    - port: 80
+      targetPort: 3001

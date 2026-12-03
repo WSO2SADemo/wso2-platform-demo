@@ -1,0 +1,259 @@
+#!/bin/bash
+# 05-deploy-insurance-agent.sh-retired
+#
+# *** RETIRED 2026-09-09 *** — deploys use_cases/insurance/integration/
+# insurance_agent-retired, the original combined customer+internal package,
+# which is no longer deployed (superseded by insurance_customer_agent/
+# insurance_internal_agent, deployed via scripts/12/13). Renamed with a
+# "-retired" suffix rather than deleted — kept as deployment history, not
+# meant to be run against a live environment. Do not "fix" this back to a
+# runnable .sh without first checking whether insurance_agent-retired
+# should actually be restored too.
+#
+# SUPERSEDED FOR REDEPLOYS by 08-deploy-integration-insurance-agent.sh-retired —
+# same build/push/deploy flow plus the AI Gateway cert import and a
+# mistralAccessToken refresh-from-credentials.json on every run (fixes a
+# real un-base64-encoded-secret bug, see that script's header and
+# README.md Step 14). Left as-is here as the original deployment history;
+# use 08 for any redeploy from here on.
+#
+# STEP 11: Build, push, and deploy insurance_agent (the AI chat/OBO agent) —
+# the central missing piece flagged in use_cases/insurance/README.md's
+# "Current status": everything up to this point (backend, APIs, MCP proxy,
+# AI API, scopes, Asgardeo IAM, Key Manager) is in place, but the agent
+# itself was never actually deployed.
+#
+# Moved here from insurance_agent/arm64-deploy.sh (was a sibling of the
+# Ballerina project itself, run via `cd insurance_agent && bash
+# arm64-deploy.sh`) so it's numbered consistently with scripts 01-04 and can
+# be run from the same place. AGENT_DIR below points back at the actual
+# Ballerina project directory for every path that needs to be relative to
+# it (build output, its own ConfigMap/Secret YAML files).
+#
+# Interactive in two places (matching this repo's existing pattern for
+# secrets that can't be looked up automatically, e.g.
+# scripts/deployment/12-deploy-ai-workspace.sh's Moesif key prompt):
+#   - Mistral API key/access token for ballerina-insurance-agent-secrets.yaml
+#   - The AI API's gateway invocation URL for config-map-insurance_agent.yaml
+# Both are skippable (Enter to leave the existing value in the checked-in
+# YAML unchanged) — safe to re-run without re-entering either.
+#
+# Docker push follows the same pattern as
+# use_cases/insurance/mock_insurance_backend/arm64-deploy.sh: skips
+# login/build/push entirely if `~/.docker/config.json` has no configured
+# registry credentials, falling back to the image `bal build` already
+# produced locally (only works if Kubernetes and this Docker daemon are the
+# same machine, e.g. Colima).
+
+set -e
+
+NAMESPACE="ballerina"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+USECASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$USECASE_DIR/../.." && pwd)"
+AGENT_DIR="$USECASE_DIR/integration/insurance_agent"
+KEYSTORE_DIR="$ROOT_DIR/generic_keystores_secrets/integration"
+NEW_KEYS_DIR="$ROOT_DIR/generic_keystores_secrets/apim/new_keys"
+
+echo "================================================"
+echo "  Deploy insurance_agent (arm64)"
+echo "================================================"
+
+# ── Mistral LLM provider + API key -> ballerina-insurance-agent-secrets.yaml ──
+# The agent calls Mistral through a gateway-fronted API (wso2gwURL below), not
+# Mistral directly — mistralAccessToken is the credential for THAT call (an
+# app access/subscription token from whatever published the provider), not
+# Mistral's own key.
+echo ""
+echo "Create the Mistral LLM provider (and generate its API key/access token)"
+echo "first, if you haven't already — scripts/02-create-and-deploy-ai-api.sh"
+echo "does this and saves the key into credentials.json's"
+echo "mistral.fullflow_ai_api_llm_provider_key."
+echo ""
+read -r -s -p "Enter the Mistral API key/access token [Enter to leave ballerina-insurance-agent-secrets.yaml's mistralAccessToken unchanged]: " MISTRAL_ACCESS_TOKEN
+echo ""
+if [ -n "$MISTRAL_ACCESS_TOKEN" ]; then
+  MISTRAL_ACCESS_TOKEN_B64=$(printf '%s' "$MISTRAL_ACCESS_TOKEN" | base64 | tr -d '\n')
+  sed -i '' "s|^  mistralAccessToken: .*\$|  mistralAccessToken: ${MISTRAL_ACCESS_TOKEN_B64}|" \
+    "$AGENT_DIR/ballerina-insurance-agent-secrets.yaml"
+  echo "Updated ballerina-insurance-agent-secrets.yaml's mistralAccessToken."
+else
+  echo "Skipped — keeping the existing mistralAccessToken."
+fi
+
+# ── AI API gateway URL -> config-map-insurance_agent.yaml ────────────────────
+# The invocation URL for the Mistral provider once deployed to a gateway
+# (scripts/02-create-and-deploy-ai-api.sh's Phase 4, or however you publish
+# it) — this is what wso2gwURL in the agent's TOML config actually calls.
+echo ""
+echo "Deploy that provider to a gateway now, if you haven't already, and copy"
+echo "its invocation URL (the AI API's gateway URL, e.g. .../mistralaiapi/v1)."
+echo ""
+read -r -p "Enter the AI API gateway URL [Enter to leave config-map-insurance_agent.yaml's wso2gwURL unchanged]: " AI_API_URL
+if [ -n "$AI_API_URL" ]; then
+  ESCAPED_AI_API_URL=$(printf '%s' "$AI_API_URL" | sed 's/[&|]/\\&/g')
+  sed -i '' "s|^    wso2gwURL = \".*\"\$|    wso2gwURL = \"${ESCAPED_AI_API_URL}\"|" \
+    "$AGENT_DIR/config-map-insurance_agent.yaml"
+  echo "Updated config-map-insurance_agent.yaml's wso2gwURL."
+else
+  echo "Skipped — keeping the existing wso2gwURL."
+fi
+
+echo ""
+echo "--- Building Ballerina project ---"
+cd "$AGENT_DIR"
+/Library/Ballerina/bin/bal clean
+/Library/Ballerina/bin/bal build
+
+# Derive image name/tag from what the build just produced
+IMAGE=$(grep 'image:' "$AGENT_DIR/target/kubernetes/insurance_agent/insurance_agent.yaml" | head -1 | awk '{print $2}' | tr -d '"')
+
+# Same non-interactive-safe check as mock_insurance_backend/arm64-deploy.sh:
+# `docker login` hard-fails with "cannot perform an interactive login from a
+# non-TTY device" if there's no configured registry credentials and this is
+# run non-interactively — skip push entirely and rely on the local image
+# `bal build` already produced (works as long as Kubernetes and this Docker
+# daemon are the same machine, e.g. Colima).
+DOCKER_HAS_CREDS=false
+if [ -f "$HOME/.docker/config.json" ] && python3 -c "
+import json, sys
+d = json.load(open('$HOME/.docker/config.json'))
+sys.exit(0 if d.get('auths') else 1)
+" 2>/dev/null; then
+  DOCKER_HAS_CREDS=true
+fi
+
+if [ "$DOCKER_HAS_CREDS" = true ]; then
+  echo ""
+  echo "--- Docker login ---"
+  docker login
+
+  echo ""
+  echo "--- Build arm64 image & push ($IMAGE) ---"
+  docker build \
+    -t "$IMAGE" \
+    "$AGENT_DIR/target/docker/insurance_agent/"
+
+  docker push "$IMAGE"
+else
+  echo ""
+  echo "--- No Docker registry login configured — skipping push ---"
+  echo "Using the local image 'bal build' already produced ($IMAGE). This only"
+  echo "works because Kubernetes and this Docker daemon are the same machine"
+  echo "(Colima). If your cluster pulls from a real registry, run 'docker"
+  echo "login' first and re-run this script."
+fi
+
+echo ""
+echo "--- Adding certs to truststore ---"
+
+# Gateway internal cert (gw-wso2am-universal-gw-service.apim-gw.svc.cluster.local)
+keytool -delete -alias gw-internal-cert -keystore "$KEYSTORE_DIR/truststore.p12" \
+  -storetype PKCS12 -storepass ballerina -noprompt 2>/dev/null || true
+keytool -importcert \
+  -alias gw-internal-cert \
+  -file "$NEW_KEYS_DIR/wso2carbon-gw.crt" \
+  -keystore "$KEYSTORE_DIR/truststore.p12" \
+  -storetype PKCS12 \
+  -storepass ballerina \
+  -noprompt
+
+# Gateway ingress cert
+keytool -delete -alias gw-ingress-cert -keystore "$KEYSTORE_DIR/truststore.p12" \
+  -storetype PKCS12 -storepass ballerina -noprompt 2>/dev/null || true
+keytool -importcert \
+  -alias gw-ingress-cert \
+  -file "$NEW_KEYS_DIR/gw-ingress.crt" \
+  -keystore "$KEYSTORE_DIR/truststore.p12" \
+  -storetype PKCS12 \
+  -storepass ballerina \
+  -noprompt
+
+# No IS ingress cert import here (unlike other Ballerina integrations in
+# this repo): insurance_agent's identity backend fully migrated off
+# is.demo.choreolabs.com to Asgardeo (public CA-signed, api.asgardeo.io — no custom
+# cert needed), and generic_keystores_secrets/apim/new_keys/is-ingress.crt
+# is a pre-existing empty (0-byte) file — is.demo.choreolabs.com was retired before
+# a real ingress cert was ever generated for it. Importing it as-is fails
+# with "keytool error: java.lang.Exception: Input not an X.509 certificate"
+# (hit this for real) — skipped rather than worked around, since nothing
+# in this component's config points at is.demo.choreolabs.com anymore anyway.
+
+echo ""
+echo "--- Recreating ballerina-integration-secret ---"
+kubectl delete secret ballerina-integration-secret -n "$NAMESPACE" --ignore-not-found=true
+kubectl create secret generic ballerina-integration-secret \
+  --from-file=keystore.p12="$KEYSTORE_DIR/keystore.p12" \
+  --from-file=truststore.p12="$KEYSTORE_DIR/truststore.p12" \
+  -n "$NAMESPACE"
+echo "ballerina-integration-secret created"
+
+echo ""
+echo "--- Applying secrets ---"
+kubectl apply -f "$AGENT_DIR/ballerina-insurance-agent-secrets.yaml"
+
+echo ""
+echo "--- Applying ConfigMap ---"
+kubectl apply -f "$AGENT_DIR/config-map-insurance_agent.yaml" -n "$NAMESPACE"
+
+echo ""
+echo "--- Applying generated Kubernetes deployment ---"
+kubectl apply -f "$AGENT_DIR/target/kubernetes/insurance_agent/insurance_agent.yaml" -n "$NAMESPACE"
+
+echo ""
+echo "--- Patching deployment to mount keystore/truststore ---"
+kubectl patch deployment insurance-agent-deployment -n "$NAMESPACE" --patch '
+spec:
+  template:
+    spec:
+      volumes:
+      - name: keystore-vol
+        secret:
+          secretName: ballerina-integration-secret
+      containers:
+      - name: insurance-agent-deployment
+        volumeMounts:
+        - name: keystore-vol
+          mountPath: /home/ballerina/bre/security
+          readOnly: true
+'
+
+echo ""
+echo "--- Setting maxReplicas to 1 ---"
+kubectl patch hpa insurance-agent -n "$NAMESPACE" --patch '{"spec":{"maxReplicas":1}}' || true
+
+echo ""
+echo "--- Restarting deployment to pick up changes ---"
+kubectl rollout restart deployment/insurance-agent-deployment -n "$NAMESPACE"
+kubectl rollout status deployment/insurance-agent-deployment -n "$NAMESPACE" --timeout=120s
+
+echo ""
+echo "--- Discovering the generated Service (for insurance-agent-api-spec.yaml) ---"
+AGENT_SVC=$(kubectl get svc -n "$NAMESPACE" -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | grep -i insurance-agent || true)
+if [ -n "$AGENT_SVC" ]; then
+  echo "Service(s) found: $AGENT_SVC"
+  echo "Confirm insurance-agent-api-spec.yaml's x-wso2-production-endpoints/"
+  echo "x-wso2-sandbox-endpoints URL matches: http://<service>.${NAMESPACE}.svc.cluster.local:9090/"
+else
+  echo "WARNING: no Service matching 'insurance-agent' found in namespace ${NAMESPACE}."
+  echo "bal build's k8s codegen may have named it differently than expected —"
+  echo "check 'kubectl get svc -n ${NAMESPACE}' and update"
+  echo "insurance-agent-api-spec.yaml's endpoint URLs to match before publishing"
+  echo "this API in APIM."
+fi
+
+echo ""
+echo "================================================"
+echo "  Done! Namespace: $NAMESPACE"
+echo ""
+echo "  Insurance Agent:"
+echo "    Chat API:           POST /insurance_agent/chat"
+echo "    Privileged Chat:    POST /insurance_agent/privilege_chat"
+echo "    OBO:                /insurance_obo/*"
+echo "    Port:               9090"
+echo ""
+echo "  NOT done by this script — publish this through APIM under context"
+echo "  /insuranceagentchatapi/1.0.0 (see insurance-agent-api-spec.yaml's"
+echo "  x-wso2-basePath) so both UI portals' VITE_CHAT_API_BASE/"
+echo "  VITE_OBO_CHAT_API_BASE can reach it."
+echo "================================================"

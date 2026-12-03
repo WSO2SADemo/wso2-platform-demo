@@ -1,0 +1,28 @@
+type: operation_policy_specification
+version: v4.6.0
+data:
+  category: Security
+  name: validateRequiredHeader
+  version: v1
+  displayName: Validate Required Header
+  description: Rejects the request with 400 at the gateway (the backend is not called) when a header is missing or does not match a regular expression.
+  applicableFlows:
+   - request
+  supportedGateways:
+   - Synapse
+  supportedApiTypes:
+   - HTTP
+  policyAttributes:
+   - name: headerName
+     displayName: Header name
+     description: Header that every request must carry
+     validationRegex: "^[A-Za-z0-9-]+$"
+     type: String
+     defaultValue: X-Partner-Id
+     required: true
+   - name: pattern
+     displayName: Allowed values (regex)
+     description: Regular expression the whole header value must match
+     type: String
+     defaultValue: "P-[0-9]{4}"
+     required: true

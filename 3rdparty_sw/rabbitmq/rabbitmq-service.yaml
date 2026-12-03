@@ -1,0 +1,39 @@
+# Headless service required by the StatefulSet
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-headless
+  namespace: ballerina
+  labels:
+    app: rabbitmq
+spec:
+  clusterIP: None
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+    - name: management
+      port: 15672
+---
+# ClusterIP service – use this hostname inside the cluster
+# AMQP  : amqp://admin:admin123@rabbitmq.ballerina.svc.cluster.local:5672
+# Mgmt  : http://rabbitmq.ballerina.svc.cluster.local:15672
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: ballerina
+  labels:
+    app: rabbitmq
+spec:
+  type: ClusterIP
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - name: management
+      port: 15672
+      targetPort: 15672

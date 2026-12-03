@@ -1,0 +1,484 @@
+openapi: 3.0.0
+info:
+  title: Energy Customer API
+  description: Solara Energía customer API — a customer's own supply points, bills, meter readings, tariffs, refunds, partner orders and outages
+  version: 1.0.0
+servers:
+- description: Local development server
+  url: http://localhost:8082
+paths:
+  /energy/customer/account:
+    post:
+      summary: Customer account and supply points (contracts, tariffs, add-ons)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Account or error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Account'
+                - $ref: '#/components/schemas/Error'
+      operationId: getAccount
+  /energy/customer/bills:
+    post:
+      summary: The customer's bills, newest first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Bills
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Bill'
+      operationId: getBills
+  /energy/customer/outages:
+    get:
+      summary: Outages (optionally for one city)
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Outages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Outage'
+      operationId: getOutages
+  /energy/customer/partner/orders:
+    post:
+      summary: 'B2B: add-on orders installed/operated by the caller''s partner organization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PartnerOrder'
+      operationId: getPartnerOrders
+  /energy/customer/readings:
+    post:
+      summary: The customer's meter readings, oldest first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeterReading'
+      operationId: getReadings
+  /energy/customer/readings/submit:
+    post:
+      summary: Submit a meter reading (reports the overcharge when the last bill was estimated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - cups
+              - reading
+              properties:
+                username:
+                  type: string
+                cups:
+                  type: string
+                reading:
+                  type: number
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Success'
+                - $ref: '#/components/schemas/Error'
+      operationId: submitMeterReading
+  /energy/customer/refunds:
+    post:
+      summary: The customer's refund requests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Refunds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Refund'
+      operationId: getRefunds
+  /energy/customer/refunds/submit:
+    post:
+      summary: Request a refund on a bill (PENDING; the refund workflow decides)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - billId
+              - amountEur
+              - reason
+              properties:
+                username:
+                  type: string
+                billId:
+                  type: string
+                amountEur:
+                  type: number
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Result (id = the new refund id)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Success'
+                - $ref: '#/components/schemas/Error'
+      operationId: requestRefund
+  /energy/customer/tariff/change:
+    post:
+      summary: Change a supply point's tariff (from the next billing period)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - cups
+              - tariffCode
+              properties:
+                username:
+                  type: string
+                cups:
+                  type: string
+                tariffCode:
+                  type: string
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Success'
+                - $ref: '#/components/schemas/Error'
+      operationId: changeTariff
+  /energy/customer/tariffs:
+    get:
+      summary: Tariff catalogue
+      responses:
+        '200':
+          description: Tariffs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tariff'
+      operationId: listTariffs
+components:
+  schemas:
+    Addon:
+      type: object
+      properties:
+        addonType:
+          type: string
+          enum:
+          - SOLAR
+          - EV_CHARGER
+        partner:
+          type: string
+        status:
+          type: string
+          enum:
+          - ORDERED
+          - INSTALLED
+          - ACTIVE
+        since:
+          type: string
+        capacityKw:
+          type: number
+    SupplyPoint:
+      type: object
+      properties:
+        cups:
+          type: string
+          example: ES0021000012345678SA
+        energyType:
+          type: string
+          enum:
+          - ELECTRICITY
+          - GAS
+        address:
+          type: string
+        city:
+          type: string
+        postcode:
+          type: string
+        tariffCode:
+          type: string
+        contractedPowerKw:
+          type: number
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - PENDING_SWITCH
+          - TERMINATED
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addon'
+    Account:
+      type: object
+      properties:
+        username:
+          type: string
+        customerId:
+          type: string
+        fullName:
+          type: string
+        segment:
+          type: string
+          enum:
+          - RESIDENTIAL
+          - BUSINESS
+        socialBonus:
+          type: boolean
+        organization:
+          type: string
+          description: B2B partner organization (unset for residential customers)
+        supplyPoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplyPoint'
+    Bill:
+      type: object
+      properties:
+        billId:
+          type: string
+        cups:
+          type: string
+        energyType:
+          type: string
+        periodStart:
+          type: string
+        periodEnd:
+          type: string
+        consumptionKwh:
+          type: number
+        estimated:
+          type: boolean
+        amountEur:
+          type: number
+        dueDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - PAID
+          - DUE
+          - OVERDUE
+          - DISPUTED
+    MeterReading:
+      type: object
+      properties:
+        cups:
+          type: string
+        date:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+          enum:
+          - kWh
+          - m3
+        source:
+          type: string
+          enum:
+          - ACTUAL
+          - ESTIMATED
+          - CUSTOMER
+    Tariff:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        energyType:
+          type: string
+        description:
+          type: string
+        fixedMonthlyEur:
+          type: number
+        energyPriceEur:
+          type: number
+        offPeakPriceEur:
+          type: number
+        surplusCompensationEur:
+          type: number
+    Refund:
+      type: object
+      properties:
+        refundId:
+          type: string
+        billId:
+          type: string
+        cups:
+          type: string
+        amountEur:
+          type: number
+        reason:
+          type: string
+        submittedDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - PAID
+    PartnerOrder:
+      type: object
+      properties:
+        customerName:
+          type: string
+        city:
+          type: string
+        cups:
+          type: string
+        addonType:
+          type: string
+        status:
+          type: string
+        since:
+          type: string
+        capacityKw:
+          type: number
+    Outage:
+      type: object
+      properties:
+        outageId:
+          type: string
+        city:
+          type: string
+        postcodes:
+          type: array
+          items:
+            type: string
+        energyType:
+          type: string
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - PLANNED
+          - RESOLVED
+        startedAt:
+          type: string
+        estimatedRestore:
+          type: string
+        description:
+          type: string
+    Success:
+      type: object
+      properties:
+        message:
+          type: string
+        success:
+          type: boolean
+        id:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errorCode:
+          type: string
+          nullable: true

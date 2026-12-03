@@ -1,0 +1,28 @@
+{
+  "clientId": "insurance-employee-portal-curity",
+  "clientName": "HealthGuard Insurance Employee Portal",
+  "portalHost": "insurance-employee.demo.choreolabs.com",
+  "scopes": {
+    "list_policies": {
+      "roles": [
+        "employee",
+        "manager"
+      ],
+      "description": "Insurance demo: read policies/claims"
+    },
+    "update_policy": {
+      "roles": [
+        "manager"
+      ],
+      "description": "Insurance demo: update policies/claims"
+    }
+  },
+  "testRequest": {
+    "scope": "list_policies",
+    "path": "/platforminsuranceinternalapi/1.0.1/insurance/agent/policies"
+  },
+  "classicApis": [
+    "InsuranceInternalAPI"
+  ],
+  "classicTestPath": "/insuranceinternalapi/1.0.0/insurance/agent/policies"
+}

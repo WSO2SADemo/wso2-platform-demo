@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: icp-config
+  namespace: icp
+data:
+  # Mounted at conf/deployment.toml inside the pod.
+  # bin/icp.sh sets BAL_CONFIG_FILES to this path when the file exists, so
+  # Ballerina reads it as config overrides for the configurable values in config.bal.
+  # Without this, backendGraphqlEndpoint/backendAuthBaseUrl default to localhost:9446
+  # and the browser gets ERR_CONNECTION_REFUSED.
+  deployment.toml: |
+    backendGraphqlEndpoint = "https://icp.demo.choreolabs.com/graphql"
+    backendAuthBaseUrl = "https://icp.demo.choreolabs.com/auth"
+    backendObservabilityEndpoint = "https://icp.demo.choreolabs.com/icp/observability"
+    authBackendUrl = "https://localhost:9447"
+    frontendJwtHMACSecret = "default-secret-key-at-least-32-characters-long-for-hs256"
+    schedulerIntervalSeconds = 30
+    logLevel = "INFO"
+    enableAuditLogging = true
+    enableMetrics = true
+
+    [[ballerina.log.modules]]
+    name = "wso2/icp_server"
+    level = "INFO"
+
+    [ballerina.http.traceLogAdvancedConfig]
+    console = false

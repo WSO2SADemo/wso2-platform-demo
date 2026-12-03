@@ -1,0 +1,57 @@
+type: api
+version: v4.6.0
+data:
+  name: InsuranceAgentChatAPI
+  description: |
+    AI-powered insurance agent service backed by Mistral LLM, WSO2 MCP tools, and a Pinecone vector knowledge base.
+
+    The agent can:
+    - **MCP tools** — retrieve a customer's policy details and claims history, and submit new claims
+      via the Insurance Customer MCP server; list all policies and update policy status via the
+      Insurance Agent MCP server (privileged endpoint only)
+    - **RAG (vector DB)** — answer questions about policy terms, coverage, exclusions, and
+      procedures by querying the HealthGuard insurance policy document stored in Pinecone
+    - **Generic LLM** — answer general insurance-related questions using the Mistral model directly
+
+    Use `sessionId` to maintain conversation history across multiple turns.
+  context: /insuranceagentchatapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

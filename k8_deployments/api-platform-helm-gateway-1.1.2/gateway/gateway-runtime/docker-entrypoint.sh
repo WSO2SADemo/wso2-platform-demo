@@ -1,0 +1,297 @@
+#!/bin/bash
+
+# --------------------------------------------------------------------
+# Copyright (c) 2026, WSO2 LLC. (https://www.wso2.com).
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# --------------------------------------------------------------------
+
+# Gateway Runtime Entrypoint Script
+# Manages Policy Engine, Python Executor, and Envoy processes
+
+# NOTE: docker-entrypoint-debug.sh is a near-duplicate of this file — keep in sync.
+
+
+# Process-specific args can be passed using prefixed flags:
+#   --rtr.<flag> <value>   → forwarded to Router (Envoy)
+#   --pol.<flag> <value>   → forwarded to Policy Engine
+#   --py.<flag> <value>    → forwarded to Python Executor
+#
+# Examples:
+#   docker run gateway-runtime --rtr.component-log-level upstream:debug --pol.log-format text
+#   In Kubernetes:
+#     args: ["--rtr.concurrency", "4", "--pol.log-format", "text", "--py.workers", "8"]
+
+set -e
+
+# Logging function for entrypoint messages
+log() {
+    echo "[ent] $(date '+%Y-%m-%d %H:%M:%S') $1"
+}
+
+# Parse process-specific args from command line.
+# Uses dot (.) as the prefix separator (e.g. --rtr.flag, --pol.flag, --py.flag) because no
+# standard CLI flag contains a dot, making prefix detection unambiguous.
+# --rtr.X → ROUTER_ARGS, --pol.X → PE_ARGS, --py.X → PY_ARGS, unrecognized → warning
+ROUTER_ARGS=()
+PE_ARGS=()
+PY_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --rtr.*)
+            ROUTER_ARGS+=("--${1#--rtr.}")
+            shift
+            # Consume the value if next arg is not a flag
+            if [[ $# -gt 0 && "$1" != --* ]]; then
+                ROUTER_ARGS+=("$1")
+                shift
+            fi
+            ;;
+        --pol.*)
+            PE_ARGS+=("--${1#--pol.}")
+            shift
+            if [[ $# -gt 0 && "$1" != --* ]]; then
+                PE_ARGS+=("$1")
+                shift
+            fi
+            ;;
+        --py.*)
+            py_arg="$1"
+            if [[ "$py_arg" == "--py.socket" || "$py_arg" == --py.socket=* ]]; then
+                log "ERROR: --py.socket override is not supported; socket path is fixed"
+                exit 1
+            fi
+            if [[ "$py_arg" == "--py.listen" || "$py_arg" == --py.listen=* ]]; then
+                log "ERROR: --py.listen override is not supported; listen address is fixed in container mode"
+                exit 1
+            fi
+            PY_ARGS+=("--${py_arg#--py.}")
+            shift
+            if [[ $# -gt 0 && "$1" != --* ]]; then
+                PY_ARGS+=("$1")
+                shift
+            fi
+            ;;
+        *)
+            log "ERROR: Unrecognized arg '$1' (use --rtr., --pol., or --py. prefix)"
+            exit 1
+            ;;
+    esac
+done
+
+# Default configuration
+# GATEWAY_CONTROLLER_HOST is the primary user-facing env var to configure connectivity
+# to the gateway controller. The xDS ports default to well-known values:
+#   - ROUTER_XDS_PORT (18000): Router (Envoy) route/cluster/listener configs
+#   - POLICY_ENGINE_XDS_PORT (18001): Policy Engine policy chain configs
+export GATEWAY_CONTROLLER_HOST="${GATEWAY_CONTROLLER_HOST:-gateway-controller}"
+export ROUTER_XDS_PORT="${ROUTER_XDS_PORT:-18000}"
+export POLICY_ENGINE_XDS_PORT="${POLICY_ENGINE_XDS_PORT:-18001}"
+export LOG_LEVEL="${LOG_LEVEL:-info}"
+
+# Performance tuning configuration
+# GOMAXPROCS limits Go's CPU usage - set to leave cores for Envoy (default: 2)
+# ROUTER_CONCURRENCY sets Envoy's worker thread count (default: auto-detect, 0 means use all cores)
+# APIP_GW_POLICY_ENGINE_METRICS_ENABLED controls metrics collection (default: true, set false for high-load)
+export GOMAXPROCS="${GOMAXPROCS:-2}"
+export ROUTER_CONCURRENCY="${ROUTER_CONCURRENCY:-0}"
+export APIP_GW_POLICY_ENGINE_METRICS_ENABLED="${APIP_GW_POLICY_ENGINE_METRICS_ENABLED:-true}"
+
+# Python Executor configuration
+export PYTHON_POLICY_WORKERS="${PYTHON_POLICY_WORKERS:-4}"
+export PYTHON_POLICY_MAX_CONCURRENT="${PYTHON_POLICY_MAX_CONCURRENT:-100}"
+export PYTHON_POLICY_TIMEOUT="${PYTHON_POLICY_TIMEOUT:-30}"
+
+# Derive Router (Envoy) xDS config — used by envsubst on config-override.yaml
+export XDS_SERVER_HOST="${GATEWAY_CONTROLLER_HOST}"
+export XDS_SERVER_PORT="${ROUTER_XDS_PORT}"
+
+# Policy Engine xDS address
+PE_XDS_SERVER="${GATEWAY_CONTROLLER_HOST}:${POLICY_ENGINE_XDS_PORT}"
+
+POLICY_ENGINE_SOCKET="/var/run/api-platform/policy-engine.sock"
+export PYTHON_EXECUTOR_SOCKET="/var/run/api-platform/python-executor.sock"
+
+log "Starting Gateway Runtime"
+log "  Gateway Controller: ${GATEWAY_CONTROLLER_HOST}"
+log "  Router xDS: ${GATEWAY_CONTROLLER_HOST}:${ROUTER_XDS_PORT}"
+log "  Policy Engine xDS: ${PE_XDS_SERVER}"
+log "  Log Level: ${LOG_LEVEL}"
+log "  Policy Engine Socket: ${POLICY_ENGINE_SOCKET}"
+log "  GOMAXPROCS: ${GOMAXPROCS}"
+log "  Router Concurrency: ${ROUTER_CONCURRENCY}"
+log "  Policy Engine Metrics: ${APIP_GW_POLICY_ENGINE_METRICS_ENABLED}"
+log "  Python Workers: ${PYTHON_POLICY_WORKERS}"
+log "  Python Max Concurrent: ${PYTHON_POLICY_MAX_CONCURRENT}"
+log "  Python Timeout: ${PYTHON_POLICY_TIMEOUT}s"
+[[ ${#ROUTER_ARGS[@]} -gt 0 ]] && log "  Router extra args: ${ROUTER_ARGS[*]}"
+[[ ${#PE_ARGS[@]} -gt 0 ]] && log "  Policy Engine extra args: ${PE_ARGS[*]}"
+[[ ${#PY_ARGS[@]} -gt 0 ]] && log "  Python Executor extra args: ${PY_ARGS[*]}"
+
+# Cleanup stale sockets from previous runs
+rm -f "${POLICY_ENGINE_SOCKET}"
+rm -f "${PYTHON_EXECUTOR_SOCKET}"
+
+# Generate Envoy config override by substituting environment variables
+CONFIG_OVERRIDE=$(envsubst < /etc/envoy/config-override.yaml)
+
+# Track child PIDs
+PY_PID=""
+PE_PID=""
+ENVOY_PID=""
+
+# Shutdown handler - gracefully terminate all processes
+shutdown() {
+    log "Received shutdown signal, terminating processes..."
+
+    # Send SIGTERM to all processes
+    for pid_var in PY_PID PE_PID ENVOY_PID; do
+        pid="${!pid_var}"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            log "Stopping $pid_var (PID $pid)..."
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    done
+
+    # Wait for processes to exit
+    set +e
+    wait
+    set -e
+
+    # Cleanup sockets
+    rm -f "${POLICY_ENGINE_SOCKET}" "${PYTHON_EXECUTOR_SOCKET}"
+
+    log "Shutdown complete"
+    exit 0
+}
+
+# Set up signal handlers
+trap shutdown SIGTERM SIGINT SIGQUIT
+
+# Check if Python executor is needed (marker file set by builder)
+# python_policy_registry.py is only generated when Python policies exist;
+if [ -f /app/python-executor/python_policy_registry.py ]; then
+    log "Starting Python Executor..."
+    unset PYTHON_EXECUTOR_LISTEN
+    python3 /app/python-executor/main.py --listen "${PYTHON_EXECUTOR_SOCKET}" "${PY_ARGS[@]}" \
+        > >(while IFS= read -r line; do echo "[pye] $line"; done) \
+        2> >(while IFS= read -r line; do echo "[pye] $line" >&2; done) &
+    PY_PID=$!
+    log "Python Executor started (PID $PY_PID)"
+
+    # Wait for Python socket
+    SOCKET_WAIT_TIMEOUT=15
+    SOCKET_WAIT_COUNT=0
+    while [ ! -S "${PYTHON_EXECUTOR_SOCKET}" ]; do
+        if [ $SOCKET_WAIT_COUNT -ge $SOCKET_WAIT_TIMEOUT ]; then
+            log "ERROR: Python Executor socket not created within ${SOCKET_WAIT_TIMEOUT}s"
+            exit 1
+        fi
+        if ! kill -0 "$PY_PID" 2>/dev/null; then
+            log "ERROR: Python Executor exited before creating socket"
+            exit 1
+        fi
+        sleep 1
+        SOCKET_WAIT_COUNT=$((SOCKET_WAIT_COUNT + 1))
+    done
+    log "Python Executor socket ready: ${PYTHON_EXECUTOR_SOCKET}"
+else
+    PY_PID=""
+    log "No Python policies detected, skipping Python Executor"
+fi
+
+# Start Policy Engine with [pol] log prefix
+log "Starting Policy Engine..."
+/app/policy-engine -xds-server "${PE_XDS_SERVER}" "${PE_ARGS[@]}" \
+    > >(while IFS= read -r line; do echo "[pol] $line"; done) \
+    2> >(while IFS= read -r line; do echo "[pol] $line" >&2; done) &
+PE_PID=$!
+log "Policy Engine started (PID $PE_PID)"
+
+# Wait for Policy Engine to create the socket (with timeout)
+SOCKET_WAIT_TIMEOUT=10
+SOCKET_WAIT_COUNT=0
+while [ ! -S "${POLICY_ENGINE_SOCKET}" ]; do
+    if [ $SOCKET_WAIT_COUNT -ge $SOCKET_WAIT_TIMEOUT ]; then
+        log "ERROR: Policy Engine socket not created within ${SOCKET_WAIT_TIMEOUT}s"
+        log "Checking if Policy Engine is still running..."
+        if ! kill -0 "$PE_PID" 2>/dev/null; then
+            log "ERROR: Policy Engine process has exited"
+        fi
+        exit 1
+    fi
+
+    # Check if Policy Engine is still running
+    if ! kill -0 "$PE_PID" 2>/dev/null; then
+        log "ERROR: Policy Engine exited before creating socket"
+        exit 1
+    fi
+
+    sleep 1
+    SOCKET_WAIT_COUNT=$((SOCKET_WAIT_COUNT + 1))
+done
+log "Policy Engine socket ready: ${POLICY_ENGINE_SOCKET}"
+
+# Start Envoy (Router) with [rtr] log prefix
+log "Starting Envoy..."
+/usr/local/bin/envoy \
+    -c /etc/envoy/envoy.yaml \
+    --config-yaml "${CONFIG_OVERRIDE}" \
+    --log-level "${LOG_LEVEL}" \
+    --concurrency "${ROUTER_CONCURRENCY}" \
+    "${ROUTER_ARGS[@]}" \
+    > >(while IFS= read -r line; do echo "[rtr] $line"; done) \
+    2> >(while IFS= read -r line; do echo "[rtr] $line" >&2; done) &
+ENVOY_PID=$!
+log "Envoy started (PID $ENVOY_PID)"
+
+log "Gateway Runtime running"
+if [ -n "$PY_PID" ]; then
+    log "  - Python Executor (PID $PY_PID)"
+fi
+log "  - Policy Engine (PID $PE_PID)"
+log "  - Envoy (PID $ENVOY_PID)"
+
+# Monitor all processes - exit if any dies
+set +e
+if [ -n "$PY_PID" ]; then
+    wait -n "$PY_PID" "$PE_PID" "$ENVOY_PID"
+else
+    wait -n "$PE_PID" "$ENVOY_PID"
+fi
+EXIT_CODE=$?
+set -e
+
+# Determine which process exited and clean up the others
+for pid_var in PY_PID PE_PID ENVOY_PID; do
+    pid="${!pid_var}"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+        log "$pid_var exited with code $EXIT_CODE"
+    fi
+done
+
+# Terminate remaining processes
+for pid_var in PY_PID PE_PID ENVOY_PID; do
+    pid="${!pid_var}"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        log "Terminating $pid_var..."
+        kill -TERM "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
+done
+
+rm -f "${POLICY_ENGINE_SOCKET}" "${PYTHON_EXECUTOR_SOCKET}"
+exit $EXIT_CODE

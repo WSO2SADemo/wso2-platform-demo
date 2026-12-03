@@ -1,0 +1,226 @@
+components:
+  schemas:
+    ChatCompletionRequest:
+      properties:
+        model:
+          description: OpenAI model name — both proxies route to an OpenAI provider.
+          example: gpt-4o-mini
+          type: string
+        messages:
+          items:
+            type: object
+          type: array
+      required:
+      - model
+      - messages
+      type: object
+  securitySchemes:
+    default:
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
+      type: oauth2
+info:
+  contact:
+    email: support@support.demo.choreolabs.com
+    name: WSO2 Demo Team
+  description: |
+    Plain HTTP passthrough to the AI Gateway's customer/guardrail OpenAI LLM proxies —
+    published unauthenticated so ai_ui_guardrail_app_energy's browser-side "Send AI Gw
+    Request"/"Send Guardrailed AI Gw Request" buttons can call it directly. Calling ai-gw's
+    LLM proxies directly from a browser fails: the CORS preflight itself gets rejected by the
+    proxy's api-key security check before any CORS policy can run (see
+    use_cases/energy/TODO.md for the full story). This API exists purely to avoid that —
+    both real ai-gw proxy keys are held server-side in energy_ai_gw_relay
+    (relay_service.bal), never shipped to the browser.
+
+    /customer forwards to energy-llmproxy-openai (customeropenaillmproxy).
+    /guardrail was REMOVED 2026-09-12 — briefly replaced by PlatformEnergyGuardrailProxyAPI, a
+    direct passthrough to energy-guardrail-proxy, then that API was itself removed 2026-09-13
+    once energy_ai_guardrailed_agent was simplified into a thin passthrough (RAG/MCP
+    stripped). The guardrail button now goes through PlatformEnergyGuardrailChatAPI ->
+    energy_ai_guardrailed_agent -> energy-guardrail-proxy instead (jwt-auth via
+    EnergyGuardrailApp client_credentials).
+    /semanticguard forwards to energy-semantic-guard-proxy (semanticguardllmproxy) — a
+    separate dedicated proxy carrying only semantic-prompt-guard, split off from
+    energy-guardrail-proxy so semantic-cache's prompt-template-expanded demo payloads
+    don't collide with the guard's narrow allow-list (see use_cases/energy/TODO.md).
+
+    Both mirror the upstream ai-gw response's HTTP status code and JSON body exactly —
+    including guardrail interventions (422) and rate-limit responses (429) — so the UI can
+    show the real gateway behavior, not a summarized chat reply.
+  title: Platform Energy AI Gateway Relay API
+  version: 1.0.0
+openapi: 3.0.0
+paths:
+  /energy_ai_gw_relay/health:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: ok
+      security:
+      - default: []
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /energy_ai_gw_relay/customer:
+    post:
+      description: |
+        Forwards the request body as-is to energy-llmproxy-openai's /chat/completions and
+        returns its response verbatim (status code + JSON body).
+      operationId: relayCustomer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+        required: true
+      responses:
+        "200":
+          description: Upstream ai-gw response, forwarded as-is
+        "422":
+          description: Guardrail intervened (e.g. CONTENT_LENGTH_GUARDRAIL), forwarded as-is
+        "429":
+          description: Rate limited by ai-gw, forwarded as-is
+        "502":
+          description: The relay's call to ai-gw itself failed (network/connection error)
+      security:
+      - default: []
+      summary: Relay a chat completion request to the customer OpenAI LLM proxy
+      tags:
+      - relay
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /energy_ai_gw_relay/semanticguard:
+    post:
+      description: |
+        Forwards the request body as-is to energy-semantic-guard-proxy's /chat/completions
+        and returns its response verbatim (status code + JSON body) — a dedicated proxy
+        carrying only semantic-prompt-guard, so a prompt that doesn't match its allowed
+        phrases (or matches a denied one) comes back as the guardrail's own intervention
+        response, not a normal completion.
+      operationId: relaySemanticGuard
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+        required: true
+      responses:
+        "200":
+          description: Upstream ai-gw response, forwarded as-is
+        "422":
+          description: Guardrail intervened (SEMANTIC_PROMPT_GUARD), forwarded as-is
+        "429":
+          description: Rate limited by ai-gw, forwarded as-is
+        "502":
+          description: The relay's call to ai-gw itself failed (network/connection error)
+      security:
+      - default: []
+      summary: Relay a chat completion request to the semantic-prompt-guard-only OpenAI LLM proxy
+      tags:
+      - relay
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /energy_ai_gw_relay/lab/{name}:
+    post:
+      description: |
+        Forwards the request body as-is to the policy-lab LLM proxy registered under {name}
+        (one dedicated ai-gw proxy per guardrail-UI policy page, e.g. piimasking ->
+        energy-pii-masking-proxy) and returns its response verbatim. Unknown name -> 404.
+      operationId: relayLab
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+        required: true
+      responses:
+        "200":
+          description: Upstream ai-gw response, forwarded as-is
+        "404":
+          description: No lab proxy with that name is configured on the relay
+        "422":
+          description: Guardrail intervened, forwarded as-is
+        "429":
+          description: Rate or budget limited by ai-gw, forwarded as-is
+        "502":
+          description: The relay's call to ai-gw itself failed (network/connection error)
+      security:
+      - default: []
+      summary: Relay a chat completion request to a policy-lab OpenAI LLM proxy
+      tags:
+      - relay
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+security:
+- default: []
+servers:
+- description: Local / port-forward
+  url: http://localhost:9090
+- description: API Platform Gateway — this API, deployed via scripts/02.3-deploy-apis-to-platform-gw.sh
+  url: https://<platform-gw-host>:8443/platformenergyaigwrelayapi/1.0.0
+tags:
+- description: Passthrough endpoints relaying to the AI Gateway's OpenAI LLM proxies
+  name: relay
+x-wso2-api-key-header: ApiKey
+x-wso2-application-security:
+  optional: true
+  security-types:
+  - oauth2
+x-wso2-auth-header: Authorization
+x-wso2-basePath: /platformenergyaigwrelayapi/1.0.0
+x-wso2-cors:
+  accessControlAllowCredentials: false
+  accessControlAllowHeaders:
+  - authorization
+  - Access-Control-Allow-Origin
+  - Content-Type
+  - SOAPAction
+  accessControlAllowMethods:
+  - GET
+  - PUT
+  - POST
+  - DELETE
+  - PATCH
+  - OPTIONS
+  accessControlAllowOrigins:
+  - '*'
+  corsConfigurationEnabled: false
+x-wso2-production-endpoints:
+  type: http
+  urls:
+  - http://energy-ai-gw-re.ballerina.svc.cluster.local:9090/
+x-wso2-response-cache:
+  cacheTimeoutInSeconds: 300
+  enabled: false
+x-wso2-sandbox-endpoints:
+  type: http
+  urls:
+  - http://energy-ai-gw-re.ballerina.svc.cluster.local:9090/
+x-wso2-transports:
+- http
+- https

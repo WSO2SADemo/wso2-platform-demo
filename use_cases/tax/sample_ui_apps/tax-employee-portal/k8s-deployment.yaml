@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tax-employee-portal
+  namespace: sample-ui-apps
+  labels:
+    app: tax-employee-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tax-employee-portal
+  template:
+    metadata:
+      labels:
+        app: tax-employee-portal
+    spec:
+      containers:
+        - name: tax-employee-portal
+          image: ramilu90/tax-employee-portal:1.0.0
+          # IfNotPresent: the image is built locally in Colima's Docker, which k3s
+          # shares, and the deploy script restarts the rollout, so the new build is
+          # used. Always would pull the repo author's Docker Hub copy instead.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: "50m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+---
+# Generic port convention for every sample UI app in this repo — see
+# tax-customer-portal/k8s-deployment.yaml's comment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tax-employee-portal
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: tax-employee-portal
+  ports:
+    - port: 80
+      targetPort: 80

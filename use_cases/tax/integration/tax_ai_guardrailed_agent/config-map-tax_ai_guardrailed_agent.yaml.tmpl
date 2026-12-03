@@ -1,0 +1,17 @@
+# Template for config-map-tax_ai_guardrailed_agent.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py tax,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-tax-guardrail-agent
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |
+    wso2aigw_llmGuardrailProxyURL = "{{cred:openAI.tax_app_guardrail_llm_proxy_url}}"
+
+    truststorePath = "./bre/security/truststore.p12"
+
+    [ballerina.observe]
+    tracingEnabled = false
+    tracingProvider = "otel"

@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: Civica Tax Agency Internal (Agent) API
+  version: 1.0.0
+  description: >-
+    Tax officer and supervisor views across all taxpayers (mock_tax_backend, port 8083). Schemas are
+    the same as in customer-api-spec.yaml.
+servers:
+  - url: http://tax-backend-svc.ballerina.svc.cluster.local:8083/tax/agent
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses: {"200": {description: UP}}
+  /taxpayers:
+    get:
+      summary: Every taxpayer with TIN, status, authorised agents, returns and assessments
+      responses: {"200": {description: Taxpayers, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/TaxpayerOverview"}}}}}}
+  /assessment/update:
+    post:
+      summary: Update an assessment's status (supervisor)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [assessmentId, status], properties: {assessmentId: {type: string}, status: {type: string, enum: [OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED]}}}}}
+      responses: {"201": {description: Result, content: {application/json: {schema: {$ref: "#/components/schemas/Result"}}}}}
+  /refunds:
+    get:
+      summary: Every refund request, PENDING first
+      responses: {"200": {description: Refunds, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AgentRefund"}}}}}}
+  /refund/update:
+    post:
+      summary: Update a refund request's status (supervisor)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [refundId, status], properties: {refundId: {type: string}, status: {type: string, enum: [PENDING, APPROVED, REJECTED, PAID]}}}}}
+      responses: {"201": {description: Result, content: {application/json: {schema: {$ref: "#/components/schemas/Result"}}}}}
+  /deadlines:
+    get:
+      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
+      parameters: [{name: appliesTo, in: query, required: false, schema: {type: string}}]
+      responses: {"200": {description: Deadlines, content: {application/json: {schema: {type: array, items: {type: object}}}}}}
+components:
+  schemas:
+    TaxpayerOverview:
+      type: object
+      description: "customer-api-spec.yaml Taxpayer plus taxReturns (TaxReturn[]) and assessments (Assessment[])"
+    AgentRefund:
+      type: object
+      properties: {username: {type: string}, fullName: {type: string}, tin: {type: string}, refundId: {type: string}, returnId: {type: string}, taxYear: {type: integer}, amountEur: {type: number}, reason: {type: string}, submittedDate: {type: string}, status: {type: string}}
+    Result:
+      type: object
+      properties: {message: {type: string}, success: {type: boolean}, errorCode: {type: string, nullable: true}}

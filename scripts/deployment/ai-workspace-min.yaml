@@ -1,0 +1,71 @@
+# Values for the `ai-workspace` umbrella chart (platform-api + ai-workspace-ui).
+# Schema verified against the actual pulled chart
+# (oci://ghcr.io/wso2/api-platform/helm-charts/ai-workspace:1.0.0), not just the
+# product docs' example — see charts/platform-api/values.yaml and
+# charts/ai-workspace-ui/values.yaml inside the chart for the full option list.
+#
+# Dynamic/secret values (OIDC issuer, client ID, existingSecret names, hostname)
+# are injected at deploy time via --set by
+# 12-deploy-ai-workspace.sh — see that script for the values.
+#
+# TLS: deliberately left at chart defaults (certManager.createIssuer: true on
+# both subcharts) — each component provisions its own self-signed Issuer, so
+# no ClusterIssuer needs to be created up front. Only commonName/dnsNames are
+# overridden (via --set) to match the real in-cluster/ingress hostnames.
+
+global:
+  platformApi:
+    port: 9243
+    tlsEnabled: true
+
+platform-api:
+  enabled: true
+  config:
+    logging:
+      level: info
+      format: json
+    database:
+      driver: postgres
+      postgres:
+        host: "ai-workspace-postgres.databases.svc.cluster.local"
+        port: 5432
+        name: "platform_api"
+        user: "ai_workspace"
+        sslMode: disable
+        maxOpenConns: 25
+    auth:
+      mode: idp
+      # authorization.mode defaults to "scope" already, and must match
+      # ai-workspace-ui's own value below — leave both at the chart default.
+      # idp.name / idp.jwksUrl / idp.issuer / idp.audience are injected via --set
+      claimMappings:
+        # Chart default is "organization" for this key, but IS issues the org
+        # identifier as "org_id" (never a claim literally named "organization").
+        # Without this override every authenticated call fails with 401
+        # "organization claim not found in token". 12-deploy-ai-workspace.sh
+        # points the Platform organization at IS's org_id
+        # (identityProvider.platformOrgIdpRef.is740).
+        organization: org_id
+  persistence:
+    enabled: false # Postgres holds the data; TLS certs mount separately regardless
+
+ai-workspace-ui:
+  enabled: true
+  config:
+    logging:
+      level: info
+      format: json
+    controlPlane:
+      tlsSkipVerify: true # platform-api's cert-manager cert is self-signed (demo cluster)
+    gateway:
+      controlplaneHost: "ai-workspace-platform-api.ai-workspace.svc.cluster.local:9243"
+    auth:
+      mode: oidc
+      # Must agree with platform-api's own claimMappings above — same reason.
+      claimMappings:
+        organization: org_id
+      oidc:
+        scope: "openid profile email ap:organization:manage ap:project:manage ap:gateway:manage ap:gateway_custom_policy:manage ap:rest_api:manage ap:llm_provider:manage ap:llm_proxy:manage ap:llm_template:manage ap:mcp_proxy:manage ap:application:manage ap:subscription:manage ap:subscription_plan:manage ap:secret:manage ap:api_key:read ap:api_key:all:manage"
+        # authority / clientId / redirectUrl / postLogoutRedirectUrl injected via --set
+  service:
+    type: ClusterIP # exposed via the shared Nginx Ingress instead

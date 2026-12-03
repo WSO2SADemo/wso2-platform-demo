@@ -1,0 +1,20 @@
+<filter source="get-property('transport', '{{headerName}}')" regex="{{pattern}}">
+    <then/>
+    <else>
+        <log level="custom">
+            <property name="VALIDATION" value="validateRequiredHeader: rejected"/>
+            <property name="header" value="{{headerName}}"/>
+            <property name="received" expression="get-property('transport', '{{headerName}}')"/>
+        </log>
+        <payloadFactory media-type="json">
+            <format>{"code":"400","message":"Bad Request","description":"Header {{headerName}} is missing or does not match {{pattern}}"}</format>
+            <args/>
+        </payloadFactory>
+        <property name="HTTP_SC" value="400" scope="axis2"/>
+        <property name="messageType" value="application/json" scope="axis2"/>
+        <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+        <header name="To" action="remove"/>
+        <property name="RESPONSE" value="true"/>
+        <respond/>
+    </else>
+</filter>

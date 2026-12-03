@@ -1,0 +1,160 @@
+{
+  "_doc": "The insurance use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase insurance. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
+  "credentialsSection": "IdentityServer740",
+
+  "apimSharedScopes": [
+    ["user_action", "User action"],
+    ["update_policy", "Update policy"],
+    ["list_policies", "List policies"],
+    ["insurance_agent_ops", "Insurance agent ops"]
+  ],
+  "apiResources": [
+    { "name": "insurance-mcp", "identifier": "mcp://insurance-mcp", "type": "MCP",
+      "scopes": [["insurance_agent_list_policies", "Insurance agent list policies"]] }
+  ],
+
+  "users": [
+    { "key": "sam",     "username": "sam@gmail.com",          "given": "Sam",     "family": "Customer" },
+    { "key": "emp",     "username": "emp@insu.demo.choreolabs.com",           "given": "Emp",     "family": "Employee" },
+    { "key": "manager", "username": "manager@insu.demo.choreolabs.com",       "given": "Mark",    "family": "Manager" },
+    { "key": "pam",     "username": "pam@gmail.com",          "given": "pam",     "family": "williams" },
+    { "key": "rami",    "username": "rami.desilva@gmail.com", "given": "Ramindu", "family": "De Silva" }
+  ],
+  "groups": [
+    { "name": "insu_customer", "members": ["sam", "pam", "rami", "manager"] },
+    { "name": "insu_employee", "members": ["emp", "manager"] },
+    { "name": "insu_manager",  "members": ["manager"] }
+  ],
+  "agents": [
+    { "key": "insurance_customer_agent",  "displayName": "Insurance Agent",           "description": "Customer-facing insurance agent (insurance_customer_agent) — policy lookups, claims, OBO-delegated actions" },
+    { "key": "insurance_internal_agent",  "displayName": "Internal insurance agent",  "description": "Employee/manager insurance agent (insurance_internal_agent)" },
+    { "key": "insurance_guardrail_agent", "displayName": "Insurance Guardrail Agent", "description": "Guardrailed insurance agent (insurance_ai_guardrailed_agent)" }
+  ],
+
+  "applications": [
+    { "key": "InsurancePortalApp", "name": "InsurancePortalApp", "aba": false, "claims": "$defaultClaims",
+      "_doc": "Employee + guardrail portals: username/password, then TOTP. No Google.",
+      "authSteps": [["LOCAL/BasicAuthenticator"], ["LOCAL/totp"]],
+      "oidc": { "grantTypes": ["authorization_code"], "publicClient": true, "accessTokenType": "JWT",
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["regexp=(https://insurance-employee.demo.choreolabs.com|https://insurance-guardrail.demo.choreolabs.com)"],
+                "allowedOrigins": ["https://insurance-employee.demo.choreolabs.com", "https://insurance-guardrail.demo.choreolabs.com"] },
+      "apis": { "User-defined-oauth2-resource": ["update_policy", "list_policies"] } },
+    { "key": "InsuranceCustomerPortalApp", "name": "InsuranceCustomerPortalApp", "aba": false, "claims": "$defaultClaims",
+      "_doc": "Customer portal: username/password, Google or Personal Wallet, then TOTP (skipped after a wallet login). Google needs mappedLocalSubject.",
+      "mappedLocalSubject": "$ifGoogle",
+      "authSteps": [["LOCAL/BasicAuthenticator", "$google", "$wallet"], ["LOCAL/totp"]], "authScript": "$walletSkipsTotp",
+      "oidc": { "grantTypes": ["authorization_code"], "publicClient": true, "accessTokenType": "JWT",
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["https://insurance-customer.demo.choreolabs.com"],
+                "allowedOrigins": ["https://insurance-customer.demo.choreolabs.com"] },
+      "apis": { "User-defined-oauth2-resource": ["user_action"] } },
+    { "key": "InsuranceAgentServiceApp", "name": "InsuranceAgentServiceApp", "aba": true, "claims": "$defaultClaims",
+      "oidc": { "grantTypes": ["authorization_code", "refresh_token"], "publicClient": false, "accessTokenType": "JWT",
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["regexp=(https://aio.demo.choreolabs.com/insuranceagentchatapi/1.0.0/insurance_obo/obo_callback|https://gw.demo.choreolabs.com/insuraceagentmcp/1.0.0|https://insurance-customer.demo.choreolabs.com|https://insurance-employee.demo.choreolabs.com)"],
+                "allowedOrigins": ["https://insurance-customer.demo.choreolabs.com", "https://insurance-employee.demo.choreolabs.com"] },
+      "apis": { "User-defined-oauth2-resource": ["user_action", "update_policy", "list_policies", "insurance_agent_ops"] } },
+    { "key": "InsuranceInternalAgentServiceApp", "name": "InsuranceInternalAgentServiceApp", "aba": true, "claims": "$defaultClaims",
+      "oidc": { "grantTypes": ["authorization_code", "refresh_token"], "publicClient": false, "accessTokenType": "JWT",
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["regexp=(https://gw.demo.choreolabs.com/insuranceinternalagentmcp/1.0.0|https://platform.gw.demo.choreolabs.com:8443/platforminsuranceinternalagentchatapi/1.0.0/internal_insurance_obo/obo_callback)"] },
+      "apis": { "User-defined-oauth2-resource": ["user_action", "update_policy", "list_policies", "insurance_agent_ops"],
+                "mcp://insurance-mcp": ["insurance_agent_list_policies"] } },
+    { "key": "InsuranceGuardrailApp", "name": "InsuranceGuardrailApp", "aba": true, "claims": "$defaultClaims",
+      "oidc": { "grantTypes": ["authorization_code", "refresh_token", "client_credentials"], "publicClient": false, "accessTokenType": "JWT",
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["https://gw.demo.choreolabs.com/insuranceguardrailagentmcp/1.0.0"] },
+      "apis": { "User-defined-oauth2-resource": ["user_action", "update_policy", "list_policies", "insurance_agent_ops"],
+                "mcp://insurance-mcp": ["insurance_agent_list_policies"] } },
+    { "key": "InsuranceB2BPortalApp", "name": "InsuranceB2BPortalApp", "aba": false, "mappedLocalSubject": true,
+      "_doc": "B2B landing app (use_cases/b2busecase) requests openid email profile roles and shows these claims after login.",
+      "claims": ["http://wso2.org/claims/identity/emailVerified", "http://wso2.org/claims/emailaddress", "http://wso2.org/claims/gender",
+                 "http://wso2.org/claims/timeZone", "http://wso2.org/claims/photourl", "http://wso2.org/claims/displayName",
+                 "http://wso2.org/claims/middleName", "http://wso2.org/claims/nickname", "http://wso2.org/claims/url",
+                 "http://wso2.org/claims/givenname", "http://wso2.org/claims/lastname", "http://wso2.org/claims/fullname",
+                 "http://wso2.org/claims/local", "http://wso2.org/claims/websiteurl", "http://wso2.org/claims/username",
+                 "http://wso2.org/claims/dob", "http://wso2.org/claims/modified", "http://wso2.org/claims/organization",
+                 "http://wso2.org/claims/roles"],
+      "oidc": { "grantTypes": ["authorization_code"], "publicClient": true,
+                "pkce": { "mandatory": true, "supportPlainTransformAlgorithm": false },
+                "callbackURLs": ["regexp=(https://insurance-b2b.demo.choreolabs.com(/.*)?|http://localhost:3010(/.*)?)"],
+                "allowedOrigins": ["http://localhost:3010", "https://insurance-b2b.demo.choreolabs.com"] } },
+    { "key": "InsuranceB2BProvisioner", "name": "InsuranceB2BProvisioner", "aba": false,
+      "_doc": "M2M app that switches into the B2B orgs (organization_switch) to create their users, roles and branding.",
+      "oidc": { "grantTypes": ["client_credentials", "organization_switch"], "publicClient": false },
+      "apis": { "/o/api/server/v1/branding-preference": "*", "/o/scim2/Users": "*", "/o/scim2/Roles": "*" } }
+  ],
+
+  "branding": {
+    "_doc": "Login page of these apps (and of each B2B org, in the org's palette): the shared layout scripts/lib/is-branding/login-page/ filled by scripts/lib/is-branding/build-login-branding.py from palette, page and heroImage.",
+    "apps": ["InsurancePortalApp", "InsuranceCustomerPortalApp"],
+    "palette": { "primary": "#064e3b", "accent": "#10b981", "light": "#d1fae5", "tint": "#f0fdf4", "onHero": "#ecfdf5" },
+    "page": {
+      "displayName": "Insurance Customer Portal", "siteTitle": "Insurance Customer Portal", "font": "Inter",
+      "tagline": "Your claims, policies and documents &mdash; all in one place.",
+      "heroAlt": "Protection for you and your family",
+      "heroTitle": "Protection that puts you first",
+      "heroText": "Track claims, review your cover and reach your advisor &mdash; anytime.",
+      "registerTitle": "New to the portal?", "registerText": "Set up your <b>customer account</b> in minutes.", "registerButton": "Create my account",
+      "supportTitle": "Need a hand?", "supportText": "Our support team is here to help with <b>your policy or a claim</b>.",
+      "supportEmail": "support@support.demo.choreolabs.com", "supportButton": "Contact support",
+      "chatWidget": { "tawkTo": "6a3e6b00bf47421d4a0c9e4b/1js1t3ukv", "_doc": "optional Tawk.to property/widget id; omit for no chat widget" },
+      "org": { "displayName": "{name}", "siteTitle": "{name} · Insurance Portal",
+               "tagline": "Your {name} group cover &mdash; claims, policies and documents in one place.",
+               "registerText": "Sign in with your <b>{name}</b> account." }
+    },
+    "heroImage": { "file": "branding/login-hero.webp",
+                   "fallbackUrl": "https://as2.ftcdn.net/v2/jpg/05/03/80/03/1000_F_503800340_S1r82WW78wNgm3sEWK6sfuOOeeVPPzSQ.jpg",
+                   "_doc": "file is embedded as a data: URI — IS caps the whole page at ~50 KB, so a ~27 KB WebP (cwebp -q 50 -resize 1200 0); login-hero.jpg is the full-size source; fallbackUrl (the watermarked Adobe Stock preview used until 2026-11) only when the file is missing" },
+    "heroPrompt": {
+      "_doc": "values for scripts/lib/is-branding/hero-image-prompt.txt (scripts/usecase/hero-image-prompt.sh); colours come from palette",
+      "INDUSTRY": "health and life insurance", "BRAND_NAME": "HealthGuard",
+      "FOREGROUND": "a person's hands typing on a laptop",
+      "SETTING": "a warm, softly lit home desk (wooden table, blurred window light in the background)",
+      "DEVICE": "laptop",
+      "ICONS": "a large shield with a check mark, a person/profile icon, a document icon and small gear icons",
+      "PRIMARY_NAME": "deep emerald green", "ACCENT_NAME": "fresh green",
+      "MOOD": "reassuring, modern and trustworthy", "AVOID": "clinical",
+      "NO_TEXT_ON": "the holograms or the screen", "EXTRA_BANS": ""
+    }
+  },
+
+  "roles": [
+    { "name": "insu_customer_role",  "app": "InsuranceCustomerPortalApp", "permissions": ["user_action"],   "groups": ["insu_customer"] },
+    { "name": "insu_employee_role",  "app": "InsurancePortalApp",         "permissions": ["list_policies"], "groups": ["insu_employee"] },
+    { "name": "insu_manager_role",   "app": "InsurancePortalApp",         "permissions": ["update_policy"], "groups": ["insu_manager"] },
+    { "name": "insu_customer_obo_role", "app": "InsuranceAgentServiceApp", "permissions": ["user_action"],   "groups": ["insu_customer"] },
+    { "name": "insu_manager_obo_role",  "app": "InsuranceAgentServiceApp", "permissions": ["update_policy"], "groups": ["insu_manager"] },
+    { "name": "organisation_insurance_agent_role", "app": "InsuranceAgentServiceApp", "permissions": ["insurance_agent_ops"],
+      "users": ["agent:insurance_customer_agent"] },
+    { "name": "insu_manager_internal_obo_role", "app": "InsuranceInternalAgentServiceApp", "permissions": ["update_policy"], "groups": ["insu_manager"] },
+    { "name": "organisation_insurance_internal_agent_role", "app": "InsuranceInternalAgentServiceApp",
+      "permissions": ["insurance_agent_ops", "insurance_agent_list_policies"], "users": ["agent:insurance_internal_agent"] },
+    { "name": "organisation_insurance_guardrail_agent_role", "app": "InsuranceGuardrailApp",
+      "permissions": ["insurance_agent_ops", "insurance_agent_list_policies", "user_action", "update_policy"], "users": ["agent:insurance_guardrail_agent"] },
+    { "name": "carport_role",   "app": "InsuranceB2BPortalApp", "_doc": "B2B partner role: shared per org, assigned to org users" },
+    { "name": "logistics_role", "app": "InsuranceB2BPortalApp", "_doc": "B2B partner role: shared per org, assigned to org users" }
+  ],
+  "retiredRoles": [
+    { "name": "insu_customer_role", "app": "InsurancePortalApp", "_doc": "moved to InsuranceCustomerPortalApp (portal split 2026-10-04)" }
+  ],
+
+  "b2b": {
+    "_doc": "Partner organizations: the portal app is shared into each with SELECTED roles, partner users are created inside each org by the provisioner (organization_switch), and each org gets the recoloured login branding. The root admin is shared into each org as Console Administrator.",
+    "portalApp": "InsuranceB2BPortalApp",
+    "provisionerApp": "InsuranceB2BProvisioner",
+    "organizations": [
+      { "key": "bestCarMart", "name": "Best Car Mart", "description": "Car dealership — group health cover for its staff",
+        "users": ["alice@bestcarmart.demo.choreolabs.com", "bob@bestcarmart.demo.choreolabs.com"],
+        "palette": { "primary": "#1d4ed8", "accent": "#60a5fa", "light": "#dbeafe", "tint": "#eff6ff" },
+        "sharedRoles": ["carport_role"],
+        "roleUsers": { "carport_role": ["alice@bestcarmart.demo.choreolabs.com"] } },
+      { "key": "acmeLogistics", "name": "Acme Logistics", "description": "Logistics company — group health cover for its staff",
+        "users": ["carol@acmelogistics.demo.choreolabs.com", "dave@acmelogistics.demo.choreolabs.com"],
+        "palette": { "primary": "#b45309", "accent": "#f59e0b", "light": "#fef3c7", "tint": "#fffbeb" },
+        "sharedRoles": ["carport_role", "logistics_role"],
+        "roleUsers": { "logistics_role": ["carol@acmelogistics.demo.choreolabs.com"] } }
+    ]
+  }
+}

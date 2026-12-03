@@ -1,0 +1,49 @@
+# --------------------------------------------------------------------
+# Copyright (c) 2025, WSO2 LLC. (https://www.wso2.com).
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# --------------------------------------------------------------------
+
+FROM {{ .BaseImage }}
+
+USER root
+
+# Replace policy-engine binary with custom-compiled version containing user policies
+COPY policy-engine /app/policy-engine
+RUN chmod +x /app/policy-engine
+
+# Replace python-executor with custom-compiled version containing user Python policies
+RUN rm -rf /app/python-executor
+COPY python-executor/ /app/python-executor/
+
+# Install python dependencies for custom policies
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && \
+    pip3 install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip3 install --no-cache-dir --target /app/python-libs -r /app/python-executor/requirements.txt && \
+    apt-get purge -y python3-pip && \
+    apt-get autoremove -y && \
+    rm -rf /var/lib/apt/lists/*
+USER wso2
+
+# Metadata labels
+LABEL org.opencontainers.image.title="API Platform Gateway Runtime"
+LABEL org.opencontainers.image.description="API Platform Gateway Runtime with custom compiled policies"
+LABEL org.opencontainers.image.vendor="WSO2"
+LABEL build.timestamp="{{ .BuildTimestamp }}"
+LABEL build.builder-version="{{ .BuilderVersion }}"
+LABEL build.base-image="{{ .BaseImage }}"
+{{- range $key, $value := .Labels }}
+LABEL {{ $key }}="{{ $value }}"
+{{- end }}

@@ -1,0 +1,102 @@
+openapi: 3.0.0
+info:
+  title: Platform Insurance Claims API
+  version: 1.0.0
+  description: |
+    Durable insurance claims. "Standard" claims run the rules-based processClaim workflow:
+    policy check → auto-approve (≤ limit) or adjuster review (ICP, role ClaimsAdjuster; may ask
+    the customer for documents) → payout release (ICP, role ClaimsFinance; expires if nobody
+    releases it in time).
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The customer's is740 access token (customer portal login).
+  schemas:
+    NewClaim:
+      type: object
+      required: [claimType, amount, description]
+      properties:
+        claimType: {type: string, example: MEDICAL}
+        amount: {type: number, example: 4500}
+        description: {type: string, example: Knee surgery}
+    DocumentUpload:
+      type: object
+      required: [fileName, content]
+      properties:
+        fileName: {type: string}
+        contentType: {type: string}
+        note: {type: string}
+        content: {type: string, description: Base64 file content (small demo files)}
+security:
+- BearerAuth: []
+paths:
+  /insurance_claims/health:
+    get:
+      responses: {"200": {description: ok}}
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims:
+    get:
+      summary: List the caller's claims
+      responses: {"200": {description: claims}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims/standard:
+    post:
+      summary: Submit a claim to the standard workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClaim'}
+      responses: {"201": {description: started}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims/{claimId}:
+    get:
+      summary: One claim with its timeline and documents
+      parameters:
+      - {name: claimId, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: claim}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims/{claimId}/documents:
+    post:
+      summary: Upload the documents the adjuster asked for
+      parameters:
+      - {name: claimId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentUpload'}
+      responses: {"202": {description: delivered to the workflow}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims/ai:
+    post:
+      summary: Submit a claim to the durable AI claims agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClaim'}
+      responses: {"201": {description: started}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /insurance_claims/claims/{claimId}/messages:
+    post:
+      summary: Chat with the claim's agent (answers its questions); returns the agent's reply
+      parameters:
+      - {name: claimId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [message], properties: {message: {type: string}}}
+      responses: {"200": {description: agent reply}, "202": {description: "delivered; reply later"}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited

@@ -1,0 +1,20 @@
+[container.image]
+repository="ramilu90" # Docker hub repository name.
+name="insurance_claims_workflow" # container name
+tag="1.0.0"
+
+[[cloud.secret.envs]]
+key_ref="truststorePassword"
+secret_name="ballerina-insurance-claims-workflow-secrets"
+
+[[cloud.secret.envs]]
+key_ref="dbPassword"
+secret_name="ballerina-insurance-claims-workflow-secrets"
+
+[[cloud.config.envs]]
+key_ref="BAL_CONFIG_DATA"
+config_name="ballerina-values-insurance-claims-workflow"
+
+[[cloud.secret.envs]]
+key_ref="claimsLlmProxyKey"
+secret_name="ballerina-insurance-claims-workflow-secrets"

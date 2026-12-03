@@ -1,0 +1,48 @@
+[container.image]
+repository = "ramilu90"
+name = "parallel_service_ochastration_integration"
+tag = "1.0.18"
+
+# [[cloud.config.envs]]
+# key_ref = "fund1Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund2Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund3Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund4Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund5Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund6Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund7Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund8Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund9Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+# [[cloud.config.envs]]
+# key_ref = "fund10Url"
+# config_name = "ballerina-values-parallel-service-ochastration"
+
+[[cloud.config.envs]]
+key_ref = "BAL_CONFIG_DATA"
+config_name = "ballerina-values-parallel-service-ochastration"

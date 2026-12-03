@@ -1,0 +1,128 @@
+{
+  "tools": [
+    {
+      "name": "getPolicy",
+      "description": "Get insurance policy details for a given username. Returns policy number, type, coverage amount, premium, dates, and status.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The username of the policy holder"
+          }
+        }
+      }
+    },
+    {
+      "name": "getClaims",
+      "description": "Get all insurance claims submitted by a given username. Returns a list of claims with claim ID, type, amount, description, submitted date, and status.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The username of the policy holder"
+          }
+        }
+      }
+    },
+    {
+      "name": "submitClaim",
+      "description": "Submit a new insurance claim for a user. The policy must be ACTIVE. Valid claim types: Outpatient, Hospitalization, Emergency, Pharmacy, DME, Medical.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "claimType",
+          "amount",
+          "description"
+        ],
+        "properties": {
+          "claimType": {
+            "type": "string",
+            "description": "Type of claim (Outpatient,Hospitalization,Emergency,Pharmacy,DME,Medical)"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Claim amount in USD",
+            "format": "double"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of the medical service or expense"
+          },
+          "username": {
+            "type": "string",
+            "description": "The username of the policy holder"
+          }
+        }
+      }
+    },
+    {
+      "name": "listAllPolicies",
+      "description": "List all insurance policies in the system. Returns full details of every policy including username, policy number, coverage, premium, dates, and status. Intended for agent/admin use.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "updatePolicyStatus",
+      "description": "Update the status of an insurance policy by its policy number. Valid statuses: ACTIVE, EXPIRED, SUSPENDED. Intended for agent/admin use.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "policyNumber",
+          "status"
+        ],
+        "properties": {
+          "policyNumber": {
+            "type": "string",
+            "description": "The policy number to update (e.g. POL-HEALTH-001)"
+          },
+          "status": {
+            "type": "string",
+            "description": "New status to set:ACTIVE,EXPIRED,or SUSPENDED"
+          }
+        }
+      }
+    },
+    {
+      "name": "getAllClaims",
+      "description": "Get all insurance claims across every policyholder, any status (PENDING, APPROVED, REJECTED). Returns claim ID, username, type, amount, description, submitted date, and status for every claim, with PENDING claims listed first. Intended for agent/admin use.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "updateClaim",
+      "description": "Update the status of an insurance claim by its claim ID. Valid statuses: PENDING, APPROVED, REJECTED. Intended for agent/admin use.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "claimId",
+          "status"
+        ],
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "description": "The claim ID to update (e.g. CLM-001)"
+          },
+          "status": {
+            "type": "string",
+            "description": "New status to set:PENDING,APPROVED,or REJECTED"
+          }
+        }
+      }
+    }
+  ]
+}

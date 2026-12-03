@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verifier Portal — WSO2 IS</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">🔐 Verifier Portal</div>
+      <div class="badge official">Powered by WSO2 IS</div>
+    </header>
+
+    <div class="hero">
+      <div class="hero-icon">🪪</div>
+      <h1>Verifiable Credential Verification</h1>
+      <p>Request cryptographic proof from a digital wallet. The user scans a QR code and presents their credential — WSO2 Identity Server verifies it against the trusted issuer.</p>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-icon">🔒</div>
+        <div class="info-title">Cryptographic Verification</div>
+        <div class="info-body">Credentials are verified against the issuer's public key. Tampered or expired credentials are rejected automatically.</div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">📲</div>
+        <div class="info-title">Wallet-Based</div>
+        <div class="info-body">Works with any OpenID4VP-compatible wallet. User scans the QR code and selects which credential to present.</div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">⚡</div>
+        <div class="info-title">Real-Time</div>
+        <div class="info-body">Status is polled automatically. The page updates the moment the wallet submits the presentation.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Start Credential Verification</h2>
+      <p class="subtitle">Click below to generate a QR code. The user scans it with their wallet to present their credential.</p>
+      <form action="/verify" method="POST">
+        <button type="submit" class="btn btn-primary">Generate Verification Request →</button>
+      </form>
+    </div>
+
+    <footer>WSO2 Identity Server — OpenID4VP Standalone Verifier</footer>
+  </div>
+</body>
+</html>

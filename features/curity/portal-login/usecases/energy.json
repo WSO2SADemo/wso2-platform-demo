@@ -1,0 +1,196 @@
+{
+  "clientId": "energy-employee-portal-curity",
+  "clientName": "Solara Energía Employee Portal",
+  "portalHost": "energy-employee.demo.choreolabs.com",
+  "scopes": {
+    "list_contracts": {
+      "roles": [
+        "employee",
+        "manager"
+      ],
+      "description": "Energy demo: read accounts, refunds, outages"
+    },
+    "update_contract": {
+      "roles": [
+        "manager"
+      ],
+      "description": "Energy demo: update contracts, refunds"
+    }
+  },
+  "testRequest": {
+    "scope": "list_contracts",
+    "path": "/platformenergyinternalapi/1.0.1/energy/agent/accounts"
+  },
+  "classicApis": [
+    "EnergyInternalAPI"
+  ],
+  "classicTestPath": "/energyinternalapi/1.0.0/energy/agent/accounts",
+  "demoUi": {
+    "classicApi": "EnergyCustomerAPI",
+    "classicRequest": {
+      "scope": "user_action",
+      "method": "GET",
+      "path": "/energycustomerapi/1.0.0/energy/customer/tariffs",
+      "label": "List tariffs (customer API)"
+    },
+    "platformRead": {
+      "scope": "list_contracts",
+      "method": "GET",
+      "path": "/platformenergyinternalapi/1.0.1/energy/agent/accounts",
+      "label": "List customer accounts"
+    },
+    "platformWrite": {
+      "scope": "update_contract",
+      "method": "POST",
+      "path": "/platformenergyinternalapi/1.0.1/energy/agent/contract/update",
+      "label": "Update a contract"
+    },
+    "backendDeployment": "energy-backend-deployment",
+    "validation": [
+      {
+        "title": "Required header (custom policy Validate Required Header)",
+        "attach": "EnergyCustomerAPI > GET /energy/customer/outages",
+        "cases": [
+          {
+            "label": "No header",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages"
+          },
+          {
+            "label": "X-Partner-Id: bad",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages",
+            "headers": {
+              "X-Partner-Id": "bad"
+            }
+          },
+          {
+            "label": "X-Partner-Id: P-1234",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages",
+            "headers": {
+              "X-Partner-Id": "P-1234"
+            }
+          }
+        ]
+      },
+      {
+        "title": "Regex threat protection (Regex Policy)",
+        "attach": "EnergyCustomerAPI > GET /energy/customer/outages",
+        "cases": [
+          {
+            "label": "city=Madrid",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages?city=Madrid",
+            "headers": {
+              "X-Partner-Id": "P-1234"
+            }
+          },
+          {
+            "label": "city=' OR 1=1 --",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages?city=%27%20OR%201%3D1%20--",
+            "headers": {
+              "X-Partner-Id": "P-1234"
+            }
+          },
+          {
+            "label": "city=x; DROP TABLE users",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/outages?city=x%3B%20DROP%20TABLE%20users",
+            "headers": {
+              "X-Partner-Id": "P-1234"
+            }
+          }
+        ]
+      },
+      {
+        "title": "JSON threat protection (JSON Validator)",
+        "attach": "EnergyCustomerAPI > POST /energy/customer/bills",
+        "cases": [
+          {
+            "label": "Normal body",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "body": {
+              "username": "sam@gmail.com"
+            }
+          },
+          {
+            "label": "5,000-character string",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "body": {
+              "username": "sam@gmail.com",
+              "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          {
+            "label": "Nested 20 levels",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "bodyNested": 20
+          }
+        ]
+      },
+      {
+        "title": "Schema validation (API > Runtime > Schema Validation)",
+        "attach": "EnergyCustomerAPI (whole API)",
+        "cases": [
+          {
+            "label": "Valid body",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "body": {
+              "username": "sam@gmail.com"
+            }
+          },
+          {
+            "label": "username missing",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "body": {
+              "user": "sam@gmail.com"
+            }
+          },
+          {
+            "label": "username is a number",
+            "method": "POST",
+            "path": "/energycustomerapi/1.0.0/energy/customer/bills",
+            "body": {
+              "username": 42
+            }
+          }
+        ]
+      },
+      {
+        "title": "Only defined resources reach the backend",
+        "attach": "no configuration",
+        "cases": [
+          {
+            "label": "Unknown path",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/admin/export"
+          },
+          {
+            "label": "Wrong method (DELETE tariffs)",
+            "method": "DELETE",
+            "path": "/energycustomerapi/1.0.0/energy/customer/tariffs"
+          }
+        ]
+      },
+      {
+        "title": "Deny policy (Admin > Rate Limiting Policies > Deny Policies)",
+        "attach": "Block API context /energycustomerapi/1.0.0",
+        "cases": [
+          {
+            "label": "Call the API",
+            "method": "GET",
+            "path": "/energycustomerapi/1.0.0/energy/customer/tariffs"
+          }
+        ],
+        "after": "rate-limiting"
+      }
+    ]
+  }
+}

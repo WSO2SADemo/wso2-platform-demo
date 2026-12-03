@@ -1,0 +1,17 @@
+# Template for config-map-insurance_ai_guardrailed_agent.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py insurance,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-insurance-guardrail-agent
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |
+    wso2aigw_llmGuardrailProxyURL = "{{cred:openAI.insurnce_app_guardrail_llm_proxy_url}}"
+
+    truststorePath = "./bre/security/truststore.p12"
+
+    [ballerina.observe]
+    tracingEnabled = false
+    tracingProvider = "otel"

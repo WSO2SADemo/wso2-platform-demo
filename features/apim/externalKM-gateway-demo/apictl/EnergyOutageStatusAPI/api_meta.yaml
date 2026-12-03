@@ -1,0 +1,7 @@
+name: EnergyOutageStatusAPI
+version: 1.0.0
+deploy:
+  import:
+    preserveProvider: true
+    rotateRevision: false
+    update: true

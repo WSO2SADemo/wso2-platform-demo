@@ -1,0 +1,142 @@
+openapi: 3.0.3
+info:
+  title: Civica Tax Agency Customer API
+  version: 1.0.0
+  description: >-
+    A taxpayer's own data (mock_tax_backend, port 8082). Every call names the taxpayer by username
+    (the email IS issues); the gateways in front check the caller's token and scopes.
+servers:
+  - url: http://tax-backend-svc.ballerina.svc.cluster.local:8082/tax/customer
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses: {"200": {description: UP}}
+  /taxpayer:
+    post:
+      summary: Taxpayer record (TIN, address, status, authorised tax agents and payroll providers)
+      requestBody: {$ref: "#/components/requestBodies/Username"}
+      responses: {"201": {description: Taxpayer or error, content: {application/json: {schema: {oneOf: [{$ref: "#/components/schemas/Taxpayer"}, {$ref: "#/components/schemas/Error"}]}}}}}
+  /returns:
+    post:
+      summary: The taxpayer's income tax returns, newest tax year first
+      requestBody: {$ref: "#/components/requestBodies/Username"}
+      responses: {"201": {description: Returns, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/TaxReturn"}}}}}}
+  /returns/amend:
+    post:
+      summary: Add a missed deduction to a return (reports how much less tax is due and the refund that can be requested)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [username, returnId, deductionCode, expensesEur], properties: {username: {type: string}, returnId: {type: string, example: TR-2025-1001}, deductionCode: {type: string, example: MEDICAL}, expensesEur: {type: number, example: 2000}}}}}
+      responses: {"201": {description: Result, content: {application/json: {schema: {oneOf: [{$ref: "#/components/schemas/Success"}, {$ref: "#/components/schemas/Error"}]}}}}}
+  /assessments:
+    post:
+      summary: The taxpayer's assessment notices, newest first
+      requestBody: {$ref: "#/components/requestBodies/Username"}
+      responses: {"201": {description: Assessments, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Assessment"}}}}}}
+  /assessments/plan:
+    post:
+      summary: Set up a payment plan (2 to 12 monthly instalments) for an OPEN or OVERDUE assessment
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [username, assessmentId, instalments], properties: {username: {type: string}, assessmentId: {type: string, example: AS-2024-0877}, instalments: {type: integer, minimum: 2, maximum: 12}}}}}
+      responses: {"201": {description: Result, content: {application/json: {schema: {oneOf: [{$ref: "#/components/schemas/Success"}, {$ref: "#/components/schemas/Error"}]}}}}}
+  /deductions:
+    get:
+      summary: Deductions catalogue (rate of the eligible expenses and cap per return)
+      responses: {"200": {description: Deductions, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/DeductionRule"}}}}}}
+  /refunds:
+    post:
+      summary: The taxpayer's refund requests
+      requestBody: {$ref: "#/components/requestBodies/Username"}
+      responses: {"201": {description: Refunds, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Refund"}}}}}}
+  /refunds/submit:
+    post:
+      summary: Request a refund on a return (PENDING; the refund workflow decides)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [username, returnId, amountEur, reason], properties: {username: {type: string}, returnId: {type: string}, amountEur: {type: number}, reason: {type: string}}}}}
+      responses: {"201": {description: Result (id = the new refund id), content: {application/json: {schema: {oneOf: [{$ref: "#/components/schemas/Success"}, {$ref: "#/components/schemas/Error"}]}}}}}
+  /partner/clients:
+    post:
+      summary: "B2B: the clients who authorised the caller's partner organization"
+      requestBody: {$ref: "#/components/requestBodies/Username"}
+      responses: {"201": {description: Clients, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/PartnerClient"}}}}}}
+  /deadlines:
+    get:
+      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
+      parameters: [{name: appliesTo, in: query, required: false, schema: {type: string, enum: [INDIVIDUAL, BUSINESS, ALL]}}]
+      responses: {"200": {description: Deadlines, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Deadline"}}}}}}
+components:
+  requestBodies:
+    Username:
+      required: true
+      content: {application/json: {schema: {type: object, required: [username], properties: {username: {type: string, example: sam@gmail.com}}}}}
+  schemas:
+    AgentAuthorisation:
+      type: object
+      properties: {partner: {type: string}, service: {type: string, enum: [TAX_AGENT, PAYROLL]}, status: {type: string, enum: [REQUESTED, ACTIVE, REVOKED]}, since: {type: string}}
+    Taxpayer:
+      type: object
+      properties:
+        username: {type: string}
+        tin: {type: string, example: CT418205736}
+        fullName: {type: string}
+        taxpayerType: {type: string, enum: [INDIVIDUAL, BUSINESS]}
+        address: {type: string}
+        city: {type: string}
+        postcode: {type: string}
+        status: {type: string, enum: [ACTIVE, PENDING_REGISTRATION, UNDER_AUDIT]}
+        organization: {type: string, description: B2B partner organization (unset for individual taxpayers)}
+        authorisedAgents: {type: array, items: {$ref: "#/components/schemas/AgentAuthorisation"}}
+    ClaimedDeduction:
+      type: object
+      properties: {code: {type: string}, expensesEur: {type: number}, creditEur: {type: number}}
+    TaxReturn:
+      type: object
+      properties:
+        returnId: {type: string, example: TR-2025-1001}
+        taxYear: {type: integer}
+        filedDate: {type: string}
+        filedBy: {type: string, description: SELF or the authorised tax agent}
+        status: {type: string, enum: [FILED, ASSESSED, AMENDED, UNDER_REVIEW, CLOSED]}
+        grossIncomeEur: {type: number}
+        incomeTaxEur: {type: number}
+        deductions: {type: array, items: {$ref: "#/components/schemas/ClaimedDeduction"}}
+        taxDueEur: {type: number}
+        taxPaidEur: {type: number}
+        resultEur: {type: number, description: "taxPaid - taxDue: positive = refund due, negative = still owed"}
+    PaymentPlan:
+      type: object
+      properties: {planId: {type: string}, instalments: {type: integer}, monthlyEur: {type: number}, firstDueDate: {type: string}, status: {type: string, enum: [REQUESTED, ACTIVE, COMPLETED]}}
+    Assessment:
+      type: object
+      properties:
+        assessmentId: {type: string}
+        returnId: {type: string}
+        taxYear: {type: integer}
+        kind: {type: string, enum: [FINAL, CORRECTION]}
+        issuedDate: {type: string}
+        description: {type: string}
+        balanceEur: {type: number, description: "positive = to pay, negative = refund due, 0 = settled"}
+        dueDate: {type: string}
+        status: {type: string, enum: [OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED]}
+        paymentPlan: {$ref: "#/components/schemas/PaymentPlan"}
+    DeductionRule:
+      type: object
+      properties: {code: {type: string}, name: {type: string}, description: {type: string}, ratePercent: {type: number}, maxCreditEur: {type: number}}
+    Refund:
+      type: object
+      properties: {refundId: {type: string}, returnId: {type: string}, taxYear: {type: integer}, amountEur: {type: number}, reason: {type: string}, submittedDate: {type: string}, status: {type: string, enum: [PENDING, APPROVED, REJECTED, PAID]}}
+    PartnerClient:
+      type: object
+      properties: {clientName: {type: string}, tin: {type: string}, city: {type: string}, service: {type: string}, status: {type: string}, since: {type: string}, latestReturn: {type: string}, openBalanceEur: {type: number}}
+    Deadline:
+      type: object
+      properties: {deadlineId: {type: string}, kind: {type: string, enum: [FILING, PAYMENT, NOTICE]}, title: {type: string}, appliesTo: {type: string, enum: [INDIVIDUAL, BUSINESS, ALL]}, dueDate: {type: string}, description: {type: string}}
+    Success:
+      type: object
+      properties: {message: {type: string}, success: {type: boolean}, id: {type: string}}
+    Error:
+      type: object
+      properties: {message: {type: string}, errorCode: {type: string, nullable: true}}

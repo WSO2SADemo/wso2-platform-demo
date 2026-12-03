@@ -1,0 +1,15 @@
+{
+  "_doc": "branding.heroPrompt values for the energy pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #0c4a6e --accent #f59e0b)",
+  "INDUSTRY": "home electricity and gas supply",
+  "BRAND_NAME": "Solara Energía",
+  "FOREGROUND": "a person's hands holding a smartphone, with a sleek wall-mounted smart home energy display slightly out of focus behind it",
+  "SETTING": "a bright, modern Mediterranean kitchen (light stone counter, a coffee cup, warm late-afternoon sun through a large window; through the window, softly blurred rooftop solar panels and an electric car plugged into a home charger)",
+  "DEVICE": "phone",
+  "ICONS": "a lightning bolt, a gas flame, a sun above a solar panel, an electric car charging plug and a downward-trending bar chart with a leaf",
+  "PRIMARY_NAME": "deep ocean blue",
+  "ACCENT_NAME": "warm solar amber",
+  "MOOD": "bright, sustainable and in control",
+  "AVOID": "industrial or heavy-utility",
+  "NO_TEXT_ON": "the holograms, the phone screen, the energy display or the car charger",
+  "EXTRA_BANS": "no price figures or kWh readings, "
+}

@@ -1,0 +1,10 @@
+[package]
+org = "ramindu"
+name = "bank_backend"
+version = "0.1.0"
+title = "bank_backend"
+
+[build-options]
+cloud = "k8s"
+remoteManagement=true
+observabilityIncluded=true

@@ -1,0 +1,35 @@
+# Template for config-map-energy_customer_agent.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py energy,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-energy-customer-agent
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |
+    mcpServerTokenURL = "https://{{cred:ngrok.domain}}/oauth2"
+
+    agentAppClientId = "{{cred:IdentityServer740.applications.EnergyAgentServiceApp.clientId}}"
+    redirectUri = "https://gw.demo.choreolabs.com/energyagentmcp/1.0.0"
+
+    energyMcpServerURL = "https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/energy/customer-employee-mcp-server/mcp"
+
+    agentID = "{{cred:IdentityServer740.agents.energy_customer_agent.agentId}}"
+
+    oboIsBaseUrl = "https://{{cred:ngrok.domain}}"
+    idpUseTruststore = true
+    oboCallbackUrl = "https://aio.demo.choreolabs.com/energyagentchatapi/1.0.0/energy_obo/obo_callback"
+
+    wso2aigw_llmEnergyProxyURL = "{{cred:openAI.energy_app_customer_llm_proxy_url}}"
+
+    pineconeURL = "{{cred:pinecone.url}}"
+
+    wso2ProviderConfigServiceUrl = "https://7eff1239-64bb-4663-b256-30a00d187a5c-prod.e1-us-east-azure.choreoapis.dev/copilot/llm-api/v1.0/openai"
+
+    keystorePath = "./bre/security/keystore.p12"
+    truststorePath = "./bre/security/truststore.p12"
+
+    [ballerina.observe]
+    tracingEnabled = false
+    tracingProvider = "otel"

@@ -1,0 +1,153 @@
+components:
+  schemas:
+    ErrorResponse:
+      properties:
+        errorCode:
+          description: Optional error code for programmatic handling.
+          example: RAG_QUERY_FAILED
+          nullable: true
+          type: string
+        message:
+          description: Human-readable error description.
+          example: 'unhandled error'
+          type: string
+      required:
+      - message
+      type: object
+  securitySchemes:
+    BearerAuth:
+      bearerFormat: JWT
+      description: |
+        JWT access token issued by WSO2 Identity Server 7.4.0 (`<IS base URL>/oauth2/token`).
+
+        Required scope: `tax_agent_ops`.
+      scheme: bearer
+      type: http
+    default:
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
+      type: oauth2
+info:
+  contact:
+    email: support@support.demo.choreolabs.com
+    name: WSO2 Demo Team
+  description: |
+    Direct RAG (Retrieval-Augmented Generation) query service over the
+    Civica Tax Agency Taxpayer Guide (income-tax bands, deductions,
+    deadlines, penalties, payment plans, tax agents, refund policy) — no chat/session state, just a
+    single question in, a single generated answer out.
+  title: TaxGuidanceRAGAPI
+  version: 1.0.0
+openapi: 3.0.0
+paths:
+  /taxGuidanceRAG/query:
+    post:
+      description: |
+        Retrieves the most relevant passages from the Civica Tax Agency
+        Taxpayer Guide (Pinecone-backed vector knowledge base), augments
+        the question with those passages, and returns an LLM-generated
+        answer. Each call is independent — unlike
+        `/internal_tax_obo/obo_chat`, there is no `sessionId` and no
+        conversation history.
+
+        Requires an access token with `tax_agent_ops` scope issued by
+        WSO2 Identity Server 7.4.0.
+      operationId: taxGuidanceRagQuery
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              type: string
+            example: How much of my home-office costs can I deduct?
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              example: 30% of the eligible home-office expenses comes off your tax,
+                up to €3,000 per return.
+              schema:
+                type: string
+          description: Generated answer
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad request — malformed payload
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized — missing or invalid Bearer token, or insufficient
+            scope
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal server error — vector DB or LLM failure
+      security:
+      - BearerAuth: []
+      - default: []
+      summary: Ask a direct RAG question against the Civica Tax Agency Taxpayer Guide
+      tags:
+      - rag
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+security:
+- default: []
+servers:
+- description: Local / port-forward
+  url: http://localhost:9090
+- description: WSO2 API Gateway (in-cluster) — APIM AIO, where this API is actually
+    published (scripts/02.1)
+  url: https://aio.demo.choreolabs.com/taxguidanceragapi/1.0.0
+tags:
+- description: Direct RAG (vector-DB) query endpoints
+  name: rag
+x-wso2-api-key-header: ApiKey
+x-wso2-application-security:
+  optional: false
+  security-types:
+  - oauth2
+x-wso2-auth-header: Authorization
+x-wso2-basePath: /taxguidanceragapi/1.0.0
+x-wso2-cors:
+  accessControlAllowCredentials: false
+  accessControlAllowHeaders:
+  - authorization
+  - Access-Control-Allow-Origin
+  - Content-Type
+  - SOAPAction
+  accessControlAllowMethods:
+  - GET
+  - PUT
+  - POST
+  - DELETE
+  - PATCH
+  - OPTIONS
+  accessControlAllowOrigins:
+  - '*'
+  corsConfigurationEnabled: false
+x-wso2-production-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-response-cache:
+  cacheTimeoutInSeconds: 300
+  enabled: false
+x-wso2-sandbox-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-transports:
+- http
+- https

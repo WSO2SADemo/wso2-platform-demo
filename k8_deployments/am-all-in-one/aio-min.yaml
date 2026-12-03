@@ -1,0 +1,177 @@
+wso2:
+  deployment:
+    image:
+      registry: docker.io
+      # 4.7.0.14 update pack (image_builders/am-arm-image-builder-aio/
+      # wso2am-4.7.0.14.zip). Upgraded specifically because 4.7.0 has a
+      # genuine server-side bug creating a Key Manager with
+      # additionalProperties (500 "Error while encrypting values",
+      # confirmed live via both REST and the Admin Portal UI, and via a
+      # separate manual test against this exact 4.7.0.14 pack outside the
+      # cluster) — 4.7.0.14 fixes it.
+      # Pushed to Docker Hub and pinned by digest — the local-image-only
+      # shortcut used for insurance_backend (relying on Colima's k3s
+      # sharing the same docker daemon that built the image) does NOT
+      # work here: hit this for real, k3s's embedded docker CRI shim
+      # (k3s server --docker mode) reported "not found" on this image
+      # even though `docker images` (both on the host and via `colima ssh`
+      # directly inside the VM) showed it present with a matching image
+      # ID — a stale-shim-state issue, not a build or config problem.
+      # Rather than restart k3s/Colima (would restart every pod in the
+      # cluster) to work around it, pushed for real instead.
+      repository: "ramilu90/wso2am-aio-arm:4.7.0.14"
+      digest: "sha256:98e9c4d21b2a18d99ec1eb2f5ab1a19838169002a1f4b72f1fb45ef377db9617"
+      # Must sit under image: (the chart reads wso2.deployment.image.imagePullPolicy; one level up was
+      # silently ignored -> chart default Always -> 3.5 GB re-pull on every pod start, ImagePullBackOff offline).
+      imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: "0.5"
+        memory: "1Gi"
+      # 2026-11-25: 1 CPU / 2Gi was too tight once the Curity key manager (introspection, getUserClaims) and
+      # backend JWT were on: pinned at the 1-core limit, ~1.9Gi used, GC-bound, probes timed out and the pod was
+      # killed; startup took 6-10 min throttled. 2 CPUs also lets the JVM pick G1 instead of SerialGC.
+      # Limits are ceilings, not reservations (requests unchanged).
+      limits:
+        cpu: "2"
+        memory: "3Gi"
+      # Chart default is -Xms2048m -Xmx2048m == the 2Gi limit, so heap + ~220MB
+      # metaspace + thread stacks overran it and the pod got OOMKilled (2026-10-28,
+      # under an AI API call). Live heap after full GC was only ~240MB (heap dump),
+      # and SerialGC (1 CPU) never returns touched heap pages — so cap the heap.
+      jvm:
+        memory:
+          xms: "512m"
+          xmx: "1536m"
+    replicas: 1
+    highAvailability: false
+    livenessProbe:
+      initialDelaySeconds: 180
+      periodSeconds: 20
+      failureThreshold: 5
+    readinessProbe:
+      initialDelaySeconds: 180
+      periodSeconds: 20
+      failureThreshold: 5
+    startupProbe:
+      initialDelaySeconds: 180
+      periodSeconds: 20
+      # 90 x 20s + 180s ~ 33 min: a cold boot on a busy colima VM takes well over the
+      # previous 30 (~13 min) and the probe kept killing APIM mid-start (was live-only kubectl patch).
+      failureThreshold: 90
+    # api-manager.sh honors a user-supplied JAVA_OPTS env var and splices it
+    # straight into the java command line (confs/api-manager.sh line ~333) —
+    # this is the supported way to pass extra -D flags to AIO without
+    # patching the startup script itself. disableRoleValidationAtScopeCreation
+    # skips the check that a scope's bound roles actually exist/are
+    # assignable when creating REST API scopes — needed for scripted scope
+    # creation (e.g. Platform API related setup) against roles that aren't
+    # provisioned the normal Management Console way.
+    envs:
+      JAVA_OPTS: "-DdisableRoleValidationAtScopeCreation=true"
+    secretEnvs:
+      APIM_MOESIF_KEY:
+        secretName: apim-moesif-secret
+        key: moesifKey
+  # moesifKey is rendered into deployment.toml (confs/instance-*/deployment.toml) as the literal
+  # "$env{APIM_MOESIF_KEY}"; APIM's config mapper resolves it at startup from the env var, which
+  # wso2.deployment.secretEnvs injects from Secret apim-aio/apim-moesif-secret. That Secret is
+  # created by scripts/deployment/03-deploy-apim-aio.sh from credentials.json APIMAIOMoesif.key,
+  # so no key is committed here. Path is wso2.moesifAnalytics, NOT wso2.apim.moesifAnalytics.
+  moesifAnalytics:
+    enabled: true
+    key: "$env{APIM_MOESIF_KEY}"
+    moesif_base_url: "https://api.moesif.net"
+    send_headers: false
+  apim:
+    configurations:
+      # Appended raw to deployment.toml (chart hook). 2026-11-25: portal sessions timed out mid-demo at the 15 min
+      # default; [tomcat.global] = Publisher / Dev Portal / Admin, [tomcat.management_console] = Carbon console
+      # (docs: install-and-setup/setup/security/securing-api-m-web-portals.md).
+      extraConfigs: |
+        [tomcat.global]
+        session_timeout = "120m"
+
+        [tomcat.management_console]
+        session_timeout = "120m"
+      gatewayType: "Regular,APK,AWS,Azure,Kong,Envoy,APIPlatform"
+      encryption:
+        # 64 hex chars = AES-256, matching SymmetricKeyInternalCryptoProvider's
+        # own hex-decode convention (wso2/carbon-crypto-service). The old
+        # 18-char "wso2carbonencrypt" was used as raw UTF-8 bytes (not 16/24/32
+        # bytes -> invalid AES key length), causing Key Manager registration
+        # to fail with "Error while encrypting values" (900967) whenever
+        # additionalProperties masking (mask:true fields, e.g. mgmt_client_secret)
+        # tried to encrypt a value. Generated via `openssl rand -hex 32`.
+        key: "54e592f3cef8be6c86c2ba349136fe6b12062f66fcb967da377bd5daabd22ff2"
+      userStore:
+        type: "database_unique_id"
+      adminUsername: "admin"
+      adminPassword: "admin"
+      security:
+        jksSecretName: "apim-keystore-secret"
+        keystores:
+          tls:
+            alias: "wso2carbon"
+            password: "wso2carbon"
+            keyPassword: "wso2carbon"
+        truststore:
+          password: "wso2carbon"
+      databases:
+        type: "mysql"
+        jdbc:
+          driver: "com.mysql.cj.jdbc.Driver"
+        apim_db:
+          url: "jdbc:mysql://wso2-mysql.databases.svc.cluster.local:3306/WSO2AM_DB_460?useSSL=false&amp;requireSSL=true&amp;verifyServerCertificate=false&amp;allowPublicKeyRetrieval=true"
+          username: "wso2carbon"
+          password: "wso2carbon"
+        shared_db:
+          url: "jdbc:mysql://wso2-mysql.databases.svc.cluster.local:3306/WSO2AM_SHARED_DB_460?useSSL=false&amp;requireSSL=true&amp;verifyServerCertificate=false&amp;allowPublicKeyRetrieval=true"
+          username: "wso2carbon"
+          password: "wso2carbon"
+      gateway:
+        environments:
+        - name: "Default"
+          type: "hybrid"
+          gatewayType: "Regular"
+          provider: "wso2"
+          displayInApiConsole: true
+          description: "This is a hybrid gateway that handles both production and sandbox token traffic."
+          showAsTokenEndpointUrl: true
+          serviceName: "aio-wso2am-all-in-one-am-service"
+          servicePort: 9443
+          wsHostname: "websocket.demo.choreolabs.com"
+          httpHostname: "aio.demo.choreolabs.com"
+          websubHostname: "websub.demo.choreolabs.com"
+        - name: "External-GW"
+          type: "hybrid"
+          gatewayType: "Regular"
+          provider: "wso2"
+          displayInApiConsole: true
+          description: "This is a hybrid gateway that handles both production and sandbox token traffic."
+          showAsTokenEndpointUrl: true
+          serviceName: "gw-wso2am-universal-gw-ext-service"
+          servicePort: 9443
+          wsHostname: "websocket.demo.choreolabs.com"
+          httpHostname: "ext-gw.demo.choreolabs.com"
+          websubHostname: "websub.demo.choreolabs.com"
+        - name: "APK-GW"
+          type: "hybrid"
+          provider: "wso2"
+          gatewayType: "APK"
+          displayInApiConsole: true
+          description: "This is a hybrid gateway that handles both production and sandbox token traffic."
+          showAsTokenEndpointUrl: true
+          serviceName: "kgw-wso2-apk-gateway-service.apim-kgw.svc.cluster.local"
+          servicePort: 9095
+          wsHostname: "websocket.demo.choreolabs.com"
+          httpHostname: "kgw.demo.choreolabs.com:9095"
+          websubHostname: "websub.demo.choreolabs.com"
+
+kubernetes:
+  gatewayAPI:
+    enabled: false
+  ingress:
+    management:
+      enabled: false      # managed by custom ingress in 03-deploy-apim-aio.sh
+      hostname: "aio.demo.choreolabs.com"  # still needed — Helm uses this for deployment.toml hostname/JWKS endpoint

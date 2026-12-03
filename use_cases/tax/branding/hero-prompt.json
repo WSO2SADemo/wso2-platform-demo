@@ -1,0 +1,15 @@
+{
+  "_doc": "branding.heroPrompt values for the tax pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #1e3a5f --accent #c9a227)",
+  "INDUSTRY": "national tax agency (personal and business tax filing)",
+  "BRAND_NAME": "Civica Tax Agency",
+  "FOREGROUND": "a person's hands typing on a laptop, with a smartphone and a neat stack of paper receipts beside it",
+  "SETTING": "a calm, tidy home office desk (light oak table, a cup of tea, a small potted plant, soft morning daylight from a window in the background)",
+  "DEVICE": "laptop",
+  "ICONS": "a document with a check mark, a calculator, a person/profile icon, a shield with a padlock, a calendar and a small coin stack with a return arrow",
+  "PRIMARY_NAME": "deep civic navy",
+  "ACCENT_NAME": "warm gold",
+  "MOOD": "calm, trustworthy and effortless",
+  "AVOID": "bureaucratic, stressful or cold-governmental",
+  "NO_TEXT_ON": "the holograms, the laptop screen, the phone or the receipts",
+  "EXTRA_BANS": "no tax forms with visible fields, no currency amounts, no flags or national emblems, "
+}

@@ -1,0 +1,52 @@
+type: api
+version: v4.6.0
+data:
+  name: TaxInternalAgentChatAPI
+  description: |
+    Classic-gateway (APIM 4.7, Dev Portal subscriptions) twin of PlatformTaxInternalAgentChatAPI - same backend and paths; created by scripts/usecase/make-classic-api-twin.py.
+    AI-powered internal (employee/manager) tax agent chat service — separate agent identity, own LLM proxy connection (see internal_obo_service.bal/connections.bal's internalMistralProvider), deployed to the API Platform Gateway only (no APIM AIO twin, unlike PlatformTaxAgentChatAPI/TaxAgentChatAPI).
+
+    Same backend pod as PlatformTaxAgentChatAPI (internal-agent.ballerina.svc.cluster.local:9090) but a different base path (/internal_tax_obo/*) — additive service registered on the same Ballerina listener, see internal_obo_service.bal. Secured via the gateway-native `jwt-auth` policy. See scripts/02.3-deploy-apis-to-platform-gw.sh's header.
+  context: /taxinternalagentchatapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowCredentials: false
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    - apikey
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

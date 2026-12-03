@@ -1,0 +1,24 @@
+# Helm overlay for selfhosted-gw (release platform-gw, chart gateway 1.2.2): use the custom
+# 1.2.0 images with opa-policy (built by scripts/deployment/05.2-build-custom-platform-gateway-image.sh).
+# Applied on top of the live values:
+#   helm get values platform-gw -n selfhosted-gw -o yaml > live.yaml
+#   helm upgrade platform-gw oci://ghcr.io/wso2/api-platform/helm-charts/gateway --version 1.2.2 \
+#     -n selfhosted-gw -f live.yaml -f k8_deployments/platform-gw-custom-build/opa-image-values.yaml
+# Rollback: helm rollback platform-gw <previous revision> -n selfhosted-gw
+gateway:
+  config:
+    controller:
+      # The builder writes stock + custom policy definitions to /app/policies; the chart default
+      # ./default-policies holds only the stock set, so the controller would still reject opa-policy.
+      policies:
+        definitions_path: /app/policies
+  controller:
+    image:
+      repository: wso2demo/platform-gw-opa-gateway-controller
+      tag: "1.2.0"
+      pullPolicy: IfNotPresent   # local image (colima Docker = k3s image store), never pushed
+  gatewayRuntime:
+    image:
+      repository: wso2demo/platform-gw-opa-gateway-runtime
+      tag: "1.2.0"
+      pullPolicy: IfNotPresent

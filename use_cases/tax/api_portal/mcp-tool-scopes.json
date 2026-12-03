@@ -1,0 +1,17 @@
+{
+  "_doc": "MCP tool -> the scope the gateways require (AI Gateway mcp-authz in 02.2, APIM AIO TaxMcp in 02.1). Tool schemas: customer-employee-mcp-tools.json (= the backend MCP server tools/list, with property descriptions added). APIM AIO has no tax_agent_list_assessments shared scope (IS keeps it in mcp://tax-mcp), so 02.1 maps those tools to tax_agent_ops there.",
+  "getTaxpayer": "tax_agent_ops",
+  "getReturns": "tax_agent_ops",
+  "getAssessments": "tax_agent_ops",
+  "getRefunds": "tax_agent_ops",
+  "listDeductions": "tax_agent_ops",
+  "getDeadlines": "tax_agent_ops",
+  "getPartnerClients": "tax_agent_ops",
+  "fileAmendment": "user_action",
+  "requestPaymentPlan": "user_action",
+  "requestRefund": "user_action",
+  "listAllTaxpayers": "tax_agent_list_assessments",
+  "getAllRefunds": "tax_agent_list_assessments",
+  "updateAssessmentStatus": "update_assessment",
+  "updateRefund": "update_assessment"
+}

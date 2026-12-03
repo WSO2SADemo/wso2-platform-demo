@@ -1,0 +1,92 @@
+<!--
+ * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ *
+ * WSO2 LLC. licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+ -->
+{{#if localAuthEnabled}}
+<div class="container">
+    <h2 class="fw-bold">Sign in to continue</h2>
+
+    {{#if loginError}}
+    <div class="alert alert-danger" role="alert" style="margin-bottom: 12px; font-size: 14px; color: #842029; background-color: #f8d7da; border: 1px solid #f5c2c7; border-radius: 4px; padding: 8px 12px;">
+        {{loginError}}
+    </div>
+    {{/if}}
+
+    <form id="local-login-form" method="POST" data-base-url="{{baseUrl}}">
+        <div class="mb-3" style="text-align: left; margin-bottom: 16px;">
+            <label for="username" class="form-label" style="font-size: 14px; display: block; margin-bottom: 4px;">Username</label>
+            <input
+                type="text"
+                class="form-control"
+                id="username"
+                name="username"
+                placeholder="Enter username"
+                required
+                autocomplete="username"
+                style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;"
+            />
+        </div>
+        <div class="mb-3" style="text-align: left; margin-bottom: 16px;">
+            <label for="password" class="form-label" style="font-size: 14px; display: block; margin-bottom: 4px;">Password</label>
+            <input
+                type="password"
+                class="form-control"
+                id="password"
+                name="password"
+                placeholder="Enter password"
+                required
+                autocomplete="current-password"
+                style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;"
+            />
+        </div>
+        <button type="submit" class="btn w-100" style="background-color: #0d6efd; color: white; border: none; padding: 10px; border-radius: 4px; font-size: 14px; cursor: pointer; width: 100%; margin-top: 4px;">
+            Sign In
+        </button>
+    </form>
+</div>
+{{else}}
+<div class="container">
+    <h2 class="fw-bold">Sign in to continue</h2>
+    <button class="btn" id="login-google">
+        <img src="https://raw.githubusercontent.com/wso2/docs-bijira/refs/heads/main/en/devportal-theming/Google.svg" alt="Google" width="20">
+        Continue with Google
+    </button>
+    <button class="btn" id="login-github">
+        <img src="https://raw.githubusercontent.com/wso2/docs-bijira/refs/heads/main/en/devportal-theming/Github.svg" alt="GitHub" width="20">
+        Continue with GitHub
+    </button>
+    <button class="btn" id="login-microsoft">
+        <img src="https://raw.githubusercontent.com/wso2/docs-bijira/refs/heads/main/en/devportal-theming/Microsoft.svg" alt="Microsoft" width="20">
+        Continue with Microsoft
+    </button>
+    <a class="btn" id="show-enterprise">
+        <img src="https://raw.githubusercontent.com/wso2/docs-bijira/refs/heads/main/en/devportal-theming/Enterprise.svg" alt="Enterprise" width="20">
+        Sign in with Enterprise ID
+    </a>
+
+    <div class="or-divider">OR</div>
+
+    <button class="btn" id="login-email">
+        <img src="https://raw.githubusercontent.com/wso2/docs-bijira/refs/heads/main/en/devportal-theming/Email.svg" alt="Email" width="20">
+        Sign in with Email
+    </button>
+
+    {{!-- <div class="signup">
+        Don't have an account? <a>Sign Up</a>
+    </div> --}}
+</div>
+{{/if}}

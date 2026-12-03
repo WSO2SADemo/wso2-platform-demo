@@ -1,0 +1,58 @@
+type: api
+version: v4.6.0
+data:
+  name: TaxGuidanceRAGAPI
+  description: |
+    Direct RAG (Retrieval-Augmented Generation) query service over the
+    Civica Tax Agency Taxpayer Guide — answers questions about income-tax
+    bands, deductions, filing and amendment deadlines, penalties, payment
+    plans, authorised tax agents and the refund policy straight from the
+    Pinecone-backed vector knowledge base, with no chat/session state.
+
+    Backed by tax_internal_agent's tax_guidance_rag_service.bal,
+    which wraps the exact same aiVectorknowledgebase/mistralModelprovider
+    lookup (functions.bal's queryVectorDBInformation) the internal agent's
+    chat toolkit already uses as its getTaxInfoFromVectorDB tool
+    (agents.bal) — this API exposes that same functionality directly, as
+    its own contract.
+  context: /taxguidanceragapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - rag
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

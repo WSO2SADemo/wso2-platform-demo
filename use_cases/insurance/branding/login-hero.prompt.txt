@@ -1,0 +1,19 @@
+Create a photorealistic, landscape hero image, 1536 x 1024 pixels (3:2 aspect ratio),
+for the login page of a
+health and life insurance customer portal called "HealthGuard".
+
+Scene: a person's hands typing on a laptop at a warm, softly lit home desk (wooden table, blurred window light in the background). Floating just above the laptop, semi-transparent
+holographic interface panels show simple abstract icons: a large shield with a check mark, a person/profile icon, a document icon and small gear icons. The panels are clean
+and minimal, glass-like, with thin white lines.
+
+Composition: put the laptop, hands and holograms in the upper and right part of the
+frame. Keep the lower-left third calm, softly out of focus and fairly dark, because
+white headline text will be overlaid there. Shallow depth of field.
+
+Colour palette: deep emerald green (#064e3b) and fresh green (#10b981) accents
+in the holograms and shadows, warm natural highlights, otherwise neutral tones.
+The mood is reassuring, modern and trustworthy, not clinical.
+
+Strictly: no readable text, no letters or numbers anywhere (including on the holograms or the screen),
+no logos, no brand names, no watermarks, no faces (hands and torso only,
+face out of frame).

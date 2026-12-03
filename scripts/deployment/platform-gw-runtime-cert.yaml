@@ -1,0 +1,28 @@
+# Stable TLS cert for the Platform Gateway's data-plane listener
+# (gateway-runtime, port 8443) — the chart has no values key to configure
+# this itself (see platform-gw-min.yaml's router.downstream_tls comment for
+# the full story); applied as a standalone Certificate here, referencing
+# the cert-manager Issuer the chart's own
+# gateway.controller.tls.certManager.createIssuer:true already creates
+# (apim-selfhosted-gw-selfsigned-issuer). Must be applied BEFORE the
+# platform-gw helm upgrade, since platform-gw-min.yaml mounts
+# apim-selfhosted-gw-runtime-tls (this Certificate's secretName) into the
+# gateway-runtime pod — that mount fails to come up if the Secret doesn't
+# exist yet.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: apim-selfhosted-gw-runtime-tls
+  namespace: selfhosted-gw
+spec:
+  secretName: apim-selfhosted-gw-runtime-tls
+  # Short placeholder, not the real hostname — same 64-byte CommonName
+  # limit workaround as the controller's own Certificate above. Hostname
+  # validation uses the SAN (dnsNames), not CN.
+  commonName: "apim-selfhosted-gw-runtime"
+  dnsNames:
+    - "apim-selfhosted-gw-gateway-runtime.selfhosted-gw.svc.cluster.local"
+    - "platform.gw.demo.choreolabs.com"
+  issuerRef:
+    name: apim-selfhosted-gw-selfsigned-issuer
+    kind: Issuer

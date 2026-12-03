@@ -1,0 +1,52 @@
+type: api
+version: v4.6.0
+data:
+  name: EnergyAgentChatAPI
+  description: |
+    AI-powered Solara Energía customer agent backed by an LLM, WSO2 MCP tools, and a Pinecone vector knowledge base. The agent can:
+    - **MCP tools** — read a customer's account (supply points, tariff, contracted power, add-ons), bills, meter readings, refund requests, the tariff catalogue, outages and B2B partner orders via the Solara Energía MCP server; with the customer's OBO consent, submit a meter reading, change tariff or request a refund
+    - **RAG (vector DB)** — answer questions about tariff conditions, the social bonus, switching and contract rules, and the refund and billing-dispute policy from the Solara Energía documents stored in Pinecone
+    - **Generic LLM** — answer general energy questions using the Mistral model directly
+
+    Use `sessionId` to maintain conversation history across multiple turns.
+  context: /energyagentchatapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

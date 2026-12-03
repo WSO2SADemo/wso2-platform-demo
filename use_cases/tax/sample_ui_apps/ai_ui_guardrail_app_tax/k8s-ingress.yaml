@@ -1,0 +1,26 @@
+# Per-app subdomain — see tax-customer-portal/k8s-ingress.yaml's
+# comment for the full rationale (matches existing repo convention, no
+# Vite base-path rewriting, shares the sample-ui-apps namespace's one
+# wildcard TLS secret).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ai-ui-guardrail-app-tax-ingress
+  namespace: sample-ui-apps
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tax-guardrail.demo.choreolabs.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-ui-guardrail-app-tax
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - tax-guardrail.demo.choreolabs.com
+      secretName: sample-ui-apps-tls

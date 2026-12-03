@@ -1,0 +1,20 @@
+# Local development values for the Gateway Helm chart.
+# Usage: helm install gateway ./gateway-helm-chart -f values-local.yaml
+#
+# This file overrides default values for local development:
+# - Uses IfNotPresent pullPolicy to use locally built images
+# - Uses latest tag for local builds
+# - Enables development mode (relaxes encryption key requirement)
+
+gateway:
+  developmentMode: true
+
+  controller:
+    image:
+      tag: "latest"
+      pullPolicy: IfNotPresent
+
+  gatewayRuntime:
+    image:
+      tag: "latest"
+      pullPolicy: IfNotPresent

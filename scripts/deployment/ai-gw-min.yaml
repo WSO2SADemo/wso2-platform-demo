@@ -1,0 +1,325 @@
+# Values for the `gateway` chart, connected to the AI Workspace control plane
+# deployed by 12-deploy-ai-workspace.sh (NOT the same control
+# plane as scripts/deployment/platform-gw-min.yaml, which connects to APIM).
+
+fullnameOverride: "ai-gw"
+
+gateway:
+  developmentMode: true
+
+  config:
+    controller:
+      controlplane:
+        insecure_skip_verify: true
+        gateway_name: "ai-gateway"
+
+      logging:
+        level: info
+        format: json
+
+      # Custom gateway image (2026-10-21, see image: blocks below): the builder puts ALL compiled
+      # policy definitions (stock + the 4 routing policies) in /app/policies, but the chart default
+      # ./default-policies holds only the stock set. With the default, the runtime has the routing
+      # policies compiled in, yet the controller pushes a 54-policy manifest to AI Workspace, which
+      # then can't attach them to a proxy.
+      policies:
+        definitions_path: /app/policies
+
+    router:
+      # MUST match gatewayRuntime.service.ports.http/https below — these two
+      # are NOT the same setting despite looking related. service.ports only
+      # changes the k8s Service/container port *labels*; this is what Envoy
+      # actually binds to internally (the chart's own deployment.yaml template
+      # says so explicitly: health-probe ports "come directly from
+      # gateway.config.router... NOT derived from the http/https named
+      # container ports below: those come from the independently configurable
+      # gatewayRuntime.service.ports.*, which nothing forces to stay in sync").
+      # Hit this for real: left this unset while only overriding
+      # service.ports below, so Envoy kept listening on the chart's default
+      # 8080/8443 while the Service advertised 18080/18443/pointed traffic at
+      # a port nothing was bound to — every call through
+      # ai-gw-gateway-runtime:18443 failed with "connection refused". The
+      # gateway's own control-plane (websocket) connection to platform-api
+      # was unaffected — that's a completely different port (controller
+      # Service, 9090) — so this went undetected until actually invoking an
+      # LLM provider's data-plane traffic through the Service.
+      listener_port: 18080
+      https_port: 18443
+      upstream:
+        tls:
+          disable_ssl_verification: true
+
+    # Enables Moesif analytics per docs/ai-gateway/1.1.0/analytics/moesif-analytics/.
+    # This chart's gateway-config.yaml ConfigMap template only emits an
+    # [analytics] block at all when gateway.config.analytics is set (confirmed
+    # by reading the template directly — it was previously entirely absent
+    # here, meaning analytics was never initialized despite gatewayRuntime's
+    # MOESIF_KEY env var below being wired up: that env var is only read
+    # inside NewMoesif(), which never got called with no [analytics] block
+    # present. application_id below is a required-non-empty placeholder for
+    # config validation only (policy-engine/internal/config/config.go's
+    # validateAnalyticsConfig rejects an empty application_id when moesif is
+    # enabled) — the real key always comes from the MOESIF_KEY env var at
+    # runtime, which the Moesif publisher (moesif.go) prefers over this value
+    # whenever it's set. enabled_publishers/publish_interval/event_queue_size/
+    # batch_size/timer_wakeup_seconds/grpc_event_server aren't rendered by
+    # this chart's template at all (checked — no such fields in
+    # gateway-config.yaml), but policy-engine's own defaultConfig() already
+    # defaults enabled_publishers to ["moesif"] and fills sane non-zero
+    # defaults for the rest, so leaving them unset here is fine.
+    analytics:
+      enabled: true
+      publishers:
+        moesif:
+          application_id: "<MOESIF_APPLICATION_ID>"
+
+    # policy_engine.admin.config_dump / .logging.level=debug were re-enabled
+    # again on 2026-09-04 to investigate the "ballerina/mcp toolkit sends no
+    # Authorization header" theory for insurance_agent's own MCP toolkit
+    # against CustomerEmployeeMcpServer — CONFIRMED (see
+    # use_cases/insurance/README.md Step 14 for the full account: the
+    # toolkit's internal listTools() capability-discovery call, made once
+    # during AiInsuranceMcpToolkit.init(), genuinely sends zero
+    # Authorization header — a different code path from the explicit
+    # per-tool callTool() headers, which are never reached because init()
+    # throws first, crash-looping the whole pod). Turned back off again.
+    # Re-enable the same way (gateway.config.policy_engine.admin.
+    # config_dump.enabled: true, and/or policy_engine.logging.level: debug)
+    # for similar live inspection. Reach /config_dump via `kubectl
+    # port-forward pod/<gateway-runtime-pod> 9002:9002 -n ai-gw` when
+    # enabled — deliberately never exposed via the Service
+    # (gatewayRuntime.service.expose.policyEngineAdmin stays false).
+
+  # Registers IS 7.4.0 (WSO2IS740) as the JWT key manager any MCP/LLM proxy
+  # on this gateway validates tokens against — for securing INBOUND traffic
+  # to proxies deployed on THIS gateway (e.g. the MCP Authentication
+  # policy's `issuers` param). Unrelated to the AI Workspace's own login.
+  #
+  # `policy_configurations.jwtauth_v1` isn't one of this chart's structured
+  # values (no `gateway.config.policy_configurations.*` key exists in
+  # values.yaml) — config_toml is the documented raw-TOML passthrough for
+  # exactly this case (confirmed via values.yaml's own comment/example and
+  # gateway-config.yaml's template, both checked against the actually
+  # deployed chart version, 1.2.2). No secret involved (JWKS-based signature
+  # validation only, no client secret), so a plain literal is fine here —
+  # config_toml renders into a ConfigMap, not a Secret.
+  #
+  # MUST be jwtauth_v1/mcpauth_v1, NOT v0 — the local docs checkout
+  # (docs-api-platform) documents v0 with camelCase keyManagers, but that's
+  # stale relative to the actually-deployed policy-engine (chart 1.2.2):
+  # `grep -c jwtauth_v0 /app/policy-engine` inside the running gateway-runtime
+  # pod is 0, only jwtauth_v1/mcpauth_v1 exist. Confirmed against the
+  # ground-truth policy definitions themselves, pulled live from the
+  # controller pod (/app/default-policies/jwt-auth-v1.3.0.yaml and
+  # mcp-auth-v1.2.1.yaml) — their systemParameters' own
+  # "wso2/defaultValue": "${config.policy_configurations.jwtauth_v1.keymanagers}"
+  # interpolation strings confirm both the v1 suffix AND that the actual
+  # TOML key is lowercase `keymanagers`, not camelCase `keyManagers` (the
+  # JSON-schema param name shown in systemParameters is camelCase, but the
+  # config.toml key it resolves from is not — same lowercase pattern as
+  # every other policy_configurations key elsewhere in this file, e.g.
+  # jwkscachettl/authheaderscheme/gatewayhost).
+  config_toml: |
+    # Bare-root system parameters the semantic-cache (v1.1) and
+    # semantic-prompt-guard (v1.0) policies read as ${config.<key>} —
+    # confirmed against the live Policy Hub API's own policyDefinition
+    # (GET .../policies/semantic-cache/versions/1.1/definition,
+    # .../semantic-prompt-guard/versions/1.0/definition), since the
+    # Platform API's /gateways/{id}/manifest returns an empty
+    # policyDefinition for every WSO2-managed built-in policy (see
+    # use_cases/insurance/scripts/18-attach-guardrail-policies-to-guardrail-proxy.sh's
+    # header for the same discovery pattern applied to the other 5
+    # policies already live on insurance-guardrail-proxy).
+    #
+    # MUST stay above every [table]/[[table]] section below (including the
+    # keymanagers one) — TOML has no real "root table", so once a
+    # [table] header opens, any later bare `key = value` line is parsed as
+    # belonging to the MOST RECENTLY opened table, not the document root.
+    # Hit this for real: these keys were originally placed after the
+    # keymanagers block and got silently nested under
+    # policy_configurations.jwtauth_v1.keymanagers[0].jwks.remote instead of
+    # staying root-level — the controller pod's own startup error named that
+    # exact wrong path ("config interpolation failed at
+    # \"policy_configurations.jwtauth_v1.keymanagers[0].jwks.remote.embedding_provider_api_key\"").
+    #
+    # Reuses the same OpenAI account as credentials.json's
+    # openAI.wso2openAIKey (already live for chat completions via the
+    # LLM *provider* resource, a completely separate credential path —
+    # see use_cases/insurance/scripts/02.4-create-openai-provider-and-llm-proxies-in-ai-gw.sh).
+    # embedding_provider_api_key is a bare TOML value in THIS file, which
+    # renders straight into a plaintext ConfigMap (per this chart's own
+    # gateway-config.yaml comment) — so the real key is NOT put here.
+    # {{ env "..." }} is resolved at config-load time (common/
+    # configinterpolate) by BOTH the controller and gateway-runtime
+    # containers (each loads its own copy of this same rendered
+    # config.toml), so the backing env var must be injected on BOTH —
+    # see controller.deployment.extraEnv and
+    # gatewayRuntime.deployment.extraEnv below, both sourced from the same
+    # Secret (ai-gw-embedding-secret, created by
+    # scripts/deployment/13.1-configure-ai-gw-semantic-cache.sh).
+    # Omitting it on the controller specifically fails closed: the
+    # controller's config load fails entirely ("required env var
+    # \"OPENAI_EMBEDDING_KEY\" is not found"), crash-looping the pod even
+    # though gateway-runtime (which did have the env var) came up fine.
+    embedding_provider = "OPENAI"
+    embedding_provider_endpoint = "https://api.openai.com/v1/embeddings"
+    embedding_provider_model = "text-embedding-3-small"
+    embedding_provider_dimension = 1536
+    embedding_provider_api_key = '{{ env "OPENAI_EMBEDDING_KEY" }}'
+
+    # Vector store backend for semantic-cache only (semantic-prompt-guard
+    # has no vector-store systemParameters — it only compares against the
+    # in-memory allow/deny phrase list). Redis, not Milvus: single-node
+    # k3s (colima) demo cluster, no need for Milvus's etcd+object-storage
+    # sidecars for what's a handful of demo cache entries. Deployed by the
+    # same scripts/deployment/13.1-configure-ai-gw-semantic-cache.sh script as a
+    # redis-stack-server pod (bundles the RediSearch module the policy's
+    # REDIS backend requires) in this same ai-gw namespace — no auth
+    # configured on that Redis (demo-only, cluster-internal Service, not
+    # exposed), so username/password below are the redis-stack image's
+    # own harmless defaults, not real secrets.
+    # password is NOT optional in practice despite the docs calling it so —
+    # the real REDIS vector-store provider hard-fails policy-chain
+    # construction with "missing DB password in the vector store
+    # configuration" when this is empty (hit live on 2026-09-10, every
+    # route on insurance-guardrail-proxy 500'd with "Policy chain not
+    # found for route" until this was set). Fixed literal, matching
+    # scripts/deployment/13.1-configure-ai-gw-semantic-cache.sh's
+    # REDIS_PASSWORD — see that script for why this one value is a plain
+    # literal in both places rather than Secret-indirected like
+    # embedding_provider_api_key above (this Redis has zero external
+    # exposure, so it isn't treated as a real secret).
+    vector_db_provider = "REDIS"
+    vector_db_provider_host = "ai-gw-semantic-cache-redis.ai-gw.svc.cluster.local"
+    vector_db_provider_port = 6379
+    vector_db_provider_database = "0"
+    vector_db_provider_username = "default"
+    vector_db_provider_password = "semantic-cache-demo-pw"
+    # Short on purpose (docs default: 3600) — event demo, so entries from
+    # rehearsal/previous run-throughs should expire on their own between
+    # attempts instead of needing a manual Redis pod restart to reset.
+    vector_db_provider_ttl = 60
+
+    # WSO2 IS 7.4.0-SNAPSHOT (scripts/deployment/02.1-deploy-is740.sh), the demo's only IdP since
+    # 2026-11-19 (Asgardeo + IS 7.3.0 key managers removed). In-cluster the IS host resolves to its
+    # Service (self-signed is740 TLS cert) -> skipTlsVerify for the JWKS fetch only; token
+    # signatures are still verified against the fetched keys.
+    [[policy_configurations.jwtauth_v1.keymanagers]]
+    name   = "WSO2IS740"
+    issuer = "https://__IS740_HOST__/oauth2/token"   # credentials.json ngrok.domain, filled in by scripts/lib/render-values.sh
+
+    [policy_configurations.jwtauth_v1.keymanagers.jwks.remote]
+    uri = "https://__IS740_HOST__/oauth2/jwks"
+    skipTlsVerify = true
+
+  controller:
+    # Custom build: stock gateway 1.2.1 + semantic/time/cost/intelligent model routing (no published
+    # image has them). Built LOCALLY into colima's Docker (= k3s's image store) by
+    # 13a-build-custom-ai-gateway-image.sh from k8_deployments/ai-gw-custom-build/build.yaml — never
+    # pushed, so pullPolicy must not be the chart default Always.
+    image:
+      repository: wso2demo/ai-gw-routing-gateway-controller
+      tag: "1.2.1"
+      pullPolicy: IfNotPresent
+    controlPlane:
+      # Chart 1.2.2 has no separate `port` field at all — confirmed against
+      # its own values.yaml comment: "host: Used directly as the HTTPS/WSS
+      # authority... 443 is assumed if omitted." A prior version of this file
+      # set host and port as separate keys (matching an older chart schema /
+      # the product docs' Kubernetes example), which silently did nothing —
+      # the gateway dialed the default port 443 instead of platform-api's
+      # real port 9243 and hung retrying "dial tcp ...:443: i/o timeout"
+      # forever. The port MUST be embedded directly in host, colon-separated.
+      host: "ai-workspace-platform-api.ai-workspace.svc.cluster.local:9243"
+      # token.value is injected at deploy time via --set
+
+    deployment:
+      extraEnv:
+        - name: GATEWAY_CONTROLPLANE_ON_PREM
+          value: "true"
+        - name: GATEWAY_REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ai-gw-secrets
+              key: token
+        # The controller loads its own copy of config.toml too (same
+        # {{ env "OPENAI_EMBEDDING_KEY" }} token as gateway-runtime below)
+        # — without this, the controller pod fails to load config at all
+        # and crash-loops. See the config_toml comment above for how this
+        # was found.
+        - name: OPENAI_EMBEDDING_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-gw-embedding-secret
+              key: OPENAI_EMBEDDING_KEY
+      # AKS's Azure Disk CSI driver mounts new PVCs as root:root, but this
+      # image runs as non-root uid/gid 10001 (wso2) — without fsGroup, the
+      # controller's sqlite storage (gateway.controller.storage.sqlite,
+      # path "./data/gateway.db", mounted at /app/data via the
+      # ai-gw-controller-data PVC) fails to open with "unable to open
+      # database file: no such file or directory", crash-looping the pod.
+      # Didn't surface on Colima's local-path storage (permissive by
+      # default) — AKS-specific. fsGroup triggers a recursive chown/chmod
+      # of the PVC to this GID at mount time. Must be nested under
+      # `deployment:` (gateway.controller.deployment.podSecurityContext) —
+      # NOT a sibling of `deployment:`/`tls:`, which silently no-ops.
+      podSecurityContext:
+        fsGroup: 10001
+
+    tls:
+      enabled: true
+      certificateProvider: cert-manager
+      certManager:
+        createIssuer: true
+        commonName: "ai-gw-gateway-runtime.ai-gw.svc.cluster.local"
+        dnsNames:
+          - "ai-gw-gateway-runtime.ai-gw.svc.cluster.local"
+
+    # AES-256 at-rest encryption key (required from chart 1.2.x onward: the
+    # controller is fail-closed without it). secretName is created once by
+    # the deploy script and must not be regenerated on later upgrades.
+    encryptionKeys:
+      enabled: true
+      secretName: ai-gw-encryption-keys
+
+  gatewayRuntime:
+    image:   # custom build — see gateway.controller.image above
+      repository: wso2demo/ai-gw-routing-gateway-runtime
+      tag: "1.2.1"
+      pullPolicy: IfNotPresent
+    service:
+      type: LoadBalancer
+      # Distinct host ports from apim-selfhosted-gw-gateway-runtime (05.1's
+      # platform gateway), which uses the chart defaults 8080/8443/9003. Hit
+      # this for real: this is a single-node k3s (colima) cluster, and k3s's
+      # ServiceLB gives every LoadBalancer Service its own hostPort-bound pod
+      # in kube-system (svclb-*) — two LoadBalancer Services can't share a
+      # host port on the same node. Whichever gateway's svclb pod is created
+      # second sits permanently Pending with "didn't have free ports for the
+      # requested pod ports", and that Service's EXTERNAL-IP never leaves
+      # <pending> (the gateway-runtime Deployment pod itself is fine — only
+      # external reachability is broken). ingress-nginx already holds 80/443,
+      # so these avoid both that and the platform gateway's 8080/8443/9003.
+      ports:
+        http: 18080
+        https: 18443
+        policyEngineMetrics: 19003
+    # Sourced from a dedicated Secret (ai-gw-moesif-secret, created/updated by
+    # 13-deploy-ai-gateway.sh) via extraEnv rather than the chart's own
+    # env.moesifKey (which only accepts a literal value, embedded in plain
+    # text into the pod spec — visible via `kubectl get pod -o yaml`). This
+    # key is intentionally separate from APIM's Moesif key
+    # (generic_keystores_secrets/apim/secrets_and_configs/apim-secrets.yaml) — different
+    # gateway, different Moesif application/account.
+    deployment:
+      extraEnv:
+        - name: MOESIF_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-gw-moesif-secret
+              key: MOESIF_KEY
+        - name: OPENAI_EMBEDDING_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-gw-embedding-secret
+              key: OPENAI_EMBEDDING_KEY

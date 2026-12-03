@@ -1,0 +1,40 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformInsuranceClaimsAPI
+  description: |
+    Customer claims API backed by insurance_claims_workflow — durable insurance claims
+    (WSO2 Integrator 5.1 ballerina/workflow on Temporal) with human tasks decided in the ICP
+    task inbox. Deployed to the API Platform Gateway only. Backend:
+    insurance-claim.ballerina.svc.cluster.local:9090. Secured with the gateway-native `jwt-auth`
+    policy using the customer's own is740 access token (the integration resolves the user from
+    it). See scripts/02.3-deploy-apis-to-platform-gw.sh and
+    scripts/30-deploy-integration-insurance-claims-workflow.sh.
+  context: /platforminsuranceclaimsapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  tags:
+  - claims
+  - workflow
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://insurance-claim.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://insurance-claim.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

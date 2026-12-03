@@ -1,0 +1,49 @@
+##
+# /etc/hosts entries for the demo platform + its use cases on a local Colima cluster.
+# Copied from a working Mac's /etc/hosts (2026-11-18); entries the demo doesn't use were removed.
+#
+# How to use: open your own /etc/hosts with sudo (e.g. `sudo nano /etc/hosts`), copy the two
+# 127.0.0.1 / ::1 demo lines below into it, and replace <your-ngrok-domain> with your own reserved
+# ngrok domain (credentials.json -> ngrok.domain). Keep your existing localhost/broadcasthost lines.
+# If your file already maps any of these names on another line, remove or comment out that line.
+# Then flush the DNS cache:  sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+#
+# Why 127.0.0.1: on Colima every Ingress host and every LoadBalancer Service is reachable on the Mac's
+# loopback (ingress-nginx :443, Platform Gateway :8443, AI Gateway :18443, Curity docker :8444).
+# On a cloud cluster (AKS) use the real external IPs instead; platform.gw and ai.gw then get their own
+# lines (see use_cases/insurance/CLEAN_CLUSTER_DEPLOYMENT.md §3b).
+#
+#   aio.demo.choreolabs.com                  APIM All-in-One (Publisher, DevPortal, gateway)       ingress
+#   <your-ngrok-domain>           WSO2 IS 7.4.0 (is740) - its only public hostname       ingress
+#   is740.demo.choreolabs.com                is740 legacy name (still in its TLS cert SAN)          ingress
+#   icp.demo.choreolabs.com                  Integration Control Plane                             ingress
+#   aiworkspace.demo.choreolabs.com          AI Workspace (AI Gateway control plane UI)            ingress
+#   apiportal.demo.choreolabs.com            API Portal                                            ingress
+#   platform.gw.demo.choreolabs.com          Platform Gateway runtime  :8443                       LoadBalancer
+#   selfhosted-gw.demo.choreolabs.com        Platform Gateway (name used by scripts 15, 27) :8443   LoadBalancer
+#   ai.gw.demo.choreolabs.com                AI Gateway runtime  :18443                            LoadBalancer
+#   curity.demo.choreolabs.com               Curity IdSvr docker container  :8444                  docker port
+#   curity-demo.demo.choreolabs.com          Curity demo page (features/apim/externalKM-gateway-demo/demo-ui)              ingress
+#   gov-id.demo.choreolabs.com, vc-verifier.demo.choreolabs.com                   verifiable-credential demo  ingress
+#
+# Use-case hosts (the UIs of one industry) are listed in use_cases/<id>/usecase.json -> "hosts".
+# Add every use case's line once; they can all stay in /etc/hosts while only one use case is deployed.
+#   scripts/usecase/print-hosts.sh [<id>|--all]   prints the lines and the names /etc/hosts still lacks
+##
+
+# --- platform ---
+127.0.0.1	aio.demo.choreolabs.com <your-ngrok-domain> is740.demo.choreolabs.com icp.demo.choreolabs.com aiworkspace.demo.choreolabs.com apiportal.demo.choreolabs.com platform.gw.demo.choreolabs.com selfhosted-gw.demo.choreolabs.com ai.gw.demo.choreolabs.com curity.demo.choreolabs.com curity-demo.demo.choreolabs.com gov-id.demo.choreolabs.com vc-verifier.demo.choreolabs.com
+# is740's ngrok domain also needs an IPv6 loopback entry, or macOS may resolve it to ngrok's public IPv6
+# address and bypass the local ingress (docs/README_verifiable_credentials.md Step 3.4).
+::1	<your-ngrok-domain>
+
+# --- use case: insurance (generated from use_cases/insurance/usecase.json by scripts/usecase/print-hosts.sh) ---
+127.0.0.1	insurance-customer.demo.choreolabs.com insurance-employee.demo.choreolabs.com insurance-guardrail.demo.choreolabs.com insurance-b2b.demo.choreolabs.com
+
+# --- optional: only for the older non-insurance demos (distributed APIM, Envoy Gateway, APK) ---
+# 127.0.0.1	gw.demo.choreolabs.com cp.demo.choreolabs.com extgw.demo.choreolabs.com envoygw.demo.choreolabs.com kgw.demo.choreolabs.com
+
+# --- macOS defaults (already in your file) ---
+# 127.0.0.1	localhost
+# 255.255.255.255	broadcasthost
+# ::1	localhost

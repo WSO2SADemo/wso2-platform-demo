@@ -1,0 +1,17 @@
+{
+  "_doc": "MCP tool -> the scope the gateways require (AI Gateway mcp-authz in 02.2, APIM AIO EnergyMcp in 02.1). Tool schemas: customer-employee-mcp-tools.json (= the backend MCP server tools/list, with property descriptions added). APIM AIO has no energy_agent_list_contracts shared scope (IS keeps it in mcp://energy-mcp), so 02.1 maps those tools to energy_agent_ops there.",
+  "getAccount": "energy_agent_ops",
+  "getBills": "energy_agent_ops",
+  "getReadings": "energy_agent_ops",
+  "getRefunds": "energy_agent_ops",
+  "listTariffs": "energy_agent_ops",
+  "getOutages": "energy_agent_ops",
+  "getPartnerOrders": "energy_agent_ops",
+  "submitMeterReading": "user_action",
+  "changeTariff": "user_action",
+  "requestRefund": "user_action",
+  "listAllAccounts": "energy_agent_list_contracts",
+  "getAllRefunds": "energy_agent_list_contracts",
+  "updateContractStatus": "update_contract",
+  "updateRefund": "update_contract"
+}

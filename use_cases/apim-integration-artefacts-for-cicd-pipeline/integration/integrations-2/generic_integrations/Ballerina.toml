@@ -1,0 +1,13 @@
+[package]
+org = "ramindu"
+name = "generic_integrations"
+version = "0.1.0"
+title = "generic_integrations"
+
+[build-options]
+sticky = true
+
+[[platform.java17.dependency]]
+groupId = "com.mysql"
+artifactId = "mysql-connector-j"
+version = "8.3.0"

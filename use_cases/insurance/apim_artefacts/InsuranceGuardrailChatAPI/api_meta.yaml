@@ -1,0 +1,7 @@
+deploy:
+  import:
+    preserveProvider: true
+    rotateRevision: false
+    update: true
+name: InsuranceGuardrailChatAPI
+version: 1.0.0

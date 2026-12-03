@@ -1,0 +1,9 @@
+# Feature curity/apim-km OFF: resets what apim/helm-values.yaml turned on (used by ../disable.sh).
+kubernetes:
+  extraVolumes: []
+  extraVolumeMounts: []
+wso2:
+  apim:
+    configurations:
+      jwt:
+        enabled: false

@@ -1,0 +1,19 @@
+Create a photorealistic, landscape hero image, 1536 x 1024 pixels (3:2 aspect ratio),
+for the login page of a
+{INDUSTRY} customer portal called "{BRAND_NAME}".
+
+Scene: {FOREGROUND} at {SETTING}. Floating just above the {DEVICE}, semi-transparent
+holographic interface panels show simple abstract icons: {ICONS}. The panels are clean
+and minimal, glass-like, with thin white lines.
+
+Composition: put the {DEVICE}, hands and holograms in the upper and right part of the
+frame. Keep the lower-left third calm, softly out of focus and fairly dark, because
+white headline text will be overlaid there. Shallow depth of field.
+
+Colour palette: {PRIMARY_NAME} ({PRIMARY_HEX}) and {ACCENT_NAME} ({ACCENT_HEX}) accents
+in the holograms and shadows, warm natural highlights, otherwise neutral tones.
+The mood is {MOOD}, not {AVOID}.
+
+Strictly: no readable text, no letters or numbers anywhere (including on {NO_TEXT_ON}),
+no logos, no brand names, {EXTRA_BANS}no watermarks, no faces (hands and torso only,
+face out of frame).

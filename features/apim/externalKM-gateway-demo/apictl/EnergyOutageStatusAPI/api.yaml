@@ -1,0 +1,26 @@
+type: api
+version: v4.6.0
+data:
+  name: EnergyOutageStatusAPI
+  description: Solara Energía outage status for partners (onboarded with apictl from Git, see ../README.md)
+  context: /energyoutagestatus
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  policies:
+  - Unlimited
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://energy-backend-svc.ballerina.svc.cluster.local:8082
+    sandbox_endpoints:
+      url: http://energy-backend-svc.ballerina.svc.cluster.local:8082
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

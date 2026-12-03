@@ -1,0 +1,113 @@
+# Minimal Temporal for demos only: one pod running all Temporal services
+# (temporalio/auto-setup 1.29.3), persisting to the existing MySQL 8.0 in the
+# `databases` namespace (wso2-mysql). No HA, no Elasticsearch, no metrics stack,
+# no Temporal web UI. Not for production.
+#
+# Deploy with scripts/deployment/16-deploy-temporal.sh, NOT a bare kubectl apply:
+# the script first creates the MySQL databases `temporal` + `temporal_visibility`,
+# the MySQL user 'temporal'@'%' (ALL on those two only), and the Secret
+# temporal/temporal-mysql (keys `username`, `password`) this Deployment reads.
+#
+# Integrations (WSO2 Integrator 5.1 durable workflows) reach it at:
+#   temporal-frontend.temporal.svc.cluster.local:7233
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: temporal
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal
+  namespace: temporal
+  labels:
+    app: temporal
+spec:
+  replicas: 1
+  # Recreate, never RollingUpdate: two single-node Temporal servers on the same DB fight over
+  # history-shard ownership (a rollout hung ~20 min on 2026-10-19 with the new pod dialing the old one).
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: temporal
+  template:
+    metadata:
+      labels:
+        app: temporal
+    spec:
+      # Wait until MySQL actually accepts connections. After a Colima restart Temporal came up
+      # before MySQL, its timer-queue readers failed on every shard ("Queue reader unable to
+      # retrieve tasks: shard status unknown") and NEVER recovered: activities/signals worked but
+      # no durable timer or human-task timeout fired until Temporal was restarted (2026-10-19).
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z wso2-mysql.databases.svc.cluster.local 3306; do echo waiting for mysql; sleep 3; done; sleep 10"]
+      containers:
+        - name: temporal
+          image: temporalio/auto-setup:1.29.3
+          env:
+            - name: DB
+              value: mysql8
+            - name: MYSQL_SEEDS
+              value: wso2-mysql.databases.svc.cluster.local
+            - name: DB_PORT
+              value: "3306"
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: temporal-mysql
+                  key: username
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: temporal-mysql
+                  key: password
+            - name: DBNAME
+              value: temporal
+            - name: VISIBILITY_DBNAME
+              value: temporal_visibility
+            - name: SKIP_DB_CREATE # databases are created up front
+              value: "true"
+            - name: DEFAULT_NAMESPACE
+              value: default
+            - name: BIND_ON_IP
+              value: 0.0.0.0
+            - name: TEMPORAL_BROADCAST_ADDRESS
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          ports:
+            - name: grpc
+              containerPort: 7233
+          readinessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal-frontend
+  namespace: temporal
+spec:
+  type: ClusterIP
+  selector:
+    app: temporal
+  ports:
+    - name: grpc
+      port: 7233
+      targetPort: grpc

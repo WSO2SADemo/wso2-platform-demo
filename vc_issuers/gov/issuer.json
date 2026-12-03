@@ -1,0 +1,19 @@
+{
+  "_doc": "A verifiable-credential ISSUER: its own IS root organization (tenant) with its users, one custom attribute, a holder group, a credential template and an issuer portal app. Created once by scripts/wso2_component_configurations/setup-is-verifiable-credentials.sh when a use case's manifest (vc.issuer) needs it, and NEVER torn down: its signing keys back the credentials already in people's wallets. Use cases add their own holders (manifest vc.holders); holders are never removed.",
+  "id": "gov",
+  "tenant": { "domain": "gov", "name": "National Digital ID Agency",
+              "credentialsKey": "gov",
+              "_credentials": "admin user/password in credentials.json IdentityServer740.<credentialsKey>.admin" },
+  "attribute": { "name": "citizenship_status", "displayName": "Citizenship Status",
+                 "description": "Citizenship status attested by the National Digital ID Agency",
+                 "holderValue": "citizen" },
+  "holderGroup": "citizen",
+  "holders": [],
+  "credential": { "identifier": "person-identity", "displayName": "Person Identity Credential",
+                  "description": "Government-issued digital identity (National Digital ID Agency)",
+                  "format": "dc+sd-jwt", "expiresIn": 2592000,
+                  "claims": ["email", "family_name", "given_name", "$attribute"] },
+  "portalApp": { "name": "GovIdPortalApp", "host": "gov-id.demo.choreolabs.com",
+                 "description": "National Digital ID Agency citizen portal - https://gov-id.demo.choreolabs.com",
+                 "ui": "use_cases/sample_ui_apps/gov-id-portal" }
+}

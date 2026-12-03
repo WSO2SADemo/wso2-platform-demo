@@ -1,0 +1,582 @@
+{
+  "id": "tax",
+  "displayName": "Civica Tax Agency",
+  "industry": "tax",
+  "description": "Taxpayer/employee portals, taxpayer + internal AI agents (OBO, MCP, RAG), guardrail lab, durable tax refunds (auto-approve ≤ €500, else ICP tax officer review → revenue finance), B2B partner orgs (tax agent, payroll provider) and wallet (VC) login, on APIM AIO, the Platform Gateway and the AI Gateway with WSO2 IS 7.4.0.",
+  "_doc": "Read by scripts/usecase/{teardown,deploy,switch,status}-usecase.sh. Lists what this use case OWNS on each product (removed by teardown, recreated by deploy.steps). Everything not listed belongs to the shared platform and is never touched. See scripts/usecase/README.md.",
+  "scaffold": {
+    "_doc": "scripts/usecase/new-usecase.py <new-id> --from tax: what to rename when this pack is copied into a new industry. brand/brandDisplay/short/typos are this pack's own spellings; external = files this use case owns outside its directory (copied INTO the new pack at the mapped path, with ../.. depth fixed); exclude = globs (relative to the pack) not copied; review = domain words reported per file afterwards (rewrite them by hand).",
+    "brand": "CivicaTaxAgency",
+    "brandDisplay": "Civica Tax Agency",
+    "short": "ctax",
+    "typos": [],
+    "external": {},
+    "exclude": [
+      "README.md",
+      "TODO.md",
+      "CLEAN_CLUSTER_DEPLOYMENT.md",
+      "architecture-diagram.excalidraw",
+      "branding/login-hero.*",
+      "*-retired",
+      "scripts/test-create-llm-proxy.sh",
+      "scripts/asgardeo-authz-model.md",
+      "*.yaml_no_agent",
+      "branding/hero-prompt.json"
+    ],
+    "review": [
+      "tax",
+      "taxpayer",
+      "TIN",
+      "return",
+      "assessment",
+      "deduction",
+      "amendment",
+      "payment plan",
+      "withholding",
+      "Ledgerline",
+      "PayBridge",
+      "ledgerline",
+      "paybridge",
+      "TaxOfficer",
+      "RevenueFinance",
+      "Aurelia",
+      "Civica"
+    ]
+  },
+  "hosts": [
+    "tax-customer.demo.choreolabs.com",
+    "tax-employee.demo.choreolabs.com",
+    "tax-guardrail.demo.choreolabs.com",
+    "tax-b2b.demo.choreolabs.com"
+  ],
+  "identity": {
+    "_doc": "WSO2 IS 7.4.0 (carbon.super). Created by setup-is-identity-resources.sh (+ setup-is-verifiable-credentials.sh for the wallet login on the customer app). Deleting an app also deletes its application-audience roles.",
+    "applications": [
+      "TaxCustomerPortalApp",
+      "TaxPortalApp",
+      "TaxAgentServiceApp",
+      "TaxInternalAgentServiceApp",
+      "TaxGuardrailApp",
+      "TaxB2BPortalApp",
+      "TaxB2BProvisioner"
+    ],
+    "roles": [
+      "ctax_customer_role",
+      "ctax_employee_role",
+      "ctax_manager_role",
+      "ctax_customer_obo_role",
+      "ctax_manager_obo_role",
+      "ctax_manager_internal_obo_role",
+      "organisation_tax_agent_role",
+      "organisation_tax_internal_agent_role",
+      "organisation_tax_guardrail_agent_role",
+      "ledgerline_role",
+      "paybridge_role"
+    ],
+    "agents": [
+      "Tax Agent",
+      "Internal tax agent",
+      "Tax Guardrail Agent"
+    ],
+    "groups": [
+      "ctax_customer",
+      "ctax_employee",
+      "ctax_manager"
+    ],
+    "users": [
+      "sam@gmail.com",
+      "pam@gmail.com",
+      "rami.desilva@gmail.com",
+      "emp@ctax.demo.choreolabs.com",
+      "manager@ctax.demo.choreolabs.com"
+    ],
+    "apiResources": [
+      "mcp://tax-mcp"
+    ],
+    "apimSharedScopes": [
+      "user_action",
+      "update_assessment",
+      "list_assessments",
+      "tax_agent_ops"
+    ],
+    "organizations": [
+      "Ledgerline Accountants",
+      "PayBridge Payroll"
+    ],
+    "orgSwitchApp": "TaxB2BProvisioner",
+    "credentialsKeys": {
+      "_doc": "credentials.json IdentityServer740 entries that belong to this use case (cleared by teardown, rewritten by setup-is-identity-resources.sh)",
+      "applications": [
+        "TaxCustomerPortalApp",
+        "TaxPortalApp",
+        "TaxAgentServiceApp",
+        "TaxInternalAgentServiceApp",
+        "TaxGuardrailApp",
+        "TaxB2BPortalApp",
+        "TaxB2BProvisioner"
+      ],
+      "agents": [
+        "tax_customer_agent",
+        "tax_internal_agent",
+        "tax_guardrail_agent"
+      ],
+      "users": [
+        "sam",
+        "pam",
+        "rami",
+        "emp",
+        "manager"
+      ],
+      "groups": [
+        "ctax_customer",
+        "ctax_employee",
+        "ctax_manager"
+      ],
+      "organizations": [
+        "ledgerline",
+        "payBridge"
+      ]
+    }
+  },
+  "apim": {
+    "_doc": "APIM AIO. Platform* APIs are deployed to the platform-gw environment (Platform Gateway); deleting them in APIM undeploys them there.",
+    "devportalApps": [
+      "TaxAgentServiceApp",
+      "TaxCustomerPortalApp",
+      "TaxPortalApp",
+      "TaxGuardrailApp"
+    ],
+    "apis": [
+      "TaxAgentChatAPI",
+      "TaxCustomerAPI",
+      "TaxInternalAPI",
+      "TaxRefundAPI",
+      "TaxInternalAgentChatAPI",
+      "TaxGuidanceRAGAPI",
+      "PlatformTaxAgentChatAPI",
+      "PlatformTaxAiGwRelayAPI",
+      "PlatformTaxRefundAPI",
+      "PlatformTaxCustomerAPI",
+      "PlatformTaxGuardrailChatAPI",
+      "PlatformTaxInternalAgentChatAPI",
+      "PlatformTaxInternalAPI",
+      "TaxAiGwRelayAPI",
+      "TaxGuardrailChatAPI",
+      "PlatformTaxGuidanceRAGAPI"
+    ],
+    "mcpServers": [
+      "TaxMcp"
+    ],
+    "sharedScopes": [
+      "user_action",
+      "update_assessment",
+      "list_assessments",
+      "tax_agent_ops"
+    ]
+  },
+  "aiWorkspace": {
+    "_doc": "AI Workspace project. Teardown exports every proxy first (scripts/usecase/snapshot-ai-workspace.sh -> .state/, gitignored) and restore-ai-workspace.sh puts hand-made proxies/policies back after the scripts ran. LLM providers are shared and never touched.",
+    "project": "tax",
+    "retain": {
+      "llmProxies": [],
+      "mcpProxies": []
+    },
+    "proxyKeys": {
+      "claudecodeproxy": "claude.codeProxy.tax.apiKey",
+      "_doc": "proxy id -> credentials.json path of its client API key (restore mints a new key there when it has to recreate the proxy)",
+      "tax-llmproxy-openai": "openAI.tax_app_customer_llm_proxy",
+      "tax-llmproxy-openai-internal": "openAI.tax_app_employee_llm_proxy",
+      "tax-llmproxy": "mistral.tax_app_customer_llm_proxy",
+      "tax-llmproxy-internal": "mistral.tax_app_employee_llm_proxy",
+      "tax-guardrail-proxy": "openAI.tax_app_guardrail_llm_proxy",
+      "tax-semantic-guard-proxy": "openAI.tax_app_semantic_guard_llm_proxy",
+      "tax-refunds-agent-llmproxy": "openAI.tax_app_refunds_agent_llm_proxy",
+      "tax-guardrail-proxy-3": "openAI.tax_app_guardrail3_llm_proxy",
+      "taxguardrailproxy4": "openAI.tax_app_guardrail4_llm_proxy"
+    }
+  },
+  "kubernetes": {
+    "ballerina": {
+      "deployments": [
+        "tax-backend-deployment",
+        "customer-agent-deployment",
+        "internal-agent-deployment",
+        "tax-ai-guardrai-deployment",
+        "tax-ai-gw-relay-deployment",
+        "tax-refund-work-deployment"
+      ],
+      "services": [
+        "tax-backend-svc",
+        "customer-agent",
+        "internal-agent",
+        "tax-ai-guardrai",
+        "tax-ai-gw-relay",
+        "tax-refund-work"
+      ],
+      "configmaps": [
+        "ballerina-values-tax-backend",
+        "ballerina-values-tax-customer-agent",
+        "ballerina-values-tax-internal-agent",
+        "ballerina-values-tax-guardrail-agent",
+        "ballerina-values-tax-ai-gw-relay",
+        "ballerina-values-tax-refund-workflow"
+      ],
+      "secrets": [
+        "ballerina-tax-customer-agent-secrets",
+        "ballerina-tax-internal-agent-secrets",
+        "ballerina-tax-guardrail-agent-secrets",
+        "ballerina-tax-ai-gw-relay-secrets",
+        "ballerina-tax-refund-workflow-secrets"
+      ]
+    },
+    "sample-ui-apps": {
+      "deployments": [
+        "tax-customer-portal",
+        "tax-employee-portal",
+        "ai-ui-guardrail-app-tax",
+        "tax-b2b-landing"
+      ],
+      "services": [
+        "tax-customer-portal",
+        "tax-employee-portal",
+        "ai-ui-guardrail-app-tax",
+        "tax-b2b-landing"
+      ],
+      "ingresses": [
+        "tax-customer-portal-ingress",
+        "tax-employee-portal-ingress",
+        "ai-ui-guardrail-app-tax-ingress",
+        "tax-b2b-landing-ingress"
+      ]
+    }
+  },
+  "databases": {
+    "mysql": [
+      "tax_refunds"
+    ],
+    "mysqlUsers": [
+      "tax_refunds"
+    ]
+  },
+  "icp": {
+    "project": "tax",
+    "accessControl": [
+      {
+        "role": "TaxOfficer",
+        "group": "Tax Officers",
+        "ssoGroup": "ctax_employee",
+        "description": "Tax refund workflow human tasks"
+      },
+      {
+        "role": "RevenueFinance",
+        "group": "Revenue Finance",
+        "ssoGroup": "ctax_manager",
+        "description": "Tax refund workflow human tasks"
+      }
+    ],
+    "_doc": "Only torn down when ICP is running (icp-deployment is scaled to 0 since 2026-11-11); cached ids/secrets in credentials.json ICP.* are kept so redeploys reuse them. accessControl: ICP roles (exact names the workflows' human tasks declare), the ICP groups that hold them in the project, and the is740 groups mapped to them at SSO login — created by configure-icp-access-control.sh, removed by teardown."
+  },
+  "claudeCode": {
+    "_doc": "The use case's own Claude Code proxy: its policies (prompt decorator, regex guardrail) are themed to the industry. Created from the definition by scripts/usecase/claude-code-proxy.sh, which also mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project.",
+    "definition": "use_cases/tax/ai_workspace/claudecodeproxy.json",
+    "keyPath": "claude.codeProxy.tax.apiKey",
+    "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
+  },
+  "credentials": {
+    "_doc": "credentials.json entries outside IdentityServer740 that belong to this use case: teardown removes them (backup first); the deploy steps write them again (proxy scripts mint keys, script 30 regenerates its DB password / API key). Patterns: dotted path, '*' glob allowed in the LAST segment.",
+    "remove": [
+      "openAI.tax_app_*",
+      "mistral.tax_app_*",
+      "taxRefundWorkflow",
+      "claude.codeProxy.tax"
+    ]
+  },
+  "audit": {
+    "_doc": "scripts/usecase/audit-usecase.sh: terms are case-insensitive substrings that mark this use case's objects (plus the exact names in identity.json / this manifest). keep: '<where> <what>' globs that are expected to stay after teardown.",
+    "terms": [
+      "tax",
+      "ctax_",
+      "ctax.demo.choreolabs.com",
+      "civicataxagency",
+      "ledgerline_role",
+      "paybridge_role",
+      "ledgerline",
+      "paybridge"
+    ],
+    "keep": [
+      "issuer(*)-user *",
+      "credentials ICP.*",
+      "credentials agentManagerCredentials.*",
+      "credentials Curity.*",
+      "credentials useCase.*",
+      "k8s-secrets(icp) *"
+    ]
+  },
+  "vc": {
+    "_doc": "Verifiable credentials for this use case (setup-is-verifiable-credentials.sh --usecase tax). The issuer comes from the catalog vc_issuers/<issuer>/issuer.json and is never torn down; holders listed here are added to it (emails must match this use case's customers). The verifier side lives in carbon.super: the presentation definition, the shared 'Personal Wallet' connection pointed at it, the wallet login on loginApps, and holderGroupRole (wallet-created users added to the group get the role).",
+    "issuer": "gov",
+    "credential": "person-identity",
+    "holders": [
+      {
+        "username": "sam@gmail.com",
+        "given": "Sam",
+        "family": "Customer"
+      },
+      {
+        "username": "jane@gmail.com",
+        "given": "Jane",
+        "family": "Doe"
+      },
+      {
+        "username": "mark.taylor@example.com",
+        "given": "Mark",
+        "family": "Taylor"
+      }
+    ],
+    "presentationDefinition": {
+      "identifier": "personal-data-verification",
+      "displayName": "Personal Data Verification",
+      "claims": [
+        {
+          "path": "email",
+          "mandatory": true
+        },
+        {
+          "path": "family_name",
+          "mandatory": true
+        },
+        {
+          "path": "given_name",
+          "mandatory": true
+        },
+        {
+          "path": "citizenship_status",
+          "mandatory": false
+        }
+      ]
+    },
+    "loginApps": [
+      "TaxCustomerPortalApp"
+    ],
+    "holderGroupRole": {
+      "group": "citizen",
+      "role": "ctax_customer_role"
+    }
+  },
+  "platformGateway": {
+    "_doc": "Read by scripts/deployment/fix-platform-gw-after-restart.sh while this use case is active: a no-auth health URL that proves a request passes the gateway to an upstream, and the script that redeploys this use case's Platform Gateway APIs.",
+    "canary": "https://platform.gw.demo.choreolabs.com:8443/platformtaxaigwrelayapi/1.0.0/tax_ai_gw_relay/health",
+    "redeployStep": "use_cases/tax/scripts/02.3-deploy-apis-to-platform-gw.sh"
+  },
+  "apiPortal": {
+    "_doc": "Entries script 27 publishes to the API Portal (apiportal.demo.choreolabs.com). Teardown DELETEs them; the api-portal deploy step republishes. Token: password grant as the IS admin (holds ap_admin) on the API-Portal app.",
+    "apis": [
+      "platformtaxcustomerapi-1-0-1",
+      "platformtaxinternalapi-1-0-1",
+      "platformtaxrefundapi-1-0-0",
+      "platformtaxagentchatapi-1-0-0",
+      "platformtaxinternalagentchatapi-1-0-0",
+      "platformtaxguardrailchatapi-1-0-0",
+      "platformtaxaigwrelayapi-1-0-0",
+      "platformtaxguidanceragapi-1-0-0",
+      "tax-llmproxy-openai",
+      "tax-llmproxy-openai-internal",
+      "tax-llmproxy",
+      "tax-llmproxy-internal",
+      "tax-guardrail-proxy",
+      "tax-semantic-guard-proxy"
+    ],
+    "mcpServers": [
+      "customer-employee-mcp-server"
+    ]
+  },
+  "agentManager": {
+    "teardown": false,
+    "agents": [
+      "tax_customer_agent",
+      "tax_internal_agent",
+      "tax_guardrail_agent"
+    ],
+    "_doc": "Manual by design: the user registers the agents in the Agent Manager console, pastes AMP_OTEL_ENDPOINT + AMP_AGENT_API_KEY into credentials.json agentManagerCredentials.<agent>, and tells Claude it is updated. Claude then syncs with scripts/wso2_component_configurations/configure-agent-manager-integration.sh (or the agent's deploy step). Teardown never touches Agent Manager."
+  },
+  "retainedNotes": [
+    "LLM providers (fullflow-ai-api*, full-flow-ai-api-anthropic, mistralprovider), Moesif, Pinecone index content (each pack has its own namespace in the shared index — tax = 'tax', loaded idempotently by scripts/33-load-rag-documents-into-pinecone.sh).",
+    "VC: the issuer (vc_issuers/gov — root org, citizens, credential template, gov-id-portal), the shared Personal Wallet connection, the carbon.super group 'citizen', the Verifier Portal app and vc-verifier-portal are kept. The vc-wallet-login step re-points the connection at this use case's presentation definition and re-attaches the wallet login to the recreated apps.",
+    "Agent Manager registrations (Cloud SaaS tracing + self-hosted evaluation): managed by hand by the user, see agentManager._doc."
+  ],
+  "deploy": {
+    "_doc": "Run in order by scripts/usecase/deploy-usecase.sh from the repo root. stdin = text piped to interactive prompts. optional steps warn instead of failing.",
+    "steps": [
+      {
+        "name": "identity",
+        "run": "scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase tax"
+      },
+      {
+        "name": "is-key-manager",
+        "run": "scripts/wso2_component_configurations/configure-is-key-manager.sh"
+      },
+      {
+        "name": "vc-wallet-login",
+        "run": "scripts/wso2_component_configurations/setup-is-verifiable-credentials.sh --usecase tax"
+      },
+      {
+        "name": "mock-backend",
+        "run": "use_cases/tax/scripts/01-deploy-mock-backend.sh"
+      },
+      {
+        "name": "ai-api-mistral",
+        "run": "use_cases/tax/scripts/02-create-and-deploy-ai-api.sh",
+        "stdin": "n\n"
+      },
+      {
+        "name": "openai-llm-proxies",
+        "run": "use_cases/tax/scripts/02.4-create-openai-provider-and-llm-proxies-in-ai-gw.sh"
+      },
+      {
+        "name": "apim-apis-mcp",
+        "run": "use_cases/tax/scripts/02.1-create-publish-and-deploy-apis-and-mcp-in-aio-gw.sh"
+      },
+      {
+        "name": "mcp-mistral-proxies",
+        "run": "use_cases/tax/scripts/02.2-deploy-mcp-and-llm-proxies-in-ai-gw.sh"
+      },
+      {
+        "name": "platform-gw-apis",
+        "run": "use_cases/tax/scripts/02.3-deploy-apis-to-platform-gw.sh"
+      },
+      {
+        "name": "guardrail-proxy",
+        "run": "use_cases/tax/scripts/16-create-guardrail-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "guardrail-policies",
+        "run": "use_cases/tax/scripts/18-attach-guardrail-policies-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "semantic-cache",
+        "run": "use_cases/tax/scripts/22-attach-semantic-cache-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "semantic-guard-proxy",
+        "run": "use_cases/tax/scripts/23-create-semantic-guard-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "semantic-guard",
+        "run": "use_cases/tax/scripts/24-attach-semantic-prompt-guard-to-semantic-guard-proxy.sh"
+      },
+      {
+        "name": "cost-ratelimit",
+        "run": "use_cases/tax/scripts/25-attach-cost-based-ratelimit-to-openai-proxies.sh"
+      },
+      {
+        "name": "llm-cost",
+        "run": "use_cases/tax/scripts/29-attach-llm-cost-and-guardrail-throttling.sh"
+      },
+      {
+        "name": "guardrail-lab-policies",
+        "run": "use_cases/tax/scripts/34-attach-pii-masking-and-spend-limit-to-guardrail-proxy.sh"
+      },
+      {
+        "name": "refunds-agent-proxy",
+        "run": "use_cases/tax/scripts/31-create-refunds-agent-llm-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "compression-proxy",
+        "run": "use_cases/tax/scripts/32-create-prompt-compression-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "rollout-proxy",
+        "run": "use_cases/tax/scripts/35-create-model-rollout-proxy-in-ai-gw.sh"
+      },
+      {
+        "name": "guardrail-lab-catalogue",
+        "run": "use_cases/tax/scripts/36-create-dummy-guardrail-proxy-and-guardrail-app.sh"
+      },
+      {
+        "name": "restore-ai-workspace",
+        "run": "scripts/usecase/restore-ai-workspace.sh tax"
+      },
+      {
+        "name": "claude-code-proxy",
+        "run": "scripts/usecase/claude-code-proxy.sh tax"
+      },
+      {
+        "name": "ui-apps",
+        "run": "use_cases/tax/scripts/06-deploy-sample-ui-apps.sh"
+      },
+      {
+        "name": "b2b-landing",
+        "run": "use_cases/tax/b2b_portal/deploy.sh"
+      },
+      {
+        "name": "icp-register",
+        "run": "scripts/usecase/register-icp-integrations.sh tax",
+        "optional": true,
+        "requires": "icp"
+      },
+      {
+        "name": "ai-gw-relay",
+        "run": "use_cases/tax/scripts/20-deploy-tax-ai-gw-relay.sh"
+      },
+      {
+        "name": "rag-documents",
+        "run": "use_cases/tax/scripts/33-load-rag-documents-into-pinecone.sh",
+        "optional": true
+      },
+      {
+        "name": "customer-agent",
+        "run": "use_cases/tax/scripts/12-deploy-integration-tax-customer-agent.sh",
+        "stdin": "y\n"
+      },
+      {
+        "name": "internal-agent",
+        "run": "use_cases/tax/scripts/13-deploy-integration-tax-internal-agent.sh",
+        "stdin": "y\n"
+      },
+      {
+        "name": "guardrail-agent",
+        "run": "use_cases/tax/scripts/17-deploy-integration-tax-ai-guardrailed-agent.sh"
+      },
+      {
+        "name": "refund-workflow",
+        "run": "use_cases/tax/scripts/30-deploy-integration-tax-refund-workflow.sh"
+      },
+      {
+        "name": "agent-chat-api",
+        "run": "use_cases/tax/scripts/07-publish-tax-agent-chat-api.sh"
+      },
+      {
+        "name": "devportal-apps",
+        "run": "use_cases/tax/scripts/09-create-and-subscribe-devportal-applications.sh"
+      },
+      {
+        "name": "publisher-roles",
+        "run": "scripts/wso2_component_configurations/configure-apim-publisher-roles.sh",
+        "optional": true
+      },
+      {
+        "name": "icp-access-control",
+        "run": "scripts/wso2_component_configurations/configure-icp-access-control.sh tax",
+        "optional": true,
+        "requires": "icp"
+      },
+      {
+        "name": "platform-gw-fix",
+        "run": "scripts/deployment/fix-platform-gw-after-restart.sh"
+      },
+      {
+        "name": "api-portal",
+        "run": "use_cases/tax/scripts/27-publish-gateway-apis-to-api-portal.sh"
+      },
+      {
+        "name": "trusted-tls",
+        "run": "scripts/deployment/15-setup-trusted-ingress-tls.sh apply",
+        "optional": true
+      }
+    ],
+    "smoke": [
+      "use_cases/tax/scripts/ai-gw-smoke-test.sh",
+      "scripts/usecase/status-usecase.sh tax"
+    ]
+  }
+}

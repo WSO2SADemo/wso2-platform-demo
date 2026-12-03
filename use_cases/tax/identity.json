@@ -1,0 +1,566 @@
+{
+  "_doc": "The tax use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase tax. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
+  "credentialsSection": "IdentityServer740",
+  "apimSharedScopes": [
+    [
+      "user_action",
+      "Taxpayer actions"
+    ],
+    [
+      "update_assessment",
+      "Update assessment or refund status"
+    ],
+    [
+      "list_assessments",
+      "List taxpayers, assessments and refunds"
+    ],
+    [
+      "tax_agent_ops",
+      "Tax agent ops"
+    ]
+  ],
+  "apiResources": [
+    {
+      "name": "tax-mcp",
+      "identifier": "mcp://tax-mcp",
+      "type": "MCP",
+      "scopes": [
+        [
+          "tax_agent_list_assessments",
+          "Tax agent: list all taxpayers and refunds"
+        ]
+      ]
+    }
+  ],
+  "users": [
+    {
+      "key": "sam",
+      "username": "sam@gmail.com",
+      "given": "Sam",
+      "family": "Customer"
+    },
+    {
+      "key": "emp",
+      "username": "emp@ctax.demo.choreolabs.com",
+      "given": "Emp",
+      "family": "Employee"
+    },
+    {
+      "key": "manager",
+      "username": "manager@ctax.demo.choreolabs.com",
+      "given": "Mark",
+      "family": "Manager"
+    },
+    {
+      "key": "pam",
+      "username": "pam@gmail.com",
+      "given": "Pam",
+      "family": "Williams"
+    },
+    {
+      "key": "rami",
+      "username": "rami.desilva@gmail.com",
+      "given": "Ramindu",
+      "family": "De Silva"
+    }
+  ],
+  "groups": [
+    {
+      "name": "ctax_customer",
+      "members": [
+        "sam",
+        "pam",
+        "rami",
+        "manager"
+      ]
+    },
+    {
+      "name": "ctax_employee",
+      "members": [
+        "emp",
+        "manager"
+      ]
+    },
+    {
+      "name": "ctax_manager",
+      "members": [
+        "manager"
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "key": "tax_customer_agent",
+      "displayName": "Tax Agent",
+      "description": "Taxpayer-facing Civica Tax Agency agent (tax_customer_agent) — taxpayer record, returns, assessments, deductions, refunds, deadlines; OBO-delegated return amendments, payment plans and refund requests"
+    },
+    {
+      "key": "tax_internal_agent",
+      "displayName": "Internal tax agent",
+      "description": "Tax officer/supervisor Civica Tax Agency agent (tax_internal_agent) — all taxpayers and refunds; assessment/refund updates via supervisor OBO"
+    },
+    {
+      "key": "tax_guardrail_agent",
+      "displayName": "Tax Guardrail Agent",
+      "description": "Guardrailed Civica Tax Agency agent (tax_ai_guardrailed_agent)"
+    }
+  ],
+  "applications": [
+    {
+      "key": "TaxPortalApp",
+      "name": "TaxPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Employee + guardrail portals: username/password, then TOTP. No Google.",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://tax-employee.demo.choreolabs.com|https://tax-guardrail.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://tax-employee.demo.choreolabs.com",
+          "https://tax-guardrail.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "update_assessment",
+          "list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "TaxCustomerPortalApp",
+      "name": "TaxCustomerPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Customer portal: username/password, Google or Personal Wallet, then TOTP (skipped after a wallet login). Google needs mappedLocalSubject.",
+      "mappedLocalSubject": "$ifGoogle",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator",
+          "$google",
+          "$wallet"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "authScript": "$walletSkipsTotp",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://tax-customer.demo.choreolabs.com"
+        ],
+        "allowedOrigins": [
+          "https://tax-customer.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action"
+        ]
+      }
+    },
+    {
+      "key": "TaxAgentServiceApp",
+      "name": "TaxAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://aio.demo.choreolabs.com/taxagentchatapi/1.0.0/tax_obo/obo_callback|https://gw.demo.choreolabs.com/taxagentmcp/1.0.0|https://tax-customer.demo.choreolabs.com|https://tax-employee.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://tax-customer.demo.choreolabs.com",
+          "https://tax-employee.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "tax_agent_ops"
+        ]
+      }
+    },
+    {
+      "key": "TaxInternalAgentServiceApp",
+      "name": "TaxInternalAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://gw.demo.choreolabs.com/taxinternalagentmcp/1.0.0|https://platform.gw.demo.choreolabs.com:8443/platformtaxinternalagentchatapi/1.0.0/internal_tax_obo/obo_callback)"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "tax_agent_ops"
+        ],
+        "mcp://tax-mcp": [
+          "tax_agent_list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "TaxGuardrailApp",
+      "name": "TaxGuardrailApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token",
+          "client_credentials"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://gw.demo.choreolabs.com/taxguardrailagentmcp/1.0.0"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "tax_agent_ops"
+        ],
+        "mcp://tax-mcp": [
+          "tax_agent_list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "TaxB2BPortalApp",
+      "name": "TaxB2BPortalApp",
+      "aba": false,
+      "mappedLocalSubject": true,
+      "_doc": "B2B landing app (use_cases/tax/b2b_portal) requests openid email profile roles and shows these claims after login.",
+      "claims": [
+        "http://wso2.org/claims/identity/emailVerified",
+        "http://wso2.org/claims/emailaddress",
+        "http://wso2.org/claims/gender",
+        "http://wso2.org/claims/timeZone",
+        "http://wso2.org/claims/photourl",
+        "http://wso2.org/claims/displayName",
+        "http://wso2.org/claims/middleName",
+        "http://wso2.org/claims/nickname",
+        "http://wso2.org/claims/url",
+        "http://wso2.org/claims/givenname",
+        "http://wso2.org/claims/lastname",
+        "http://wso2.org/claims/fullname",
+        "http://wso2.org/claims/local",
+        "http://wso2.org/claims/websiteurl",
+        "http://wso2.org/claims/username",
+        "http://wso2.org/claims/dob",
+        "http://wso2.org/claims/modified",
+        "http://wso2.org/claims/organization",
+        "http://wso2.org/claims/roles"
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://tax-b2b.demo.choreolabs.com(/.*)?|http://localhost:3010(/.*)?)"
+        ],
+        "allowedOrigins": [
+          "http://localhost:3010",
+          "https://tax-b2b.demo.choreolabs.com"
+        ]
+      }
+    },
+    {
+      "key": "TaxB2BProvisioner",
+      "name": "TaxB2BProvisioner",
+      "aba": false,
+      "_doc": "M2M app that switches into the B2B orgs (organization_switch) to create their users, roles and branding.",
+      "oidc": {
+        "grantTypes": [
+          "client_credentials",
+          "organization_switch"
+        ],
+        "publicClient": false
+      },
+      "apis": {
+        "/o/api/server/v1/branding-preference": "*",
+        "/o/scim2/Users": "*",
+        "/o/scim2/Roles": "*"
+      }
+    }
+  ],
+  "branding": {
+    "_doc": "Login page of these apps (and of each B2B org, in the org's palette): the shared layout scripts/lib/is-branding/login-page/ filled by scripts/lib/is-branding/build-login-branding.py from palette, page and heroImage.",
+    "apps": [
+      "TaxPortalApp",
+      "TaxCustomerPortalApp"
+    ],
+    "palette": {
+      "primary": "#1e3a5f",
+      "accent": "#c9a227",
+      "light": "#dde1e7",
+      "tint": "#f6f7f9",
+      "onHero": "#f5eed8"
+    },
+    "page": {
+      "displayName": "Civica Tax Agency",
+      "siteTitle": "Civica Tax Agency · Taxpayer Portal",
+      "font": "Inter",
+      "tagline": "Your returns, assessments and refunds &mdash; all in one place.",
+      "heroAlt": "Filing a tax return at a home desk",
+      "heroTitle": "Your taxes, simply done",
+      "heroText": "Check your return, claim a missed deduction or set up a payment plan &mdash; anytime.",
+      "registerTitle": "New to the portal?",
+      "registerText": "Set up your <b>taxpayer account</b> in minutes.",
+      "registerButton": "Create my account",
+      "supportTitle": "Need a hand?",
+      "supportText": "Our taxpayer helpdesk is here to help with <b>your return or your refund</b>.",
+      "supportEmail": "support@support.demo.choreolabs.com",
+      "supportButton": "Contact support",
+      "org": {
+        "displayName": "{name}",
+        "siteTitle": "{name} · Civica Partner Portal",
+        "tagline": "{name} partner access &mdash; the returns and payroll filings of your Civica clients in one place.",
+        "registerText": "Sign in with your <b>{name}</b> account."
+      }
+    },
+    "heroImage": {
+      "file": "branding/login-hero.webp",
+      "_doc": "embedded as a data: URI — IS caps the page at ~50 KB, so a ~27 KB WebP (cwebp -q 50 -resize 1200 0); without the file the page uses the palette gradient"
+    },
+    "heroPrompt": {
+      "_doc": "branding.heroPrompt values for the tax pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #1e3a5f --accent #c9a227)",
+      "INDUSTRY": "national tax agency (personal and business tax filing)",
+      "BRAND_NAME": "Civica Tax Agency",
+      "FOREGROUND": "a person's hands typing on a laptop, with a smartphone and a neat stack of paper receipts beside it",
+      "SETTING": "a calm, tidy home office desk (light oak table, a cup of tea, a small potted plant, soft morning daylight from a window in the background)",
+      "DEVICE": "laptop",
+      "ICONS": "a document with a check mark, a calculator, a person/profile icon, a shield with a padlock, a calendar and a small coin stack with a return arrow",
+      "PRIMARY_NAME": "deep civic navy",
+      "ACCENT_NAME": "warm gold",
+      "MOOD": "calm, trustworthy and effortless",
+      "AVOID": "bureaucratic, stressful or cold-governmental",
+      "NO_TEXT_ON": "the holograms, the laptop screen, the phone or the receipts",
+      "EXTRA_BANS": "no tax forms with visible fields, no currency amounts, no flags or national emblems, "
+    }
+  },
+  "roles": [
+    {
+      "name": "ctax_customer_role",
+      "app": "TaxCustomerPortalApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "ctax_customer"
+      ]
+    },
+    {
+      "name": "ctax_employee_role",
+      "app": "TaxPortalApp",
+      "permissions": [
+        "list_assessments"
+      ],
+      "groups": [
+        "ctax_employee"
+      ]
+    },
+    {
+      "name": "ctax_manager_role",
+      "app": "TaxPortalApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "ctax_manager"
+      ]
+    },
+    {
+      "name": "ctax_customer_obo_role",
+      "app": "TaxAgentServiceApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "ctax_customer"
+      ]
+    },
+    {
+      "name": "ctax_manager_obo_role",
+      "app": "TaxAgentServiceApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "ctax_manager"
+      ]
+    },
+    {
+      "name": "organisation_tax_agent_role",
+      "app": "TaxAgentServiceApp",
+      "permissions": [
+        "tax_agent_ops"
+      ],
+      "users": [
+        "agent:tax_customer_agent"
+      ]
+    },
+    {
+      "name": "ctax_manager_internal_obo_role",
+      "app": "TaxInternalAgentServiceApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "ctax_manager"
+      ]
+    },
+    {
+      "name": "organisation_tax_internal_agent_role",
+      "app": "TaxInternalAgentServiceApp",
+      "permissions": [
+        "tax_agent_ops",
+        "tax_agent_list_assessments"
+      ],
+      "users": [
+        "agent:tax_internal_agent"
+      ]
+    },
+    {
+      "name": "organisation_tax_guardrail_agent_role",
+      "app": "TaxGuardrailApp",
+      "permissions": [
+        "tax_agent_ops",
+        "tax_agent_list_assessments",
+        "user_action",
+        "update_assessment"
+      ],
+      "users": [
+        "agent:tax_guardrail_agent"
+      ]
+    },
+    {
+      "name": "ledgerline_role",
+      "app": "TaxB2BPortalApp",
+      "_doc": "B2B partner role of Ledgerline Accountants (registered tax-agent firm): shared into that org, assigned to org users"
+    },
+    {
+      "name": "paybridge_role",
+      "app": "TaxB2BPortalApp",
+      "_doc": "B2B partner role of PayBridge Payroll (payroll provider): shared into that org, assigned to org users"
+    }
+  ],
+  "retiredRoles": [],
+  "b2b": {
+    "_doc": "Partner organizations: the portal app is shared into each with SELECTED roles, partner users are created inside each org by the provisioner (organization_switch), and each org gets the recoloured login branding. The root admin is shared into each org as Console Administrator.",
+    "portalApp": "TaxB2BPortalApp",
+    "provisionerApp": "TaxB2BProvisioner",
+    "organizations": [
+      {
+        "key": "ledgerline",
+        "name": "Ledgerline Accountants",
+        "description": "Registered tax-agent firm — files the returns of the Civica taxpayers who authorise it",
+        "users": [
+          "ana@ledgerline.demo.choreolabs.com",
+          "luis@ledgerline.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#0f766e",
+          "accent": "#f59e0b",
+          "light": "#ccfbf1",
+          "tint": "#f0fdfa"
+        },
+        "sharedRoles": [
+          "ledgerline_role"
+        ],
+        "roleUsers": {
+          "ledgerline_role": [
+            "ana@ledgerline.demo.choreolabs.com"
+          ]
+        }
+      },
+      {
+        "key": "payBridge",
+        "name": "PayBridge Payroll",
+        "description": "Payroll provider — submits the income tax withheld from the salaries of its employer clients' staff",
+        "users": [
+          "carmen@paybridge.demo.choreolabs.com",
+          "diego@paybridge.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#4338ca",
+          "accent": "#22d3ee",
+          "light": "#e0e7ff",
+          "tint": "#eef2ff"
+        },
+        "sharedRoles": [
+          "paybridge_role"
+        ],
+        "roleUsers": {
+          "paybridge_role": [
+            "carmen@paybridge.demo.choreolabs.com"
+          ]
+        }
+      }
+    ]
+  }
+}

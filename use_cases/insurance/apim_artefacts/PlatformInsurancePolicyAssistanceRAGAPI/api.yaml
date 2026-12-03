@@ -1,0 +1,43 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformInsurancePolicyAssistanceRAGAPI
+  description: |
+    Platform Gateway twin of InsurancePolicyAssistanceRAGAPI - same backend and paths; created by scripts/usecase/make-platform-api-twin.py.
+    Direct RAG (Retrieval-Augmented Generation) query service over the
+    HealthGuard insurance policy document — answers questions about policy
+    terms, coverage, exclusions, and procedures straight from the
+    Pinecone-backed vector knowledge base, with no chat/session state.
+
+    Backed by insurance_internal_agent's policy_assistance_rag_service.bal,
+    which wraps the exact same aiVectorknowledgebase/mistralModelprovider
+    lookup (functions.bal's queryVectorDBInformation) the internal agent's
+    chat toolkit already uses as its getPolicyInfoFromVectorDB tool
+    (agents.bal) — this API exposes that same functionality directly, as
+    its own contract.
+  context: /platforminsurancepolicyassistanceragapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - rag
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://internal-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

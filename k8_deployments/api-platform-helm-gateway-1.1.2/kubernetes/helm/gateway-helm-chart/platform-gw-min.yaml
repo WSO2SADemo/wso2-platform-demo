@@ -1,0 +1,49 @@
+fullnameOverride: "selfhosted-gw"
+
+gateway:
+  developmentMode: true
+
+  config:
+    controller:
+      controlplane:
+        insecure_skip_verify: true
+        gateway_name: "selfhosted-gateway"
+
+      logging:
+        level: info
+        format: json
+
+    router:
+      upstream:
+        tls:
+          disable_ssl_verification: true
+
+  controller:
+    controlPlane:
+      host: "aio.demo.choreolabs.com"
+      port: 9443
+      # token.value is injected at deploy time via --set
+
+    deployment:
+      extraEnv:
+        - name: GATEWAY_CONTROLPLANE_ON_PREM
+          value: "true"
+        - name: GATEWAY_REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: platform-gw-secrets
+              key: token
+
+    tls:
+      enabled: true
+      certificateProvider: cert-manager
+      certManager:
+        createIssuer: true
+        commonName: "selfhosted-gw-gateway-runtime.selfhosted-gw.svc.cluster.local"
+        dnsNames:
+          - "selfhosted-gw-gateway-runtime.selfhosted-gw.svc.cluster.local"
+
+  gatewayRuntime:
+    service:
+      type: LoadBalancer
+    # moesifKey is injected at deploy time via --set

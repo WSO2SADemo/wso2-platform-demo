@@ -1,0 +1,33 @@
+# Per-app subdomain, matching this repo's existing convention (aio.demo.choreolabs.com,
+# gw.demo.choreolabs.com, aiworkspace.demo.choreolabs.com, ...) rather than path-based routing
+# under one shared host — no Vite base-path rewriting needed, and any
+# future use case's UI app just picks its own <name>.demo.choreolabs.com hostname
+# with zero coordination against other apps' path prefixes.
+#
+# TLS: references the wildcard secret (sample-ui-apps-tls, CN/SAN
+# *.demo.choreolabs.com) created once for the whole sample-ui-apps namespace — see
+# scripts/06-deploy-sample-ui-apps.sh's cert-generation phase. Any future
+# app's Ingress in this same namespace can reuse that same secret name
+# instead of minting its own certificate.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tax-customer-portal-ingress
+  namespace: sample-ui-apps
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tax-customer.demo.choreolabs.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tax-customer-portal
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - tax-customer.demo.choreolabs.com
+      secretName: sample-ui-apps-tls

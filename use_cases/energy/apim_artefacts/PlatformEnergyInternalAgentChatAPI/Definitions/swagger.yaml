@@ -1,0 +1,222 @@
+components:
+  schemas:
+    ChatReqMessage:
+      properties:
+        message:
+          description: The natural-language message to send to the internal agent.
+          example: Reactivate the contract on supply point ES0031000022223333JR.
+          type: string
+        sessionId:
+          description: |
+            Optional session identifier used to maintain multi-turn conversation context.
+            Use the same value across consecutive calls to preserve history.
+            Any unique string is valid (UUID recommended).
+          example: session-001
+          type: string
+      required:
+      - message
+      type: object
+    ErrorResponse:
+      properties:
+        errorCode:
+          description: Optional error code for programmatic handling.
+          example: TOOL_INVOCATION_FAILED
+          nullable: true
+          type: string
+        message:
+          description: Human-readable error description.
+          example: 'Failed to process request: MCP tool invocation error'
+          type: string
+      required:
+      - message
+      type: object
+    OBOChatResponse:
+      properties:
+        consent_url:
+          description: If present, the client must open this URL in a popup for the user to grant OBO consent.
+          nullable: true
+          type: string
+        message:
+          description: The agent's response, or a prompt to authorize when consent is required.
+          type: string
+        session_id:
+          description: The session ID — pass this back on subsequent calls to maintain context.
+          nullable: true
+          type: string
+      required:
+      - message
+      type: object
+  securitySchemes:
+    BearerAuth:
+      bearerFormat: JWT
+      description: |
+        JWT access token issued by WSO2 Identity Server 7.4.0 (`<IS base URL>/oauth2/token`),
+        validated here via the API Platform Gateway's native `jwt-auth` policy (not APIM's classic
+        Key Manager/scopes mechanism — see scripts/02.3-deploy-apis-to-platform-gw.sh).
+
+        No scope is required on any operation below except `/internal_energy_obo/obo_callback`,
+        which requires no auth at all (the IdP redirects the user's browser there directly).
+
+        Agent credentials are resolved internally by the Ballerina AI agent runtime using the
+        `internalAgentID` / `internalAgentSecret` configured via the
+        `ballerina-values-energy-agent` ConfigMap/Secret — a SEPARATE identity from the one
+        PlatformEnergyAgentChatAPI's /energy_obo/obo_chat uses.
+      scheme: bearer
+      type: http
+    default:
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
+      type: oauth2
+info:
+  contact:
+    email: support@support.demo.choreolabs.com
+    name: WSO2 Demo Team
+  description: |
+    AI-powered internal (customer-service employee/supervisor) Solara Energía agent chat service — a separate agent identity and LLM proxy connection from the customer-facing PlatformEnergyAgentChatAPI, backed by an LLM, the shared WSO2 MCP server, and the shared Pinecone vector knowledge base (Platform Gateway only). The agent can:
+    - **MCP tools** — read any customer's account, bills, readings and refunds, list all accounts and refund requests, and look up outages via the shared MCP server (own, non-delegated `energy_agent_ops` + `energy_agent_list_contracts` identity); update a contract or refund status on a supervisor's behalf via an OBO-delegated token (`enrg_manager_internal_obo_role`, scope `update_contract`)
+    - **RAG (vector DB)** — answer questions about tariff conditions, the social bonus, switching and refund rules from the Solara Energía documents stored in Pinecone
+    - **Generic LLM** — answer general energy questions using the model directly.
+
+    The customer actions (submitMeterReading, changeTariff, requestRefund) are intentionally unreachable through this API — there is no customer-scope (`user_action`) OBO role for this flow's service app.
+
+    Use `sessionId` to maintain conversation history across multiple turns.
+  title: Platform Energy Internal Agent Chat API
+  version: 1.0.0
+openapi: 3.0.0
+paths:
+  /internal_energy_obo/health:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /internal_energy_obo/obo_callback:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /internal_energy_obo/obo_chat:
+    post:
+      description: |
+        OBO-aware chat endpoint for the internal (employee/supervisor) flow. Read-only queries (getAccount, getBills, listAllAccounts, getAllRefunds, getOutages, ...) are handled immediately using the internal agent's own token. If updateContractStatus or updateRefund is required and no delegated OBO token exists for the session, a `consent_url` is returned instead of a direct answer. The client must open the consent URL in a popup, wait for the user (a supervisor) to approve, then resend the original message with the same `sessionId` to complete the flow.
+      operationId: internalOboChat
+      requestBody:
+        content:
+          application/json:
+            examples:
+              mcp_list_all_accounts:
+                summary: MCP — list all customer accounts (agent-level)
+                value:
+                  message: List every customer whose contract is SUSPENDED.
+                  sessionId: internal-session-001
+              mcp_update_contract_status:
+                summary: MCP — update a contract status (manager OBO)
+                value:
+                  message: Reactivate the contract on supply point ES0031000022223333JR.
+                  sessionId: internal-session-002
+              rag_social_bonus:
+                summary: RAG — query about exclusions
+                value:
+                  message: Who qualifies for the social bonus (bono social)?
+                  sessionId: internal-session-003
+            schema:
+              $ref: '#/components/schemas/ChatReqMessage'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OBOChatResponse'
+          description: Agent response or consent URL
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized — missing or invalid Bearer token
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal server error — agent or tool failure
+      security:
+      - BearerAuth: []
+      - default: []
+      summary: Send a message via the internal (employee/manager) OBO-enabled energy agent
+      tags:
+      - chat
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+security:
+- default: []
+servers:
+- description: Local / port-forward
+  url: http://localhost:9090
+- description: API Platform Gateway — this API, deployed via scripts/02.3-deploy-apis-to-platform-gw.sh
+  url: https://<platform-gw-host>:8443/platformenergyinternalagentchatapi/1.0.0
+tags:
+- description: Conversational chat endpoints for the internal energy agent
+  name: chat
+x-wso2-api-key-header: ApiKey
+x-wso2-application-security:
+  optional: false
+  security-types:
+  - oauth2
+x-wso2-auth-header: Authorization
+x-wso2-basePath: /platformenergyinternalagentchatapi/1.0.0
+x-wso2-cors:
+  accessControlAllowCredentials: false
+  accessControlAllowHeaders:
+  - authorization
+  - Access-Control-Allow-Origin
+  - Content-Type
+  - SOAPAction
+  accessControlAllowMethods:
+  - GET
+  - PUT
+  - POST
+  - DELETE
+  - PATCH
+  - OPTIONS
+  accessControlAllowOrigins:
+  - '*'
+  corsConfigurationEnabled: false
+x-wso2-production-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-response-cache:
+  cacheTimeoutInSeconds: 300
+  enabled: false
+x-wso2-sandbox-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-transports:
+- http
+- https

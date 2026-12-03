@@ -1,0 +1,58 @@
+type: api
+version: v4.6.0
+data:
+  name: InsuranceClaimsAPI
+  description: |
+    Classic-gateway (APIM 4.7, Dev Portal subscriptions) twin of PlatformInsuranceClaimsAPI - same backend and paths; created by scripts/usecase/make-classic-api-twin.py.
+    Customer claims API backed by insurance_claims_workflow — durable insurance claims
+    (WSO2 Integrator 5.1 ballerina/workflow on Temporal) with human tasks decided in the ICP
+    task inbox. Deployed to the API Platform Gateway only. Backend:
+    insurance-claim.ballerina.svc.cluster.local:9090. Secured with the gateway-native `jwt-auth`
+    policy using the customer's own is740 access token (the integration resolves the user from
+    it). See scripts/02.3-deploy-apis-to-platform-gw.sh and
+    scripts/30-deploy-integration-insurance-claims-workflow.sh.
+  context: /insuranceclaimsapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - claims
+  - workflow
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowCredentials: false
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    - apikey
+    - X-Forwarded-Authorization
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://insurance-claim.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://insurance-claim.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

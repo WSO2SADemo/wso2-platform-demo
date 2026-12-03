@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan QR Code — Verifier Portal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">🔐 Verifier Portal</div>
+      <div class="badge pending">⏳ Awaiting Presentation</div>
+    </header>
+
+    <div class="card text-center">
+      <h1>Present Your Credential</h1>
+      <p class="subtitle">Scan this QR code with your digital wallet to present your credential for verification.</p>
+
+      <div class="qr-wrapper">
+        <img src="<%= qrDataUrl %>" alt="VP Request QR Code" width="300">
+        <div class="qr-label">Scan with your wallet app</div>
+      </div>
+
+      <div id="status-box" class="status-waiting">
+        <div class="spinner"></div>
+        <span id="status-text">Waiting for wallet presentation…</span>
+      </div>
+
+      <div class="mobile-link">
+        <p class="note">On mobile? Tap to open directly in your wallet:</p>
+        <a href="<%= walletUrl %>" class="btn btn-secondary">Open in Wallet</a>
+      </div>
+
+      <p class="note">Session: <code><%= sessionId %></code></p>
+    </div>
+
+    <footer>WSO2 Identity Server — OpenID4VP Standalone Verifier</footer>
+  </div>
+
+  <script>
+    const sessionId = '<%= sessionId %>';
+    let poll;
+
+    async function checkStatus() {
+      try {
+        const res  = await fetch('/session/' + sessionId);
+        const data = await res.json();
+
+        if (data.status === 'verified') {
+          clearInterval(poll);
+          document.getElementById('status-box').className = 'status-success';
+          document.getElementById('status-text').textContent = '✅ Credential verified! Redirecting…';
+          setTimeout(() => window.location.href = '/result/' + sessionId, 1000);
+        } else if (data.status === 'error') {
+          clearInterval(poll);
+          document.getElementById('status-box').className = 'status-error';
+          document.getElementById('status-text').textContent = '❌ ' + (data.error || 'Verification failed');
+        }
+      } catch (e) { /* keep polling on network hiccups */ }
+    }
+
+    poll = setInterval(checkStatus, 2000);
+    checkStatus();
+  </script>
+</body>
+</html>

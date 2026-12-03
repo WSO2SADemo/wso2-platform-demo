@@ -1,0 +1,15 @@
+# Template for config-map-insurance_ai_gw_relay.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py insurance,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-insurance-ai-gw-relay
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |
+    customerProxyBaseUrl = "{{cred:openAI.insurnce_app_customer_llm_proxy_url}}"
+    semanticGuardProxyBaseUrl = "{{cred:openAI.insurnce_app_semantic_guard_llm_proxy_url}}"
+    labProxyBaseUrls = {compression = "https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/insurance/guardrailllmproxy3/v1", timerouting = "https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/insurance/guardrailllmproxy5/v1"}
+
+    truststorePath = "/home/ballerina/bre/security/truststore.p12"

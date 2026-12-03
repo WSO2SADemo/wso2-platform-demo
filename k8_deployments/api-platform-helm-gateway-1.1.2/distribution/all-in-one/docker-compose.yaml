@@ -1,0 +1,101 @@
+# --------------------------------------------------------------------
+# Copyright (c) 2025, WSO2 LLC. (https://www.wso2.com).
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# --------------------------------------------------------------------
+
+services:
+  postgres:
+    image: postgres:latest
+    container_name: postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: devportal
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ../../portals/developer-portal/artifacts/script.sql:/docker-entrypoint-initdb.d/01-init-devportal.sql
+      - ../../platform-api/src/internal/database/init-platform-api-db.sql:/docker-entrypoint-initdb.d/02-init-platform-api.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d devportal"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  devportal:
+    build:
+      context: ../../portals/developer-portal
+      dockerfile: Dockerfile
+    container_name: devportal
+    ports:
+      - "3001:3001"
+    volumes:
+      - ../../portals/developer-portal/config.json:/app/config.json:ro
+      - ../../portals/developer-portal/secret.json:/app/secret.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  platform-api:
+    image: ghcr.io/wso2/api-platform/platform-api:latest 
+    build:
+      context: ../../platform-api
+      dockerfile: Dockerfile
+      additional_contexts:
+        common: ../../common
+    ports:
+      - "9243:9243"
+    volumes:
+      - platform-api-data:/api-platform/data
+    environment:
+      - DEFAULT_DEVPORTAL_API_URL=http://devportal:3001
+      - DATABASE_DRIVER=postgres
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=platform_api
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_SSL_MODE=disable
+      - DATABASE_MAX_OPEN_CONNS=25
+      - DATABASE_MAX_IDLE_CONNS=10
+      - DATABASE_CONN_MAX_LIFETIME=300
+      - DB_SCHEMA_PATH=./schema.postgres.sql
+      - DATABASE_EXECUTE_SCHEMA_DDL=true
+      - DATABASE_SUBSCRIPTION_TOKEN_ENCRYPTION_KEY=${DATABASE_SUBSCRIPTION_TOKEN_ENCRYPTION_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "-O", "/dev/null", "--no-check-certificate", "https://localhost:9243/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 5s
+      retries: 3
+
+  management-portal:
+    build:
+      context: ../../portals/management-portal
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    depends_on:
+      platform-api:
+        condition: service_healthy
+
+volumes:
+  platform-api-data:
+    driver: local
+  postgres_data:

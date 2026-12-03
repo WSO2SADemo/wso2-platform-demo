@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+  labels:
+    k8s-app: kube-dns
+data:
+
+
+  # Demo hostnames (*.demo.choreolabs.com, 2026-11-23; the old WSO2-domain zone block was removed the same day).
+  choreolabs.server: |
+    demo.choreolabs.com:53 {
+        errors
+        cache 30
+        hosts {
+            10.43.241.248 aio.demo.choreolabs.com
+            10.43.241.248 aiworkspace.demo.choreolabs.com
+            10.43.241.248 apiportal.demo.choreolabs.com
+            10.43.241.248 icp.demo.choreolabs.com
+            10.43.113.196 ai.gw.demo.choreolabs.com
+            10.43.106.80 platform.gw.demo.choreolabs.com
+            192.168.5.1 curity.demo.choreolabs.com
+            10.43.241.248 cp.demo.choreolabs.com
+            10.43.241.248 gw.demo.choreolabs.com
+            10.43.241.248 extgw.demo.choreolabs.com
+            10.43.241.248 kibana.demo.choreolabs.com
+            10.43.241.248 rabbitmq.demo.choreolabs.com
+            10.43.241.248 kgw.demo.choreolabs.com
+            10.43.50.99 envoygw.demo.choreolabs.com
+            fallthrough
+        }
+        forward . 8.8.8.8 1.1.1.1
+        reload
+    }

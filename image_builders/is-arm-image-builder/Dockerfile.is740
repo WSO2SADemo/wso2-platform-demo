@@ -1,0 +1,151 @@
+# ------------------------------------------------------------------------
+#
+# Copyright 2024-2025 WSO2, LLC. (http://wso2.com)
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License
+#
+# ------------------------------------------------------------------------
+
+# Set base Docker image to Ubuntu 24.04 Docker image.
+FROM ubuntu:24.04
+
+LABEL maintainer="WSO2 Docker Maintainers <dev@wso2.org>" \
+      com.wso2.docker.source="local wso2is-7.4.0-SNAPSHOT build (image_builders/is-arm-image-builder/wso2is-7.4.0-SNAPSHOT)"
+
+# Install JDK Dependencies.
+ENV LANG='en_US.UTF-8' LANGUAGE='en_US:en' LC_ALL='en_US.UTF-8'
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata curl ca-certificates fontconfig locales \
+    && echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen \
+    && locale-gen en_US.UTF-8 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV JAVA_VERSION jdk-21.0.8+9
+
+# Install Temurin OpenJDK 21.
+RUN set -eux; \
+    ARCH="$(dpkg --print-architecture)"; \
+    case "${ARCH}" in \
+        amd64|x86_64) \
+            ESUM='f2dc5418092c43003db8f9005c4a286e1c0104fea96ccdd49e8ebd037cac9219'; \
+            BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jdk_x64_linux_hotspot_21.0.8_9.tar.gz'; \
+            ;; \
+        aarch64|arm64) \
+            ESUM='e5c41a1ab0865ea5de9b4529bf8526005f1d4593090845387d14fe450ce39c33'; \
+            BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.8_9.tar.gz'; \
+            ;; \
+       *) \
+            echo "Unsupported arch: ${ARCH}"; \
+            exit 1; \
+            ;; \
+    esac; \
+    curl -LfsSo /tmp/openjdk.tar.gz ${BINARY_URL}; \
+    echo "${ESUM} */tmp/openjdk.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/java/openjdk; \
+    cd /opt/java/openjdk; \
+    tar -xf /tmp/openjdk.tar.gz --strip-components=1; \
+    rm -rf /tmp/openjdk.tar.gz;
+
+ENV JAVA_HOME=/opt/java/openjdk \
+    PATH="/opt/java/openjdk/bin:$PATH"
+
+# Set Docker image build arguments.
+# Build arguments for user/group configurations.
+ARG USER=wso2carbon
+ARG USER_ID=802
+ARG USER_GROUP=wso2
+ARG USER_GROUP_ID=802
+ARG USER_HOME=/home/${USER}
+# Build arguments for WSO2 product installation.
+# Unlike Dockerfile (7.3.0, downloaded from GitHub), this image is built from the LOCAL
+# wso2is-7.4.0-SNAPSHOT pack next to this file. That pack was used as a local server (H2 DBs,
+# logs, ngrok hostname) — Dockerfile.is740.dockerignore keeps those out of the image; the
+# ngrok-edited carbon.xml/identity.xml/console config are regenerated from deployment.toml
+# (mounted by the helm chart) on every start.
+ARG WSO2_SERVER_NAME=wso2is
+ARG WSO2_SERVER_VERSION=7.4.0-SNAPSHOT
+ARG WSO2_SERVER=${WSO2_SERVER_NAME}-${WSO2_SERVER_VERSION}
+ARG WSO2_SERVER_HOME=${USER_HOME}/${WSO2_SERVER}
+# Build arguments for external artifacts.
+ARG DNS_JAVA_VERSION=3.6.1
+# Build argument for MOTD.
+ARG MOTD="\n\
+Welcome to WSO2 Docker resources.\n\
+------------------------------------ \n\
+This Docker container comprises of a WSO2 Identity Server 7.4.0-SNAPSHOT build.\n"
+
+# Create the non-root user and group and set MOTD login message.
+RUN \
+    groupadd --system -g ${USER_GROUP_ID} ${USER_GROUP} \
+    && useradd --system --create-home --home-dir ${USER_HOME} --no-log-init -g ${USER_GROUP_ID} -u ${USER_ID} ${USER} \
+    && echo '[ ! -z "${TERM}" -a -r /etc/motd ] && cat /etc/motd' >> /etc/bash.bashrc; echo "${MOTD}" > /etc/motd
+
+# Create Java prefs dir.
+# This is to avoid warning logs printed by FileSystemPreferences class.
+RUN \
+    mkdir -p ${USER_HOME}/.java/.systemPrefs \
+    && mkdir -p ${USER_HOME}/.java/.userPrefs \
+    && chmod -R 755 ${USER_HOME}/.java \
+    && chown -R ${USER}:${USER_GROUP} ${USER_HOME}/.java
+
+# Copy init script to user home.
+COPY --chown=wso2carbon:wso2 docker-entrypoint.sh ${USER_HOME}/
+
+# Install required packages.
+RUN \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        netcat-openbsd \
+        unzip \
+        wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# The product pack itself (local snapshot, see Dockerfile.is740.dockerignore).
+COPY --chown=wso2carbon:wso2 ${WSO2_SERVER} ${WSO2_SERVER_HOME}
+RUN mkdir -p ${WSO2_SERVER_HOME}/repository/logs ${WSO2_SERVER_HOME}/repository/database ${WSO2_SERVER_HOME}/tmp \
+    && chown -R wso2carbon:wso2 ${WSO2_SERVER_HOME}/repository/logs ${WSO2_SERVER_HOME}/repository/database ${WSO2_SERVER_HOME}/tmp
+# The local registry (WSO2CARBON_DB) is an embedded H2 file that ships INSIDE the pack — every
+# other datasource points at MySQL. The snapshot's copy was used by a local run, so it is excluded
+# (.dockerignore); take the pristine one from the official 7.3.0 release image instead: same H2
+# engine (h2-engine_2.2.224.wso2v2) and the registry schema is unchanged in 7.4.0. Without it IS
+# fails at startup: 'Table "REG_PATH" not found' / "Failed to add the root collection".
+COPY --from=ramilu90/wso2is-arm:7.3.0 --chown=wso2carbon:wso2 \
+    /home/wso2carbon/wso2is-7.3.0/repository/database/WSO2CARBON_DB.mv.db ${WSO2_SERVER_HOME}/repository/database/
+# The snapshot's local run also encrypted the event publishers' passwords with ITS key; a fresh pack
+# ships them in plain text (encrypted="false", "admin") and IS encrypts them on first start with
+# the deployment's key. Restore that, else: "Unable to decrypt the encrypted field: password".
+RUN sed -i -E 's#<property encrypted="true" name="password">[^<]*</property>#<property encrypted="false" name="password">admin</property>#' \
+      ${WSO2_SERVER_HOME}/repository/deployment/server/eventpublishers/*.xml \
+    && ! grep -l 'encrypted="true"' ${WSO2_SERVER_HOME}/repository/deployment/server/eventpublishers/*.xml
+
+# Add libraries for Kubernetes membership scheme based clustering.
+ADD --chown=wso2carbon:wso2 https://repo1.maven.org/maven2/dnsjava/dnsjava/${DNS_JAVA_VERSION}/dnsjava-${DNS_JAVA_VERSION}.jar ${WSO2_SERVER_HOME}/repository/components/lib
+COPY --chown=wso2carbon:wso2 mysql-connector-j-8.4.0.jar ${WSO2_SERVER_HOME}/repository/components/lib/
+COPY --chown=wso2carbon:wso2 wso2is.notification.event.handlers-2.1.3.jar ${WSO2_SERVER_HOME}/repository/components/dropins/
+# log4j2.properties next to this file is the 7.3.0 one — 7.4.0 keeps the pack's own.
+
+# Set the user and work directory.
+USER ${USER_ID}
+WORKDIR ${USER_HOME}
+
+# Set environment variables.
+ENV JAVA_OPTS="-Djava.util.prefs.systemRoot=${USER_HOME}/.java -Djava.util.prefs.userRoot=${USER_HOME}/.java/.userPrefs" \
+    WORKING_DIRECTORY=${USER_HOME} \
+    WSO2_SERVER_HOME=${WSO2_SERVER_HOME}
+
+# Expose ports.
+EXPOSE 4000 9763 9443
+
+# Initiate container and start WSO2 Carbon server.
+ENTRYPOINT ["/home/wso2carbon/docker-entrypoint.sh"]

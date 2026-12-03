@@ -1,0 +1,15 @@
+[package]
+org = "ramindu"
+name = "travel_backend"
+version = "0.1.0"
+title = "travel_backend"
+
+[[dependency]]
+org = "ballerina"
+name = "mcp"
+version = "1.2.0"
+
+[build-options]
+cloud = "k8s"
+remoteManagement=true
+observabilityIncluded=true

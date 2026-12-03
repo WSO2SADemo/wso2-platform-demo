@@ -1,0 +1,379 @@
+openapi: 3.0.0
+info:
+  title: Platform Energy Internal API
+  description: Solara Energía internal API for customer-service employees and supervisors — all accounts, refunds, contract and refund status updates, outages (Platform
+    Gateway)
+  version: 1.0.0
+servers:
+- description: Local development server
+  url: http://localhost:8083
+paths:
+  /energy/agent/accounts:
+    get:
+      summary: Every customer account with supply points, tariffs, contract statuses and add-ons
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+      operationId: listAllAccounts
+  /energy/agent/contract/update:
+    post:
+      summary: Update a supply point's contract status (supervisor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - cups
+              - status
+              properties:
+                cups:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                  - ACTIVE
+                  - SUSPENDED
+                  - PENDING_SWITCH
+                  - TERMINATED
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+      operationId: updateContractStatus
+  /energy/agent/outages:
+    get:
+      summary: Outages (optionally for one city)
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Outages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Outage'
+      operationId: getOutages
+  /energy/agent/refund/update:
+    post:
+      summary: Update a refund request's status (supervisor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - refundId
+              - status
+              properties:
+                refundId:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                  - PENDING
+                  - APPROVED
+                  - REJECTED
+                  - PAID
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+      operationId: updateRefund
+  /energy/agent/refunds:
+    get:
+      summary: Every refund request, PENDING first
+      responses:
+        '200':
+          description: Refunds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentRefund'
+      operationId: getAllRefunds
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An employee/manager access token (employee portal login) with list_contracts / update_contract scopes.
+  schemas:
+    Addon:
+      type: object
+      properties:
+        addonType:
+          type: string
+          enum:
+          - SOLAR
+          - EV_CHARGER
+        partner:
+          type: string
+        status:
+          type: string
+          enum:
+          - ORDERED
+          - INSTALLED
+          - ACTIVE
+        since:
+          type: string
+        capacityKw:
+          type: number
+    SupplyPoint:
+      type: object
+      properties:
+        cups:
+          type: string
+          example: ES0021000012345678SA
+        energyType:
+          type: string
+          enum:
+          - ELECTRICITY
+          - GAS
+        address:
+          type: string
+        city:
+          type: string
+        postcode:
+          type: string
+        tariffCode:
+          type: string
+        contractedPowerKw:
+          type: number
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - PENDING_SWITCH
+          - TERMINATED
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addon'
+    Account:
+      type: object
+      properties:
+        username:
+          type: string
+        customerId:
+          type: string
+        fullName:
+          type: string
+        segment:
+          type: string
+          enum:
+          - RESIDENTIAL
+          - BUSINESS
+        socialBonus:
+          type: boolean
+        organization:
+          type: string
+          description: B2B partner organization (unset for residential customers)
+        supplyPoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplyPoint'
+    Bill:
+      type: object
+      properties:
+        billId:
+          type: string
+        cups:
+          type: string
+        energyType:
+          type: string
+        periodStart:
+          type: string
+        periodEnd:
+          type: string
+        consumptionKwh:
+          type: number
+        estimated:
+          type: boolean
+        amountEur:
+          type: number
+        dueDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - PAID
+          - DUE
+          - OVERDUE
+          - DISPUTED
+    MeterReading:
+      type: object
+      properties:
+        cups:
+          type: string
+        date:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+          enum:
+          - kWh
+          - m3
+        source:
+          type: string
+          enum:
+          - ACTUAL
+          - ESTIMATED
+          - CUSTOMER
+    Tariff:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        energyType:
+          type: string
+        description:
+          type: string
+        fixedMonthlyEur:
+          type: number
+        energyPriceEur:
+          type: number
+        offPeakPriceEur:
+          type: number
+        surplusCompensationEur:
+          type: number
+    Refund:
+      type: object
+      properties:
+        refundId:
+          type: string
+        billId:
+          type: string
+        cups:
+          type: string
+        amountEur:
+          type: number
+        reason:
+          type: string
+        submittedDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - PAID
+    PartnerOrder:
+      type: object
+      properties:
+        customerName:
+          type: string
+        city:
+          type: string
+        cups:
+          type: string
+        addonType:
+          type: string
+        status:
+          type: string
+        since:
+          type: string
+        capacityKw:
+          type: number
+    Outage:
+      type: object
+      properties:
+        outageId:
+          type: string
+        city:
+          type: string
+        postcodes:
+          type: array
+          items:
+            type: string
+        energyType:
+          type: string
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - PLANNED
+          - RESOLVED
+        startedAt:
+          type: string
+        estimatedRestore:
+          type: string
+        description:
+          type: string
+    Success:
+      type: object
+      properties:
+        message:
+          type: string
+        success:
+          type: boolean
+        id:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errorCode:
+          type: string
+          nullable: true
+    AgentRefund:
+      type: object
+      properties:
+        username:
+          type: string
+        fullName:
+          type: string
+        refundId:
+          type: string
+        billId:
+          type: string
+        cups:
+          type: string
+        amountEur:
+          type: number
+        reason:
+          type: string
+        submittedDate:
+          type: string
+        status:
+          type: string
+    Result:
+      type: object
+      properties:
+        message:
+          type: string
+        success:
+          type: boolean
+        errorCode:
+          type: string
+          nullable: true
+security:
+- BearerAuth: []

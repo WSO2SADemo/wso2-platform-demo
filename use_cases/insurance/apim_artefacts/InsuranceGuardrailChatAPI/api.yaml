@@ -1,0 +1,58 @@
+type: api
+version: v4.6.0
+data:
+  name: InsuranceGuardrailChatAPI
+  description: |
+    Classic-gateway (APIM 4.7, Dev Portal subscriptions) twin of PlatformInsuranceGuardrailChatAPI - same backend and paths; created by scripts/usecase/make-classic-api-twin.py.
+    Plain passthrough directly to insurance_ai_guardrailed_agent, which itself forwards as-is
+    to the AI Gateway's dedicated guardrail OpenAI LLM proxy (InsuranceGuardrailProxy) — no
+    agent logic, no MCP tool-calling, no RAG (all removed 2026-09-13; see
+    use_cases/insurance/TODO.md). Deployed to the API Platform Gateway only (no APIM AIO twin).
+
+    Backend: insurance-ai-gu.ballerina.svc.cluster.local:9090 (guardrail_service.bal). Secured
+    via the gateway-native `jwt-auth` policy — callers mint a token via InsuranceGuardrailApp's
+    client_credentials grant, no user login. See scripts/02.3-deploy-apis-to-platform-gw.sh's
+    header.
+  context: /insuranceguardrailchatapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowCredentials: false
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    - apikey
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://insurance-ai-gu.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://insurance-ai-gu.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

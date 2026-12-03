@@ -1,0 +1,244 @@
+fullnameOverride: "apim-selfhosted-gw"
+
+gateway:
+  developmentMode: true
+
+  # Registers IS 7.4.0 (WSO2IS740) and Curity as JWT key managers that APIs
+  # deployed on this gateway validate tokens against. Platform Gateway
+  # does NOT honor the classic APIM securityScheme/scopes fields at all —
+  # confirmed live (an API with those set was fully unauthenticated here
+  # while correctly 401ing on the Default/Synapse gateway) — security here
+  # is governed entirely by an explicit Policy Hub policy
+  # (https://wso2.com/api-platform/policy-hub/policies/jwt-auth) attached
+  # per-API/operation via the apiHubPolicies/operationHubPolicies fields,
+  # referencing the keymanager name below. Same config_toml mechanism and
+  # same jwtauth_v1/lowercase-keymanagers gotchas as ai-gw-min.yaml's
+  # identical block — see that file's comment for the full story (why v1
+  # not v0, why config_toml and not a structured values key, etc.). This
+  # gateway and ai-gw are separate control planes/registrations, so each
+  # needs its own copy of this block even though both point at the same IS.
+  config_toml: |
+    # WSO2 IS 7.4.0-SNAPSHOT (scripts/deployment/02.1-deploy-is740.sh), the demo's only IdP since
+    # 2026-11-19 (Asgardeo + IS 7.3.0 key managers removed). In-cluster the IS host resolves to its
+    # Service (self-signed is740 TLS cert) -> skipTlsVerify for the JWKS fetch only; token
+    # signatures are still verified against the fetched keys.
+    [[policy_configurations.jwtauth_v1.keymanagers]]
+    name   = "WSO2IS740"
+    issuer = "https://__IS740_HOST__/oauth2/token"   # credentials.json ngrok.domain, filled in by scripts/lib/render-values.sh
+
+    [policy_configurations.jwtauth_v1.keymanagers.jwks.remote]
+    uri = "https://__IS740_HOST__/oauth2/jwks"
+    skipTlsVerify = true
+
+    # Curity Identity Server 11.6.0 (curity.demo.choreolabs.com:8444, added 2026-11-10) as a FOURTH key
+    # manager — additive. Runs as a plain `docker run` container named `curity` on the colima VM
+    # (NOT a k8s workload); CoreDNS coredns-custom maps curity.demo.choreolabs.com -> 192.168.5.1 (node IP).
+    # Issuer = Curity base-url + token-service anonymous endpoint. Self-signed Curity TLS cert ->
+    # skipTlsVerify for the JWKS fetch only (signatures still verified).
+    [[policy_configurations.jwtauth_v1.keymanagers]]
+    name   = "Curity"
+    issuer = "https://curity.demo.choreolabs.com:8444/oauth/v2/oauth-anonymous"
+
+    [policy_configurations.jwtauth_v1.keymanagers.jwks.remote]
+    uri = "https://curity.demo.choreolabs.com:8444/oauth/v2/oauth-anonymous/jwks"
+    skipTlsVerify = true
+
+  config:
+    controller:
+      # Custom image (2026-11-11, see controller.image below): stock + opa-policy definitions are in
+      # /app/policies; the chart default ./default-policies has only the stock set.
+      policies:
+        definitions_path: /app/policies
+      controlplane:
+        insecure_skip_verify: true
+        gateway_name: "selfhosted-gateway"
+
+      logging:
+        level: info
+        format: json
+
+    router:
+      upstream:
+        tls:
+          disable_ssl_verification: true
+      # Overrides the gateway-runtime's own client-facing (data-plane, port
+      # 8443) listener cert — chart default is a bundled
+      # ./listener-certs/default-listener.crt/.key whose SAN only ever
+      # matches this Service's own cluster-internal FQDN, with no values
+      # key to add a SAN to it (confirmed by pulling the chart and checking
+      # its templates: gateway.controller.tls.certManager above is a
+      # DIFFERENT Certificate, for the controller's own REST/xDS listener
+      # on 9090 — not this one). WORSE: that bundled cert isn't even stable
+      # across the *same* running pod — confirmed live, its `notBefore`
+      # didn't match the pod's own creationTimestamp (created ~21 minutes
+      # apart, no restart in between), i.e. it regenerates on its own on
+      # some internal schedule/trigger, silently invalidating any
+      # browser "thisisunsafe" exception already granted for it. Fixed the
+      # same way `docs/README_...selfhosted_gw.md`'s `aio.demo.choreolabs.com` fix
+      # did it: point this at files backed by a real cert-manager
+      # Certificate (`apim-selfhosted-gw-runtime-tls`, reusing the same
+      # `apim-selfhosted-gw-selfsigned-issuer` the controller.tls block
+      # below already creates) — stable until cert-manager's own renewal
+      # schedule, not on every request/heartbeat like the bundled default.
+      # MUST be mounted into BOTH `controller.deployment` AND
+      # `gatewayRuntime.deployment` (extraVolumes/extraVolumeMounts, both
+      # below) — the controller reads this file itself to build the HTTPS
+      # listener's TLS context before pushing it to gateway-runtime's Envoy
+      # via xDS (confirmed live: mounting it into gatewayRuntime alone left
+      # the controller logging "failed to read certificate file: ... no
+      # such file or directory" and silently failing its whole xDS snapshot
+      # generation — gateway-runtime kept serving the old cert with zero
+      # visible error on its own side). See use_cases/insurance/README.md
+      # Step 17 for the live incident that found all of this.
+      downstream_tls:
+        cert_path: "/etc/gateway-runtime-tls/tls.crt"
+        key_path: "/etc/gateway-runtime-tls/tls.key"
+
+    # Enables Moesif analytics per docs/api-gateway/1.2.0/analytics/moesif-analytics/.
+    # Same missing-block bug as ai-gw-min.yaml had (see that file's identical
+    # comment for the full story): this chart's gateway-config.yaml ConfigMap
+    # template only emits [analytics]/[collector] when gateway.config.analytics
+    # / .collector are set — confirmed against the actually-deployed chart
+    # 1.2.2 (pulled live via `helm pull ...gateway --version 1.2.2 --untar`,
+    # not just the vendored 1.1.2 source under k8_deployments/), which was
+    # absent here too. gatewayRuntime.deployment.env.moesifKey below (set via
+    # --set MOESIF_KEY in 05.1-deploy-platform-gateways.sh) was therefore dead
+    # config: MOESIF_KEY is only read inside NewMoesif(), never called with no
+    # [analytics] block present — confirmed live, apim-selfhosted-gw-config's
+    # rendered config.toml had zero occurrences of "analytics"/"moesif" before
+    # this change. application_id below is a required-non-empty placeholder
+    # for config validation only — the real key always comes from the
+    # MOESIF_KEY env var at runtime, which moesif.go prefers over this value
+    # whenever set. Uses [collector]/[collector.server] (the docs/api-gateway/
+    # 1.2.0 schema) rather than the deprecated analytics.grpc_event_server/
+    # access_logs_service keys docs/ai-gateway/1.1.0 still documents — chart
+    # 1.2.2's template supports both, but collector.* is what the docs say to
+    # use going forward.
+    analytics:
+      enabled: true
+      enabled_publishers:
+        - moesif
+      publishers:
+        moesif:
+          application_id: "<MOESIF_APPLICATION_ID>"
+          moesif_base_url: "https://api.moesif.net"
+          publish_interval: 5
+          event_queue_size: 10000
+          batch_size: 50
+          timer_wakeup_seconds: 3
+    collector:
+      request_headers: true
+      response_headers: true
+      server:
+        mode: "uds"
+
+  controller:
+    # Custom 1.2.1 build = stock 1.2.1 policies + opa-policy v0.1.0 ("Validate Request with OPA"),
+    # built locally by 05.2-build-custom-platform-gateway-image.sh (run it before deploying).
+    # Never pushed, so pullPolicy must not be the chart default Always.
+    image:
+      repository: wso2demo/platform-gw-opa-gateway-controller
+      tag: "1.2.1"
+      pullPolicy: IfNotPresent
+    controlPlane:
+      host: "aio.demo.choreolabs.com"
+      port: 9443
+      # token.value is injected at deploy time via --set
+
+    deployment:
+      extraEnv:
+        - name: GATEWAY_CONTROLPLANE_ON_PREM
+          value: "true"
+        - name: GATEWAY_REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: platform-gw-secrets
+              key: token
+      # The CONTROLLER, not gateway-runtime, is what actually reads
+      # router.downstream_tls.cert_path/key_path below — it builds the
+      # HTTPS listener's TLS context and pushes it to gateway-runtime's
+      # Envoy via xDS, so IT needs this file on its own local filesystem,
+      # not just gateway-runtime. Confirmed live: without this mount, the
+      # controller logs "Failed to create HTTPS listener: ... failed to
+      # read certificate file: open /etc/gateway-runtime-tls/tls.crt: no
+      # such file or directory" and its whole xDS snapshot generation fails
+      # — gateway-runtime then silently keeps serving whatever listener
+      # config (and cert) it already had, with zero indication anything is
+      # wrong unless you go looking at the controller's own logs.
+      extraVolumes:
+        - name: gateway-runtime-tls
+          secret:
+            secretName: apim-selfhosted-gw-runtime-tls
+      extraVolumeMounts:
+        - name: gateway-runtime-tls
+          mountPath: /etc/gateway-runtime-tls
+          readOnly: true
+      # AKS's Azure Disk CSI driver mounts new PVCs as root:root, but this
+      # image runs as non-root uid/gid 10001 (wso2) — without fsGroup, the
+      # controller's sqlite storage (mounted at /app/data via the
+      # apim-selfhosted-gw-controller-data PVC) fails to open with "unable
+      # to open database file: no such file or directory", crash-looping
+      # the pod. Same fix as ai-gw-min.yaml's controller.deployment —
+      # AKS-specific, didn't surface on Colima's local-path storage. Must
+      # be nested under `deployment:`, not a sibling of it.
+      podSecurityContext:
+        fsGroup: 10001
+
+    tls:
+      enabled: true
+      certificateProvider: cert-manager
+      certManager:
+        createIssuer: true
+        # commonName is a short placeholder, not the real hostname: the full
+        # FQDN below is 66 bytes, over the X.509 CommonName 64-byte limit
+        # (and the chart's template renders an empty string as YAML null,
+        # which cert-manager also rejects). Hostname validation uses the SAN
+        # (dnsNames) below, not CN, so this mismatch is safe.
+        commonName: "apim-selfhosted-gw"
+        dnsNames:
+          - "apim-selfhosted-gw-gateway-runtime.selfhosted-gw.svc.cluster.local"
+        # NOTE: this Certificate is for the CONTROLLER's own listener (REST/xDS,
+        # port 9090) only — NOT the gateway-runtime's client-facing HTTPS
+        # listener on 8443. Confirmed by pulling the chart (`helm pull
+        # oci://.../gateway --version 1.2.2 --untar`) and checking its
+        # templates: there is exactly one Certificate template in the whole
+        # chart (templates/gateway/controller/certificate.yaml), nothing under
+        # gatewayRuntime. The gateway-runtime listener's own cert is handled
+        # separately (gateway.config.router.downstream_tls above, mounted into
+        # both controller.deployment and gatewayRuntime.deployment below via
+        # extraVolumes) — see that comment for the full story, including why
+        # the chart's own bundled default for it isn't just "no SAN
+        # override", but genuinely unstable even without a pod restart.
+
+    # AES-256 at-rest encryption key (required from chart 1.2.x onward: the
+    # controller is fail-closed without it). secretName is created once by
+    # the deploy script and must not be regenerated on later upgrades.
+    encryptionKeys:
+      enabled: true
+      secretName: platform-gw-encryption-keys
+
+  gatewayRuntime:
+    image:   # custom build — see gateway.controller.image above
+      repository: wso2demo/platform-gw-opa-gateway-runtime
+      tag: "1.2.1"
+      pullPolicy: IfNotPresent
+    service:
+      type: LoadBalancer
+    # moesifKey is injected at deploy time via --set
+    deployment:
+      # Backs gateway.config.router.downstream_tls.cert_path/key_path above —
+      # Envoy (running in this pod) needs the actual file present locally to
+      # open at TLS handshake time, same reasoning as the identical mount on
+      # controller.deployment above (which needs it for a different reason —
+      # see that comment). apim-selfhosted-gw-runtime-tls is created by
+      # scripts/deployment/platform-gw-runtime-cert.yaml (applied by
+      # 05.1-deploy-platform-gateways.sh, NOT this chart — cert-manager
+      # Certificates for gateway-runtime aren't a templated resource here).
+      extraVolumes:
+        - name: gateway-runtime-tls
+          secret:
+            secretName: apim-selfhosted-gw-runtime-tls
+      extraVolumeMounts:
+        - name: gateway-runtime-tls
+          mountPath: /etc/gateway-runtime-tls
+          readOnly: true

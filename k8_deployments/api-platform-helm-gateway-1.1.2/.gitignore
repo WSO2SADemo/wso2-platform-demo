@@ -1,0 +1,159 @@
+# Compiled class file
+*.class
+
+# Log file
+*.log
+
+# BlueJ files
+*.ctxt
+
+# Mobile Tools for Java (J2ME)
+.mtj.tmp/
+
+# Package Files #
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+hs_err_pid*
+replay_pid*
+
+# Node.js dependencies
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js and TypeScript build outputs
+.next/
+*.tsbuildinfo
+next-env.d.ts
+
+# Build and output directories
+build/
+dist/
+out/
+out-tsc/
+tmp/
+
+# Testing and coverage
+*.test
+*.out
+**/unit-test-coverage.txt
+**/integration-test-coverage.txt
+**/integration-test-coverage.html
+
+# Environment files
+.env*
+!.env.example
+
+# IDE and editor files
+.idea/
+.vscode/*
+!.vscode/launch.json
+*.swp
+*.swo
+*~
+*.sublime-workspace
+.project
+.classpath
+.settings/
+*.launch
+.c9/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Logs and debug files
+npm-debug.log
+yarn-error.log
+yarn-debug.log*
+
+# Misc development artifacts
+.sass-cache/
+*.tgz
+
+.idea
+.classpath
+.settings
+.project
+
+*.DS_Store
+
+
+# Docker
+**/.dockerignore
+
+# Go-specific patterns
+*.exe
+*.test
+*.out
+vendor/
+__debug_bin
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+bin/
+*.prof
+*.pprof
+*__debug_bin*
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.Python
+*.egg-info/
+*.egg
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ipynb_checkpoints/
+
+# CLI test logs and output
+cli/src/tests/logs/
+cli/src/tests/target/
+
+# Local Claude agent files (keep them out of the repo; keep locally)
+# Specific agent file kept locally:
+# /.claude/agents/gateway-operator-expert.md
+/.claude/agents/gateway-operator-expert.md
+.claude/
+# …but DO commit the Claude Code skills wiring. Skills live in
+# `.agents/skills/` (cross-vendor convention used by Codex, Gemini CLI,
+# Cursor, OpenCode, GitHub Copilot). Claude Code reads from
+# `.claude/skills/`, which we expose as a symlink to `../.agents/skills`.
+!.claude/
+.claude/*
+!.claude/skills
+
+# Component specific patterns
+# Platform API
+platform-api/src/data
+platform-api/src/resources/openapi_with_binding.yaml
+
+# Gateway
+gateway/gateway-runtime/target
+gateway/gateway-controller/target/
+gateway/gateway-builder/target/
+event-gateway/gateway-runtime/target/
+dev-policies/
+
+# Copilot Prompts
+.github/prompts
+
+gateway/target/

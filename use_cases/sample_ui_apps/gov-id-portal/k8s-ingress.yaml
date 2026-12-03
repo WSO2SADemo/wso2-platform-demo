@@ -1,0 +1,24 @@
+# gov-id.demo.choreolabs.com — reuses the namespace's wildcard *.demo.choreolabs.com secret (mkcert-issued by
+# scripts/deployment/15-setup-trusted-ingress-tls.sh), like every other sample UI app.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gov-id-portal-ingress
+  namespace: sample-ui-apps
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: gov-id.demo.choreolabs.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gov-id-portal
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - gov-id.demo.choreolabs.com
+      secretName: sample-ui-apps-tls

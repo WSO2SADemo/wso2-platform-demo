@@ -1,0 +1,222 @@
+components:
+  schemas:
+    ChatReqMessage:
+      properties:
+        message:
+          description: The natural-language message to send to the internal agent.
+          example: Mark Jonas Weber's assessment AS-2025-0902 as SETTLED.
+          type: string
+        sessionId:
+          description: |
+            Optional session identifier used to maintain multi-turn conversation context.
+            Use the same value across consecutive calls to preserve history.
+            Any unique string is valid (UUID recommended).
+          example: session-001
+          type: string
+      required:
+      - message
+      type: object
+    ErrorResponse:
+      properties:
+        errorCode:
+          description: Optional error code for programmatic handling.
+          example: TOOL_INVOCATION_FAILED
+          nullable: true
+          type: string
+        message:
+          description: Human-readable error description.
+          example: 'Failed to process request: MCP tool invocation error'
+          type: string
+      required:
+      - message
+      type: object
+    OBOChatResponse:
+      properties:
+        consent_url:
+          description: If present, the client must open this URL in a popup for the user to grant OBO consent.
+          nullable: true
+          type: string
+        message:
+          description: The agent's response, or a prompt to authorize when consent is required.
+          type: string
+        session_id:
+          description: The session ID — pass this back on subsequent calls to maintain context.
+          nullable: true
+          type: string
+      required:
+      - message
+      type: object
+  securitySchemes:
+    BearerAuth:
+      bearerFormat: JWT
+      description: |
+        JWT access token issued by WSO2 Identity Server 7.4.0 (`<IS base URL>/oauth2/token`),
+        validated here via the API Platform Gateway's native `jwt-auth` policy (not APIM's classic
+        Key Manager/scopes mechanism — see scripts/02.3-deploy-apis-to-platform-gw.sh).
+
+        No scope is required on any operation below except `/internal_tax_obo/obo_callback`,
+        which requires no auth at all (the IdP redirects the user's browser there directly).
+
+        Agent credentials are resolved internally by the Ballerina AI agent runtime using the
+        `internalAgentID` / `internalAgentSecret` configured via the
+        `ballerina-values-tax-agent` ConfigMap/Secret — a SEPARATE identity from the one
+        PlatformTaxAgentChatAPI's /tax_obo/obo_chat uses.
+      scheme: bearer
+      type: http
+    default:
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
+      type: oauth2
+info:
+  contact:
+    email: support@support.demo.choreolabs.com
+    name: WSO2 Demo Team
+  description: |
+    AI-powered internal (tax officer/supervisor) Civica Tax Agency agent chat service — a separate agent identity and LLM proxy connection from the customer-facing PlatformTaxAgentChatAPI, backed by an LLM, the shared WSO2 MCP server, and the shared Pinecone vector knowledge base (Platform Gateway only). The agent can:
+    - **MCP tools** — read any taxpayer's record, returns, assessments and refunds, list all taxpayers and refund requests, and look up deadlines via the shared MCP server (own, non-delegated `tax_agent_ops` + `tax_agent_list_assessments` identity); update an assessment or refund status on a supervisor's behalf via an OBO-delegated token (`ctax_manager_internal_obo_role`, scope `update_assessment`)
+    - **RAG (vector DB)** — answer questions about tax bands, deductions, deadlines, penalties and refund rules from the Civica Tax Agency Taxpayer Guide stored in Pinecone
+    - **Generic LLM** — answer general tax questions using the model directly.
+
+    The taxpayer actions (fileAmendment, requestPaymentPlan, requestRefund) are intentionally unreachable through this API — there is no customer-scope (`user_action`) OBO role for this flow's service app.
+
+    Use `sessionId` to maintain conversation history across multiple turns.
+  title: Platform Tax Internal Agent Chat API
+  version: 1.0.0
+openapi: 3.0.0
+paths:
+  /internal_tax_obo/health:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /internal_tax_obo/obo_callback:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+  /internal_tax_obo/obo_chat:
+    post:
+      description: |
+        OBO-aware chat endpoint for the internal (employee/supervisor) flow. Read-only queries (getTaxpayer, getReturns, listAllTaxpayers, getAllRefunds, getDeadlines, ...) are handled immediately using the internal agent's own token. If updateAssessmentStatus or updateRefund is required and no delegated OBO token exists for the session, a `consent_url` is returned instead of a direct answer. The client must open the consent URL in a popup, wait for the user (a supervisor) to approve, then resend the original message with the same `sessionId` to complete the flow.
+      operationId: internalOboChat
+      requestBody:
+        content:
+          application/json:
+            examples:
+              mcp_list_all_taxpayers:
+                summary: MCP — list all taxpayers (agent-level)
+                value:
+                  message: Which taxpayers have an OVERDUE or DISPUTED assessment?
+                  sessionId: internal-session-001
+              mcp_update_assessment_status:
+                summary: MCP — update an assessment status (manager OBO)
+                value:
+                  message: Mark Jonas Weber's assessment AS-2025-0902 as SETTLED.
+                  sessionId: internal-session-002
+              rag_penalties:
+                summary: RAG — late-filing penalties
+                value:
+                  message: What is the penalty for filing a return late?
+                  sessionId: internal-session-003
+            schema:
+              $ref: '#/components/schemas/ChatReqMessage'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OBOChatResponse'
+          description: Agent response or consent URL
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized — missing or invalid Bearer token
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal server error — agent or tool failure
+      security:
+      - BearerAuth: []
+      - default: []
+      summary: Send a message via the internal (employee/manager) OBO-enabled tax agent
+      tags:
+      - chat
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
+security:
+- default: []
+servers:
+- description: Local / port-forward
+  url: http://localhost:9090
+- description: API Platform Gateway — this API, deployed via scripts/02.3-deploy-apis-to-platform-gw.sh
+  url: https://<platform-gw-host>:8443/platformtaxinternalagentchatapi/1.0.0
+tags:
+- description: Conversational chat endpoints for the internal tax agent
+  name: chat
+x-wso2-api-key-header: ApiKey
+x-wso2-application-security:
+  optional: false
+  security-types:
+  - oauth2
+x-wso2-auth-header: Authorization
+x-wso2-basePath: /platformtaxinternalagentchatapi/1.0.0
+x-wso2-cors:
+  accessControlAllowCredentials: false
+  accessControlAllowHeaders:
+  - authorization
+  - Access-Control-Allow-Origin
+  - Content-Type
+  - SOAPAction
+  accessControlAllowMethods:
+  - GET
+  - PUT
+  - POST
+  - DELETE
+  - PATCH
+  - OPTIONS
+  accessControlAllowOrigins:
+  - '*'
+  corsConfigurationEnabled: false
+x-wso2-production-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-response-cache:
+  cacheTimeoutInSeconds: 300
+  enabled: false
+x-wso2-sandbox-endpoints:
+  type: http
+  urls:
+  - http://internal-agent.ballerina.svc.cluster.local:9090/
+x-wso2-transports:
+- http
+- https

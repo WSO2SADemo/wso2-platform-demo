@@ -1,0 +1,260 @@
+{
+  "tools": [
+    {
+      "name": "getTaxpayer",
+      "description": "Get a Civica Tax Agency taxpayer's record for a username (email): TIN (taxpayer identification number), name, INDIVIDUAL or BUSINESS, address, status (ACTIVE, PENDING_REGISTRATION, UNDER_AUDIT), B2B organization, and the tax agents or payroll providers the taxpayer has authorised.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getReturns",
+      "description": "Get a taxpayer's income tax returns, newest tax year first: return id, tax year, filed date and by whom, status (FILED, ASSESSED, AMENDED, UNDER_REVIEW, CLOSED), gross income, income tax from the bands, the deductions claimed (expenses and how much each takes off the tax), tax due, tax paid (withholding + payments) and the result (positive = refund due, negative = still owed). Use it to explain how a tax amount was calculated.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getAssessments",
+      "description": "Get a taxpayer's assessment notices, newest first: assessment id, return id, tax year, FINAL or CORRECTION, issued date, explanation, balance in EUR (positive = to pay, negative = refund due, 0 = settled), due date, status (OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED) and any payment plan.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getRefunds",
+      "description": "Get a taxpayer's refund requests: refund id, return id, tax year, amount in EUR, reason, submitted date and status (PENDING, APPROVED, REJECTED, PAID).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "listDeductions",
+      "description": "List the deductions a taxpayer can claim on a return: code (MEDICAL, HOME_OFFICE, EDUCATION, DONATIONS, PENSION, CHILDCARE), name, what counts, the percentage of the eligible expenses that comes off the tax, and the cap per return.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "getDeadlines",
+      "description": "Get upcoming filing and payment deadlines and service notices: id, FILING / PAYMENT / NOTICE, title, who it applies to, due date and description. Pass INDIVIDUAL or BUSINESS to filter, or an empty string for all.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "appliesTo"
+        ],
+        "properties": {
+          "appliesTo": {
+            "type": "string",
+            "description": "INDIVIDUAL or BUSINESS to filter, or an empty string for all deadlines"
+          }
+        }
+      }
+    },
+    {
+      "name": "getPartnerClients",
+      "description": "For a B2B partner-organization user (tax-agent firm Ledgerline Accountants or payroll provider PayBridge Payroll): list the clients who authorised their organization — client name, TIN, city, service (TAX_AGENT or PAYROLL), authorisation status and date, latest return and open balance.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "fileAmendment",
+      "description": "Amend one of the taxpayer's own returns by adding a missed deduction: return id, deduction code from listDeductions and the eligible expenses in EUR. The result says how much less tax is due and the refund amount the taxpayer can then request with requestRefund. Only returns from 2025 on that are not CLOSED or UNDER_REVIEW can be amended.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "returnId",
+          "deductionCode",
+          "expensesEur"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          },
+          "returnId": {
+            "type": "string",
+            "description": "Return id from getReturns, e.g. TR-2025-1001"
+          },
+          "deductionCode": {
+            "type": "string",
+            "description": "Deduction code from listDeductions: MEDICAL, HOME_OFFICE, EDUCATION, DONATIONS, PENSION or CHILDCARE"
+          },
+          "expensesEur": {
+            "type": "number",
+            "format": "double",
+            "description": "Eligible expenses in EUR (not the tax saving — the tool works that out), e.g. 2000"
+          }
+        }
+      }
+    },
+    {
+      "name": "requestPaymentPlan",
+      "description": "Set up a payment plan for one of the taxpayer's OPEN or OVERDUE assessments with a balance to pay: assessment id and 2 to 12 monthly instalments. Up to €5,000 the plan is active at once; above it a tax officer approves it.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "assessmentId",
+          "instalments"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          },
+          "assessmentId": {
+            "type": "string",
+            "description": "Assessment id from getAssessments, e.g. AS-2024-0877"
+          },
+          "instalments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of monthly instalments, 2 to 12"
+          }
+        }
+      }
+    },
+    {
+      "name": "requestRefund",
+      "description": "Request a tax refund on one of the taxpayer's ASSESSED or AMENDED returns: return id, amount in EUR (at most the tax paid for that year) and the reason. Creates a PENDING refund request; Civica's refund workflow pays up to €500 automatically and sends larger amounts to a tax officer.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "returnId",
+          "amountEur",
+          "reason"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The taxpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+          },
+          "returnId": {
+            "type": "string",
+            "description": "Return id from getReturns, e.g. TR-2025-1001"
+          },
+          "amountEur": {
+            "type": "number",
+            "format": "double",
+            "description": "Refund amount in EUR, at most the tax paid for that year, e.g. 300"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the refund is due, in the taxpayer's words"
+          }
+        }
+      }
+    },
+    {
+      "name": "listAllTaxpayers",
+      "description": "List every Civica Tax Agency taxpayer with their TIN, status, authorised agents, returns and assessments. Intended for tax officers and supervisors.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "getAllRefunds",
+      "description": "List every refund request across all taxpayers (username, name, TIN, refund id, return id, tax year, amount, reason, date, status), PENDING first. Intended for tax officers and supervisors.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "updateAssessmentStatus",
+      "description": "Update an assessment's status by assessment id: OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE or SETTLED. Supervisor (manager) action.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "assessmentId",
+          "status"
+        ],
+        "properties": {
+          "assessmentId": {
+            "type": "string",
+            "description": "Assessment id from getAssessments, e.g. AS-2024-0877"
+          },
+          "status": {
+            "type": "string",
+            "description": "The new status (see the tool description for the allowed values)"
+          }
+        }
+      }
+    },
+    {
+      "name": "updateRefund",
+      "description": "Update a refund request's status by refund id: PENDING, APPROVED, REJECTED or PAID. Supervisor (manager) action.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "refundId",
+          "status"
+        ],
+        "properties": {
+          "refundId": {
+            "type": "string",
+            "description": "Refund id from getRefunds / getAllRefunds, e.g. REF-1002"
+          },
+          "status": {
+            "type": "string",
+            "description": "The new status (see the tool description for the allowed values)"
+          }
+        }
+      }
+    }
+  ]
+}

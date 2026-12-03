@@ -1,0 +1,8 @@
+package: admin
+output: pkg/api/admin/generated.go
+generate:
+  std-http-server: true
+  models: true
+  embedded-spec: true
+output-options:
+  yaml-tags: true

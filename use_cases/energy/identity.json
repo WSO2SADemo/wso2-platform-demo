@@ -1,0 +1,566 @@
+{
+  "_doc": "The energy use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase energy. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
+  "credentialsSection": "IdentityServer740",
+  "apimSharedScopes": [
+    [
+      "user_action",
+      "Customer actions"
+    ],
+    [
+      "update_contract",
+      "Update contract or refund status"
+    ],
+    [
+      "list_contracts",
+      "List accounts, contracts and refunds"
+    ],
+    [
+      "energy_agent_ops",
+      "Energy agent ops"
+    ]
+  ],
+  "apiResources": [
+    {
+      "name": "energy-mcp",
+      "identifier": "mcp://energy-mcp",
+      "type": "MCP",
+      "scopes": [
+        [
+          "energy_agent_list_contracts",
+          "Energy agent: list all accounts and refunds"
+        ]
+      ]
+    }
+  ],
+  "users": [
+    {
+      "key": "sam",
+      "username": "sam@gmail.com",
+      "given": "Sam",
+      "family": "Customer"
+    },
+    {
+      "key": "emp",
+      "username": "emp@enrg.demo.choreolabs.com",
+      "given": "Emp",
+      "family": "Employee"
+    },
+    {
+      "key": "manager",
+      "username": "manager@enrg.demo.choreolabs.com",
+      "given": "Mark",
+      "family": "Manager"
+    },
+    {
+      "key": "pam",
+      "username": "pam@gmail.com",
+      "given": "Pam",
+      "family": "Williams"
+    },
+    {
+      "key": "rami",
+      "username": "rami.desilva@gmail.com",
+      "given": "Ramindu",
+      "family": "De Silva"
+    }
+  ],
+  "groups": [
+    {
+      "name": "enrg_customer",
+      "members": [
+        "sam",
+        "pam",
+        "rami",
+        "manager"
+      ]
+    },
+    {
+      "name": "enrg_employee",
+      "members": [
+        "emp",
+        "manager"
+      ]
+    },
+    {
+      "name": "enrg_manager",
+      "members": [
+        "manager"
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "key": "energy_customer_agent",
+      "displayName": "Energy Agent",
+      "description": "Customer-facing Solara Energía agent (energy_customer_agent) — account, bills, readings, tariffs, outages; OBO-delegated meter readings, tariff changes and refunds"
+    },
+    {
+      "key": "energy_internal_agent",
+      "displayName": "Internal energy agent",
+      "description": "Employee/supervisor Solara Energía agent (energy_internal_agent) — all accounts and refunds; contract/refund updates via supervisor OBO"
+    },
+    {
+      "key": "energy_guardrail_agent",
+      "displayName": "Energy Guardrail Agent",
+      "description": "Guardrailed Solara Energía agent (energy_ai_guardrailed_agent)"
+    }
+  ],
+  "applications": [
+    {
+      "key": "EnergyPortalApp",
+      "name": "EnergyPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Employee + guardrail portals: username/password, then TOTP. No Google.",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://energy-employee.demo.choreolabs.com|https://energy-guardrail.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://energy-employee.demo.choreolabs.com",
+          "https://energy-guardrail.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "update_contract",
+          "list_contracts"
+        ]
+      }
+    },
+    {
+      "key": "EnergyCustomerPortalApp",
+      "name": "EnergyCustomerPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Customer portal: username/password, Google or Personal Wallet, then TOTP (skipped after a wallet login). Google needs mappedLocalSubject.",
+      "mappedLocalSubject": "$ifGoogle",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator",
+          "$google",
+          "$wallet"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "authScript": "$walletSkipsTotp",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://energy-customer.demo.choreolabs.com"
+        ],
+        "allowedOrigins": [
+          "https://energy-customer.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action"
+        ]
+      }
+    },
+    {
+      "key": "EnergyAgentServiceApp",
+      "name": "EnergyAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://aio.demo.choreolabs.com/energyagentchatapi/1.0.0/energy_obo/obo_callback|https://gw.demo.choreolabs.com/energyagentmcp/1.0.0|https://energy-customer.demo.choreolabs.com|https://energy-employee.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://energy-customer.demo.choreolabs.com",
+          "https://energy-employee.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_contract",
+          "list_contracts",
+          "energy_agent_ops"
+        ]
+      }
+    },
+    {
+      "key": "EnergyInternalAgentServiceApp",
+      "name": "EnergyInternalAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://gw.demo.choreolabs.com/energyinternalagentmcp/1.0.0|https://platform.gw.demo.choreolabs.com:8443/platformenergyinternalagentchatapi/1.0.0/internal_energy_obo/obo_callback)"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_contract",
+          "list_contracts",
+          "energy_agent_ops"
+        ],
+        "mcp://energy-mcp": [
+          "energy_agent_list_contracts"
+        ]
+      }
+    },
+    {
+      "key": "EnergyGuardrailApp",
+      "name": "EnergyGuardrailApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token",
+          "client_credentials"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://gw.demo.choreolabs.com/energyguardrailagentmcp/1.0.0"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_contract",
+          "list_contracts",
+          "energy_agent_ops"
+        ],
+        "mcp://energy-mcp": [
+          "energy_agent_list_contracts"
+        ]
+      }
+    },
+    {
+      "key": "EnergyB2BPortalApp",
+      "name": "EnergyB2BPortalApp",
+      "aba": false,
+      "mappedLocalSubject": true,
+      "_doc": "B2B landing app (use_cases/energy/b2b_portal) requests openid email profile roles and shows these claims after login.",
+      "claims": [
+        "http://wso2.org/claims/identity/emailVerified",
+        "http://wso2.org/claims/emailaddress",
+        "http://wso2.org/claims/gender",
+        "http://wso2.org/claims/timeZone",
+        "http://wso2.org/claims/photourl",
+        "http://wso2.org/claims/displayName",
+        "http://wso2.org/claims/middleName",
+        "http://wso2.org/claims/nickname",
+        "http://wso2.org/claims/url",
+        "http://wso2.org/claims/givenname",
+        "http://wso2.org/claims/lastname",
+        "http://wso2.org/claims/fullname",
+        "http://wso2.org/claims/local",
+        "http://wso2.org/claims/websiteurl",
+        "http://wso2.org/claims/username",
+        "http://wso2.org/claims/dob",
+        "http://wso2.org/claims/modified",
+        "http://wso2.org/claims/organization",
+        "http://wso2.org/claims/roles"
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://energy-b2b.demo.choreolabs.com(/.*)?|http://localhost:3010(/.*)?)"
+        ],
+        "allowedOrigins": [
+          "http://localhost:3010",
+          "https://energy-b2b.demo.choreolabs.com"
+        ]
+      }
+    },
+    {
+      "key": "EnergyB2BProvisioner",
+      "name": "EnergyB2BProvisioner",
+      "aba": false,
+      "_doc": "M2M app that switches into the B2B orgs (organization_switch) to create their users, roles and branding.",
+      "oidc": {
+        "grantTypes": [
+          "client_credentials",
+          "organization_switch"
+        ],
+        "publicClient": false
+      },
+      "apis": {
+        "/o/api/server/v1/branding-preference": "*",
+        "/o/scim2/Users": "*",
+        "/o/scim2/Roles": "*"
+      }
+    }
+  ],
+  "branding": {
+    "_doc": "Login page of these apps (and of each B2B org, in the org's palette): the shared layout scripts/lib/is-branding/login-page/ filled by scripts/lib/is-branding/build-login-branding.py from palette, page and heroImage.",
+    "apps": [
+      "EnergyPortalApp",
+      "EnergyCustomerPortalApp"
+    ],
+    "palette": {
+      "primary": "#0c4a6e",
+      "accent": "#f59e0b",
+      "light": "#dbe4e9",
+      "tint": "#f5f8f9",
+      "onHero": "#fdeed3"
+    },
+    "page": {
+      "displayName": "Solara Energía",
+      "siteTitle": "Solara Energía · Customer Portal",
+      "font": "Inter",
+      "tagline": "Your bills, meter readings and tariff &mdash; all in one place.",
+      "heroAlt": "A home with solar panels and an EV charger",
+      "heroTitle": "Clean energy for your home",
+      "heroText": "Check your bills, send a meter reading or switch tariff &mdash; anytime.",
+      "registerTitle": "New to the portal?",
+      "registerText": "Set up your <b>customer account</b> in minutes.",
+      "registerButton": "Create my account",
+      "supportTitle": "Need a hand?",
+      "supportText": "Our support team is here to help with <b>your bill or your contract</b>.",
+      "supportEmail": "support@support.demo.choreolabs.com",
+      "supportButton": "Contact support",
+      "org": {
+        "displayName": "{name}",
+        "siteTitle": "{name} · Solara Partner Portal",
+        "tagline": "{name} partner access &mdash; the solar and EV-charger orders of your Solara customers in one place.",
+        "registerText": "Sign in with your <b>{name}</b> account."
+      }
+    },
+    "heroImage": {
+      "file": "branding/login-hero.webp",
+      "_doc": "embedded as a data: URI — IS caps the page at ~50 KB, so a ~27 KB WebP (cwebp -q 50 -resize 1200 0); without the file the page uses the palette gradient"
+    },
+    "heroPrompt": {
+      "_doc": "branding.heroPrompt values for the energy pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #0c4a6e --accent #f59e0b)",
+      "INDUSTRY": "home electricity and gas supply",
+      "BRAND_NAME": "Solara Energía",
+      "FOREGROUND": "a person's hands holding a smartphone, with a sleek wall-mounted smart home energy display slightly out of focus behind it",
+      "SETTING": "a bright, modern Mediterranean kitchen (light stone counter, a coffee cup, warm late-afternoon sun through a large window; through the window, softly blurred rooftop solar panels and an electric car plugged into a home charger)",
+      "DEVICE": "phone",
+      "ICONS": "a lightning bolt, a gas flame, a sun above a solar panel, an electric car charging plug and a downward-trending bar chart with a leaf",
+      "PRIMARY_NAME": "deep ocean blue",
+      "ACCENT_NAME": "warm solar amber",
+      "MOOD": "bright, sustainable and in control",
+      "AVOID": "industrial or heavy-utility",
+      "NO_TEXT_ON": "the holograms, the phone screen, the energy display or the car charger",
+      "EXTRA_BANS": "no price figures or kWh readings, "
+    }
+  },
+  "roles": [
+    {
+      "name": "enrg_customer_role",
+      "app": "EnergyCustomerPortalApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "enrg_customer"
+      ]
+    },
+    {
+      "name": "enrg_employee_role",
+      "app": "EnergyPortalApp",
+      "permissions": [
+        "list_contracts"
+      ],
+      "groups": [
+        "enrg_employee"
+      ]
+    },
+    {
+      "name": "enrg_manager_role",
+      "app": "EnergyPortalApp",
+      "permissions": [
+        "update_contract"
+      ],
+      "groups": [
+        "enrg_manager"
+      ]
+    },
+    {
+      "name": "enrg_customer_obo_role",
+      "app": "EnergyAgentServiceApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "enrg_customer"
+      ]
+    },
+    {
+      "name": "enrg_manager_obo_role",
+      "app": "EnergyAgentServiceApp",
+      "permissions": [
+        "update_contract"
+      ],
+      "groups": [
+        "enrg_manager"
+      ]
+    },
+    {
+      "name": "organisation_energy_agent_role",
+      "app": "EnergyAgentServiceApp",
+      "permissions": [
+        "energy_agent_ops"
+      ],
+      "users": [
+        "agent:energy_customer_agent"
+      ]
+    },
+    {
+      "name": "enrg_manager_internal_obo_role",
+      "app": "EnergyInternalAgentServiceApp",
+      "permissions": [
+        "update_contract"
+      ],
+      "groups": [
+        "enrg_manager"
+      ]
+    },
+    {
+      "name": "organisation_energy_internal_agent_role",
+      "app": "EnergyInternalAgentServiceApp",
+      "permissions": [
+        "energy_agent_ops",
+        "energy_agent_list_contracts"
+      ],
+      "users": [
+        "agent:energy_internal_agent"
+      ]
+    },
+    {
+      "name": "organisation_energy_guardrail_agent_role",
+      "app": "EnergyGuardrailApp",
+      "permissions": [
+        "energy_agent_ops",
+        "energy_agent_list_contracts",
+        "user_action",
+        "update_contract"
+      ],
+      "users": [
+        "agent:energy_guardrail_agent"
+      ]
+    },
+    {
+      "name": "soltech_role",
+      "app": "EnergyB2BPortalApp",
+      "_doc": "B2B partner role of SolTech Instaladores (solar installer): shared into that org, assigned to org users"
+    },
+    {
+      "name": "voltcharge_role",
+      "app": "EnergyB2BPortalApp",
+      "_doc": "B2B partner role of VoltCharge (EV-charging operator): shared into that org, assigned to org users"
+    }
+  ],
+  "retiredRoles": [],
+  "b2b": {
+    "_doc": "Partner organizations: the portal app is shared into each with SELECTED roles, partner users are created inside each org by the provisioner (organization_switch), and each org gets the recoloured login branding. The root admin is shared into each org as Console Administrator.",
+    "portalApp": "EnergyB2BPortalApp",
+    "provisionerApp": "EnergyB2BProvisioner",
+    "organizations": [
+      {
+        "key": "solTech",
+        "name": "SolTech Instaladores",
+        "description": "Solar installer partner — installs the solar panels Solara customers order",
+        "users": [
+          "ana@soltech.demo.choreolabs.com",
+          "luis@soltech.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#15803d",
+          "accent": "#84cc16",
+          "light": "#dcfce7",
+          "tint": "#f0fdf4"
+        },
+        "sharedRoles": [
+          "soltech_role"
+        ],
+        "roleUsers": {
+          "soltech_role": [
+            "ana@soltech.demo.choreolabs.com"
+          ]
+        }
+      },
+      {
+        "key": "voltCharge",
+        "name": "VoltCharge",
+        "description": "EV-charging operator — installs and runs the EV chargers Solara customers order",
+        "users": [
+          "carmen@voltcharge.demo.choreolabs.com",
+          "diego@voltcharge.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#6d28d9",
+          "accent": "#22d3ee",
+          "light": "#ede9fe",
+          "tint": "#f5f3ff"
+        },
+        "sharedRoles": [
+          "voltcharge_role"
+        ],
+        "roleUsers": {
+          "voltcharge_role": [
+            "carmen@voltcharge.demo.choreolabs.com"
+          ]
+        }
+      }
+    ]
+  }
+}

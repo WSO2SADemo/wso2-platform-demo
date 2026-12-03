@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Error — Verifier Portal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">🔐 Verifier Portal</div>
+      <div class="badge error">Error</div>
+    </header>
+    <div class="card text-center">
+      <div class="result-icon error-icon">❌</div>
+      <h1>Something went wrong</h1>
+      <div class="alert error"><%= message %></div>
+      <% if (detail) { %>
+        <p class="note"><%= detail %></p>
+      <% } %>
+      <br>
+      <a href="/" class="btn btn-secondary">← Back</a>
+    </div>
+    <footer>WSO2 Identity Server — OpenID4VP Standalone Verifier</footer>
+  </div>
+</body>
+</html>

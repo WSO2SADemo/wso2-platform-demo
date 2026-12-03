@@ -1,0 +1,367 @@
+openapi: 3.0.0
+info:
+  title: TaxAgentChatAPI
+  description: |
+    AI-powered Civica Tax Agency customer agent backed by an LLM, WSO2 MCP tools, and a Pinecone vector knowledge base. The agent can:
+    - **MCP tools** — read a taxpayer's record (TIN, authorised tax agents), returns and how their tax was calculated, assessment notices, refund requests, the deductions catalogue, deadlines and B2B partner clients via the Civica Tax Agency MCP server; with the taxpayer's OBO consent, amend a return with a missed deduction, set up a payment plan or request a refund
+    - **RAG (vector DB)** — answer questions about income-tax bands, deductions, deadlines, penalties, payment plans and the refund policy from the Civica Tax Agency Taxpayer Guide stored in Pinecone
+    - **Generic LLM** — answer general tax questions using the Mistral model directly
+
+    Use `sessionId` to maintain conversation history across multiple turns.
+  contact:
+    name: WSO2 Demo Team
+    email: support@support.demo.choreolabs.com
+  version: 1.0.0
+servers:
+- url: http://localhost:9090
+  description: Local / port-forward
+- url: https://aio.demo.choreolabs.com/taxagentchatapi/1.0.0
+  description: WSO2 API Gateway (in-cluster) — APIM AIO, where this API is actually published (scripts/07)
+security:
+- default: []
+tags:
+- name: chat
+  description: Conversational chat endpoints for the tax agent
+paths:
+  /tax_agent/chat:
+    post:
+      tags:
+      - chat
+      summary: Send a message to the tax agent
+      description: |
+        Sends a natural-language message to the tax agent. The agent selects the appropriate tool(s) automatically:
+        - **MCP** — triggered when the query is about the taxpayer's own data (e.g. "why do I owe €1,200 for 2024?")
+        - **RAG** — triggered for questions about deductions, deadlines or refund rules (e.g. "can I deduct my home office?")
+        - **LLM only** — triggered for general tax questions that need no live data or document lookup (e.g. "what is the difference between a deduction and an exemption?")
+
+        Requires an access token issued by WSO2 IS.
+      operationId: chat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReqMessage'
+            examples:
+              mcp_get_returns:
+                summary: MCP — get the returns of a user
+                value:
+                  message: How was the tax on my 2025 return calculated?
+                  sessionId: session-001
+              mcp_get_refunds:
+                summary: MCP — get refund requests for a user
+                value:
+                  message: Show me my refund requests. Is any still pending?
+                  sessionId: session-002
+              mcp_file_amendment:
+                summary: MCP — amend a return with a missed deduction (OBO consent)
+                value:
+                  message: I forgot €2,000 of medical expenses on my 2025 return — please add them.
+                  sessionId: session-003
+              rag_deductions:
+                summary: RAG — deductions
+                value:
+                  message: How much of my home-office costs can I deduct?
+                  sessionId: session-004
+              rag_refund_policy:
+                summary: RAG — refund policy
+                value:
+                  message: How do I claim a missed deduction, and when is a refund paid automatically?
+                  sessionId: session-005
+              llm_generic:
+                summary: LLM only — general tax question
+                value:
+                  message: What is the difference between a tax deduction and a tax exemption?
+                  sessionId: session-006
+        required: true
+      responses:
+        '200':
+          description: Agent response message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatRespMessage'
+              example:
+                message: Assessment AS-2024-0877 corrects your 2024 return — €4,000 of rental income was not declared,
+                  taxed at 30%, so €1,200 is due on 15 December 2026. I can split it into monthly instalments
+                  with a payment plan if you like.
+        '400':
+          description: Bad request — malformed payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized — missing or invalid Bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error — agent or tool failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerAuth: []
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        security-types:
+        - oauth2
+        optional: false
+  /tax_agent/privilege_chat:
+    post:
+      tags:
+      - chat
+      summary: Send a message to the privileged tax agent
+      description: |
+        Same as `/tax_agent/chat` but uses the **privileged agent identity** (`privilegedAgentID` / `privilegedAgentSecret`). This agent has access to both the customer MCP toolkit and the agent MCP toolkit, enabling administrative operations such as: - Listing **all** taxpayers and refund requests - Updating an assessment status (`OPEN`, `OVERDUE`, `PAYMENT_PLAN`, `DISPUTED`, `REFUND_DUE`, `SETTLED`) or a refund status
+
+        Requires an access token with `privilege` scope.
+      operationId: privilegeChat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReqMessage'
+            examples:
+              list_all_taxpayers:
+                summary: MCP — list all taxpayers (agent-level)
+                value:
+                  message: Which taxpayers have an OVERDUE or DISPUTED assessment?
+                  sessionId: priv-session-001
+              update_assessment_status:
+                summary: MCP — update an assessment status
+                value:
+                  message: Mark Jonas Weber's assessment AS-2025-0902 as SETTLED.
+                  sessionId: priv-session-002
+              rag_penalties:
+                summary: RAG — late-filing penalties
+                value:
+                  message: What is the penalty for filing a return late?
+                  sessionId: priv-session-003
+        required: true
+      responses:
+        '200':
+          description: Privileged agent response message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatRespMessage'
+              example:
+                message: Assessment AS-2025-0902 (Jonas Weber, 2025) has been updated to SETTLED.
+        '400':
+          description: Bad request — malformed payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized — missing or invalid Bearer token, or insufficient scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error — agent or tool failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerAuth: []
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        security-types:
+        - oauth2
+        optional: false
+  /tax_agent/health:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        security-types:
+        - oauth2
+        optional: false
+  /tax_obo/obo_chat:
+    post:
+      tags:
+      - chat
+      summary: Send a message via the OBO-enabled tax agent
+      description: |
+        OBO-aware chat endpoint. Read-only queries (getTaxpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients) are handled immediately using the agent's own token. If fileAmendment, requestPaymentPlan or requestRefund is required and no delegated OBO token exists for the session, a `consent_url` is returned instead of a direct answer. The client must open the consent URL in a popup, wait for the user to approve, then resend the original message with the same `sessionId` to complete the flow.
+      operationId: oboChat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReqMessage'
+        required: true
+      responses:
+        '200':
+          description: Agent response or consent URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OBOChatResponse'
+        '401':
+          description: Unauthorized — missing or invalid Bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error — agent or tool failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerAuth: []
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        security-types:
+        - oauth2
+        optional: false
+  /tax_obo/obo_callback:
+    get:
+      parameters: []
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        security-types:
+        - oauth2
+        optional: false
+components:
+  schemas:
+    ChatReqMessage:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+          description: The natural-language message to send to the agent.
+          example: Why do I suddenly owe €1,200 for 2024?
+        sessionId:
+          type: string
+          description: |
+            Optional session identifier used to maintain multi-turn conversation context.
+            Use the same value across consecutive calls to preserve history.
+            Any unique string is valid (UUID recommended).
+          example: session-001
+    ChatRespMessage:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+          description: The agent's natural-language response.
+          example: Assessment AS-2024-0877 is a correction of your 2024 return — €4,000 of rental income was not
+            declared, taxed at 30%. It is due on 15 December 2026; I can set up a payment plan if you like.
+    OBOChatResponse:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+          description: The agent's response, or a prompt to authorize when consent is required.
+        consent_url:
+          type: string
+          nullable: true
+          description: If present, the client must open this URL in a popup for the user to grant OBO consent.
+        session_id:
+          type: string
+          nullable: true
+          description: The session ID — pass this back on subsequent calls to maintain context.
+    ErrorResponse:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+          description: Human-readable error description.
+          example: 'Failed to process request: MCP tool invocation error'
+        errorCode:
+          type: string
+          description: Optional error code for programmatic handling.
+          nullable: true
+          example: TOOL_INVOCATION_FAILED
+  securitySchemes:
+    BearerAuth:
+      type: http
+      description: |
+        JWT access token issued by Asgardeo (`https://api.asgardeo.io/t/fullfloworg/oauth2/token`).
+
+        Required scopes:
+        - `/tax_agent/chat` — `ordinary` or `privilege`
+        - `/tax_agent/privilege_chat` — `privilege`
+
+        Agent credentials are resolved internally by the Ballerina AI agent runtime using the
+        `agentID` / `agentSecret` configured via the `ballerina-values-tax-agent` ConfigMap.
+      scheme: bearer
+      bearerFormat: JWT
+    default:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
+x-wso2-api-key-header: ApiKey
+x-wso2-auth-header: Authorization
+x-wso2-cors:
+  corsConfigurationEnabled: false
+  accessControlAllowOrigins:
+  - '*'
+  accessControlAllowCredentials: false
+  accessControlAllowHeaders:
+  - authorization
+  - Access-Control-Allow-Origin
+  - Content-Type
+  - SOAPAction
+  accessControlAllowMethods:
+  - GET
+  - PUT
+  - POST
+  - DELETE
+  - PATCH
+  - OPTIONS
+x-wso2-production-endpoints:
+  urls:
+  - http://tax-agent.ballerina.svc.cluster.local:9090/
+  type: http
+x-wso2-sandbox-endpoints:
+  urls:
+  - http://tax-agent.ballerina.svc.cluster.local:9090/
+  type: http
+x-wso2-basePath: /taxagentchatapi/1.0.0
+x-wso2-transports:
+- http
+- https
+x-wso2-application-security:
+  security-types:
+  - oauth2
+  optional: false
+x-wso2-response-cache:
+  enabled: false
+  cacheTimeoutInSeconds: 300

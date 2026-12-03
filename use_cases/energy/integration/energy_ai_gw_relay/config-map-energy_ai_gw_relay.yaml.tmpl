@@ -1,0 +1,15 @@
+# Template for config-map-energy_ai_gw_relay.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py energy,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-energy-ai-gw-relay
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |
+    customerProxyBaseUrl = "{{cred:openAI.energy_app_customer_llm_proxy_url}}"
+    semanticGuardProxyBaseUrl = "{{cred:openAI.energy_app_semantic_guard_llm_proxy_url}}"
+    labProxyBaseUrls = {compression = "https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/energy/guardrailllmproxy3/v1", rollout = "https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/energy/guardrailllmproxy4/v1"}
+
+    truststorePath = "/home/ballerina/bre/security/truststore.p12"

@@ -1,0 +1,11 @@
+# Template for Config.toml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py energy,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+
+allowDemoUserHeader = true
+backendCustomerUrl = "http://localhost:8082"
+dbHost = "127.0.0.1"
+payoutTimeoutMinutes = 30
+
+[ballerina.workflow]
+mode = "IN_MEMORY"

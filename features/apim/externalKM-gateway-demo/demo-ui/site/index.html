@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curity Gateway Demo</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #e1e4ea;
+    --accent: #2f5bd3; --ok: #1d7f4e; --okbg: #e3f4ea; --bad: #b3261e; --badbg: #fbe7e6;
+    --warn: #8a5a00; --warnbg: #fdf1d8; --code: #f1f3f6; --term: #0f1420; --termtext: #d6deeb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b1f27; --text: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
+      --accent: #7ea2ff; --ok: #6fd39d; --okbg: #183526; --bad: #ff8a80; --badbg: #3a1d1b;
+      --warn: #f0c060; --warnbg: #3a2e14; --code: #232833; --term: #0b0e14; --termtext: #d6deeb;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 24px 16px 0; max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 14px; font-size: 24px; }
+  nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  nav.tabs button { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: none;
+         border-radius: 8px 8px 0 0; padding: 8px 16px; font-size: 15px; margin-bottom: -1px; }
+  nav.tabs button.active { background: var(--card); color: var(--text); border-color: var(--line); font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 48px; }
+  .tab { display: none; gap: 18px; }
+  .tab.active { display: grid; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  h3.step { margin: 0 0 6px; font-size: 15px; }
+  .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--muted);
+          background: var(--code); padding: 8px 10px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  label { font-size: 13px; color: var(--muted); }
+  input[type=text], input[type=number] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+          background: var(--bg); color: var(--text); font: 13px ui-monospace, Menlo, monospace; min-width: 0; }
+  input[type=number] { width: 80px; }
+  button { padding: 7px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent);
+           color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .box h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  pre { margin: 0; background: var(--code); padding: 8px; border-radius: 6px; font-size: 12px;
+        white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+  .term { position: relative; background: var(--term); color: var(--termtext); border-radius: 6px; padding: 10px 70px 10px 10px;
+          font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
+  .term .copy { position: absolute; top: 6px; right: 6px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .ok { color: var(--ok); background: var(--okbg); } .bad { color: var(--bad); background: var(--badbg); }
+  .warn { color: var(--warn); background: var(--warnbg); } .info { color: var(--accent); background: var(--code); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-all; }
+  td:first-child { color: var(--muted); white-space: nowrap; width: 1%; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .step-wrap { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+  .bar span { width: 14px; height: 22px; border-radius: 3px; }
+  .bar .s2 { background: var(--ok); } .bar .s4 { background: var(--bad); } .bar .s429 { background: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Curity tokens on WSO2 API gateways</h1>
+  <nav class="tabs">
+    <button class="active" data-tab="tab-phantom">Phantom token</button>
+    <button data-tab="tab-validation">Validation, Rate limiting &amp; Monitoring</button>
+  </nav>
+</header>
+<main>
+
+<!-- ======================= Phantom token ======================= -->
+<div class="tab active" id="tab-phantom">
+<section>
+  <div class="flow">Client --opaque token--> Gateway --introspect--> Curity &nbsp;|&nbsp; Gateway --X-JWT-Assertion (signed JWT)--> Backend</div>
+
+  <div class="step-wrap">
+    <h3 class="step">Step 1. Get an opaque token from Curity</h3>
+    <div class="term" id="s1-cmd"></div>
+    <div class="row">
+      <label>Scope <input type="text" id="s1-scope"></label>
+      <button id="s1-run">Get token</button>
+    </div>
+    <div id="s1-out" class="muted">No token yet.</div>
+  </div>
+
+  <div class="step-wrap">
+    <h3 class="step">Step 2. Introspect the token at Curity</h3>
+    <div class="term" id="s2-cmd"></div>
+    <button id="s2-run" disabled>Introspect</button>
+    <div id="s2-out" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="step-wrap">
+    <h3 class="step">Step 3. Call the API through the gateway</h3>
+    <div class="term" id="s3-cmd"></div>
+    <div class="row"><button id="s3-run" disabled>Call the API</button></div>
+    <div id="s3-out" class="muted">Not called yet.</div>
+  </div>
+
+  <div class="step-wrap">
+    <h3 class="step">Step 4. Backend log</h3>
+    <div class="term" id="s4-cmd"></div>
+  </div>
+
+  <div class="step-wrap">
+    <h3 class="step">Step 5. Change a claim in Curity, see it at the backend</h3>
+    <div class="term" id="s5-cmd"></div>
+    <div class="row"><button id="s5-run">New token and call</button></div>
+    <div class="grid2">
+      <div class="box"><h4>Curity (introspection)</h4><div id="s5-curity" class="muted">Not run yet.</div></div>
+      <div class="box"><h4>Backend (X-Verified-Caller)</h4><div id="s5-backend" class="muted">Not run yet.</div></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ======================= Validation & Rate limiting ======================= -->
+<div class="tab" id="tab-validation">
+<section>
+  <h2>Token validation</h2>
+  <div class="row">
+    <button class="ghost" data-neg="valid">Valid token</button>
+    <button class="ghost" data-neg="none">No token</button>
+    <button class="ghost" data-neg="tamper">Tampered token</button>
+    <button class="ghost" data-neg="fake">Made-up opaque token</button>
+    <button class="ghost" data-neg="noscope">Token without the API's scope</button>
+  </div>
+  <div class="term" id="v-cmd"></div>
+  <div id="v-out" class="muted">Pick a case.</div>
+</section>
+
+<div id="v-sections" style="display:grid;gap:18px"></div>
+
+<section>
+  <h2>Rate limiting</h2>
+  <div class="row">
+    <label>Calls <input type="number" id="rl-n" value="20" min="1" max="200"></label>
+    <button id="rl-run">Send burst</button>
+    <span id="rl-sum"></span>
+  </div>
+  <div class="bar" id="rl-bar"></div>
+  <div id="rl-last" class="muted" style="margin-top:8px"></div>
+</section>
+
+
+<div id="v-sections-late" style="display:grid;gap:18px"></div>
+</div>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let cfg = {}, token = null;
+
+// ---------- helpers
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isJwt = t => typeof t === 'string' && t.split('.').length === 3;
+const when = s => s ? new Date(s * 1000).toLocaleTimeString() : '';
+function claimsTable(c, keys) {
+  const rows = (keys || Object.keys(c)).filter(k => c[k] !== undefined)
+    .map(k => `<tr><td>${esc(k)}</td><td>${esc(typeof c[k] === 'object' ? JSON.stringify(c[k]) : (/^(exp|iat|nbf)$/.test(k) ? c[k] + '  (' + when(c[k]) + ')' : c[k]))}</td></tr>`);
+  return `<table>${rows.join('')}</table>`;
+}
+function chip(status) {
+  const cls = status >= 200 && status < 300 ? 'ok' : (status === 400 || status === 429) ? 'warn' : 'bad';
+  return `<span class="chip ${cls}">HTTP ${status}</span>`;
+}
+function term(id, text) {
+  $(id).innerHTML = `${esc(text)}<button class="ghost small copy">Copy</button>`;
+  $(id).querySelector('.copy').onclick = e => {
+    navigator.clipboard.writeText(text).then(() => { e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1200); });
+  };
+}
+function explainGateway(res) {
+  if (res.status >= 200 && res.status < 300) return 'Allowed by the gateway, answered by the backend';
+  if (res.status === 400) return 'Passed the gateway; the backend rejected the request body';
+  if (res.status === 401) return 'Stopped at the gateway: token missing or invalid';
+  if (res.status === 403) return 'Stopped at the gateway: valid token, but not allowed (subscription or scope)';
+  if (res.status === 429) return 'Stopped at the gateway: rate limit';
+  return '';
+}
+const parseCaller = h => h ? Object.fromEntries(h.split(';').map(p => p.trim().split('=')).filter(p => p.length === 2)) : {};
+function callerView(res) {
+  if (!res.caller) return '';
+  const f = parseCaller(res.caller);
+  const base = ['application', 'api', 'keytype', 'enduser'];
+  const extra = Object.keys(f).filter(k => !base.includes(k) && k !== 'signature');
+  return `<div class="box" style="margin-bottom:8px"><h4>Backend (X-Verified-Caller)</h4>
+    <span class="chip ${f.signature === 'verified' ? 'ok' : 'bad'}">signature ${esc(f.signature || '?')}</span>
+    ${claimsTable(f, base)}
+    ${extra.length ? `<p class="muted" style="margin:8px 0 2px">From Curity's token:</p>${claimsTable(f, extra)}` : ''}</div>`;
+}
+function answerView(res) {
+  const body = res.json ? JSON.stringify(res.json, null, 2) : res.text;
+  return `${chip(res.status)} <span class="muted">${esc(explainGateway(res))}</span><pre>${esc((body || '').slice(0, 1500) || '(empty body)')}</pre>`;
+}
+async function callApi(tok) {
+  const headers = {};
+  if (tok) headers.Authorization = 'Bearer ' + tok;
+  const r = await fetch(`/api/classic${cfg.api.path}`, { method: cfg.api.method, headers });
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch (e) {}
+  return { status: r.status, text, json, caller: r.headers.get('x-verified-caller') };
+}
+async function getToken(scope) {
+  const body = new URLSearchParams({ grant_type: 'client_credentials' });
+  if (scope) body.set('scope', scope);
+  const r = await fetch('/api/token/app', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Curity said ${r.status}: ${j.error || ''} ${j.error_description || ''}`);
+  return j;
+}
+async function introspect(tok) {
+  const r = await fetch('/api/introspect', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: tok }) });
+  return r.json().catch(() => ({}));
+}
+
+// ---------- tabs
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === b.dataset.tab));
+  try { localStorage.setItem('curity-demo-tab', b.dataset.tab); } catch (e) {}
+});
+try { const t = localStorage.getItem('curity-demo-tab'); if (t) document.querySelector(`nav.tabs button[data-tab="${t}"]`)?.click(); } catch (e) {}
+
+// ---------- commands
+const tokOrVar = () => token || '$TOKEN';
+function renderCommands() {
+  const scope = $('s1-scope').value.trim();
+  term('s1-cmd', `curl -s -u "${cfg.app.clientId}:$CLIENT_SECRET" \\\n  -d grant_type=client_credentials${scope ? ' -d scope=' + scope : ''} \\\n  ${cfg.curity.tokenEndpoint}`);
+  term('s2-cmd', `curl -s -u "${cfg.curity.introspectClient}:$APIM_KM_SECRET" \\\n  -d token=${tokOrVar()} \\\n  ${cfg.curity.introspectionEndpoint}`);
+  term('s3-cmd', `curl -sk -H "Authorization: Bearer ${tokOrVar()}" \\\n  ${cfg.gateway.base}${cfg.api.path}`);
+  term('s4-cmd', cfg.backendLog);
+  term('s5-cmd', cfg.setClaim);
+}
+
+// ---------- phantom token
+$('s1-scope').oninput = renderCommands;
+$('s1-run').onclick = async () => {
+  $('s1-out').innerHTML = 'Asking Curity…';
+  try {
+    const t = await getToken($('s1-scope').value.trim());
+    token = t.access_token;
+    $('s1-out').innerHTML = `<span class="chip info">${isJwt(token) ? 'JWT' : 'Opaque'}</span><pre>${esc(JSON.stringify(t, null, 2))}</pre>`;
+    $('s2-run').disabled = false; $('s3-run').disabled = false;
+    $('s2-out').innerHTML = ''; $('s3-out').innerHTML = 'Not called yet.';
+  } catch (e) { $('s1-out').innerHTML = `<span class="chip bad">Error</span> ${esc(e.message)}`; }
+  renderCommands();
+};
+$('s2-run').onclick = async () => {
+  const j = await introspect(token);
+  $('s2-out').innerHTML = `${j.active ? '<span class="chip ok">active</span>' : '<span class="chip bad">not active</span>'}
+    ${claimsTable(j, ['active', 'client_id', 'scope', 'partner_tier', 'sub', 'aud', 'iss', 'exp'])}`;
+};
+$('s3-run').onclick = async () => {
+  $('s3-out').innerHTML = 'Calling…';
+  const res = await callApi(token);
+  $('s3-out').innerHTML = callerView(res) + answerView(res);
+};
+$('s5-run').onclick = async () => {
+  $('s5-curity').innerHTML = 'Asking Curity…'; $('s5-backend').innerHTML = '…';
+  try {
+    const t = await getToken($('s1-scope').value.trim());
+    token = t.access_token; renderCommands();
+    const ij = await introspect(token);
+    $('s5-curity').innerHTML = `<span class="chip info">new opaque token</span> ${claimsTable(ij, ['partner_tier', 'scope', 'client_id'])}`;
+    const res = await callApi(token);
+    const f = parseCaller(res.caller);
+    $('s5-backend').innerHTML = res.caller
+      ? `${chip(res.status)} <span class="chip ${f.signature === 'verified' ? 'ok' : 'bad'}">signature ${esc(f.signature)}</span>
+         ${claimsTable(f, ['partner_tier', 'scope', 'application'])}
+         ${f.partner_tier && f.partner_tier === ij.partner_tier ? '<p><span class="chip ok">same value as in Curity</span></p>' : ''}`
+      : answerView(res);
+  } catch (e) { $('s5-curity').innerHTML = `<span class="chip bad">Error</span> ${esc(e.message)}`; }
+};
+
+// ---------- validation
+document.querySelectorAll('[data-neg]').forEach(b => b.onclick = async () => {
+  $('v-out').innerHTML = '…';
+  try {
+    let t = null;
+    const kind = b.dataset.neg;
+    if (kind === 'valid' || kind === 'tamper') t = (await getToken(cfg.api.scope)).access_token;
+    if (kind === 'tamper') { const i = Math.floor(t.length / 2); t = t.slice(0, i) + (t[i] === 'a' ? 'b' : 'a') + t.slice(i + 1); }
+    if (kind === 'fake') t = '_0AAAAAA_00000000-0000-0000-0000-000000000000';
+    if (kind === 'noscope') t = (await getToken('')).access_token;
+    term('v-cmd', `curl -sk ${t ? `-H "Authorization: Bearer ${t}" ` : ''}\\\n  ${cfg.gateway.base}${cfg.api.path}`);
+    const res = await callApi(t);
+    $('v-out').innerHTML = `<strong>${esc(b.textContent)}:</strong> ${answerView(res)}`;
+  } catch (e) { $('v-out').innerHTML = `<span class="chip bad">Error</span> ${esc(e.message)}`; }
+});
+
+// ---------- validation patterns (cases from config.json "validation")
+async function runCase(c, out, cmdEl) {
+  out.innerHTML = '…';
+  try {
+    const tok = c.token === 'none' ? null
+      : c.token === 'jwt' ? (await getTokenFrom('jwt', c.scope)).access_token
+      : (await getToken(c.scope !== undefined ? c.scope : cfg.api.scope)).access_token;
+    const headers = Object.assign({}, c.headers || {});
+    if (tok) headers.Authorization = 'Bearer ' + tok;
+    let body;
+    if (c.bodyNested) { let o = { username: 'sam@gmail.com' }; for (let i = 0; i < c.bodyNested; i++) o = { level: o }; body = JSON.stringify(o); }
+    else if (c.body !== undefined) body = JSON.stringify(c.body);
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const hdrs = Object.entries(headers).map(([k, v]) => `-H "${k}: ${k === 'Authorization' ? 'Bearer $TOKEN' : v}"`).join(' ');
+    const shownBody = body === undefined ? '' : ` \\\n  -d '${body.length > 120 ? body.slice(0, 120) + '…(' + body.length + ' chars)' : body}'`;
+    term(cmdEl, `curl -sk -X ${c.method} ${hdrs}${shownBody} \\\n  "${cfg.gateway.base}${c.path}"`);
+    const r = await fetch(`/api/classic${c.path}`, { method: c.method, headers, body });
+    const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch (e) {}
+    out.innerHTML = `<strong>${esc(c.label)}:</strong> ${answerView({ status: r.status, text, json })}`;
+  } catch (e) { out.innerHTML = `<span class="chip bad">Error</span> ${esc(e.message)}`; }
+}
+async function getTokenFrom(kind, scope) {
+  const b = new URLSearchParams({ grant_type: 'client_credentials' }); if (scope) b.set('scope', scope);
+  const r = await fetch('/api/token/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: b });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Curity said ${r.status}: ${j.error || ''}`);
+  return j;
+}
+function renderValidation() {
+  // sections with "after": "rate-limiting" go below Rate limiting (e.g. the deny policy, shown last in the script)
+  const host0 = $('v-sections'), late = $('v-sections-late'); host0.innerHTML = ''; late.innerHTML = '';
+  (cfg.validation || []).forEach((sec, si) => {
+    const host = sec.after === 'rate-limiting' ? late : host0;
+    const s = document.createElement('section');
+    s.innerHTML = `<h2>${esc(sec.title)}</h2><div class="muted">Attach to: ${esc(sec.attach)}</div>
+      <div class="row">${sec.cases.map((c, ci) => `<button class="ghost" data-s="${si}" data-c="${ci}">${esc(c.label)}</button>`).join('')}</div>
+      <div class="term" id="vc-${si}"></div><div class="muted" id="vo-${si}">Pick a case.</div>`;
+    host.appendChild(s);
+    s.querySelectorAll('button[data-c]').forEach(b => b.onclick = () => runCase(sec.cases[+b.dataset.c], $('vo-' + si), 'vc-' + si));
+    term('vc-' + si, '');
+  });
+}
+
+// ---------- rate limiting
+$('rl-run').onclick = async () => {
+  const n = Math.max(1, Math.min(200, parseInt($('rl-n').value, 10) || 20));
+  $('rl-bar').innerHTML = ''; $('rl-sum').innerHTML = 'Getting a token…'; $('rl-last').innerHTML = '';
+  let t;
+  try { t = (await getToken(cfg.api.scope)).access_token; } catch (e) { $('rl-sum').innerHTML = `<span class="chip bad">Error</span> ${esc(e.message)}`; return; }
+  const counts = {}; let last = null;
+  for (let i = 0; i < n; i++) {
+    const res = await callApi(t);
+    counts[res.status] = (counts[res.status] || 0) + 1;
+    const s = document.createElement('span');
+    s.className = res.status === 429 ? 's429' : res.status < 300 ? 's2' : 's4';
+    s.title = `#${i + 1}: HTTP ${res.status}`;
+    $('rl-bar').appendChild(s);
+    $('rl-sum').innerHTML = Object.entries(counts).map(([k, v]) => `${chip(+k)} × ${v}`).join(' ');
+    if (res.status === 429) last = res;
+  }
+  if (last) $('rl-last').innerHTML = answerView(last);
+};
+
+// ---------- config
+fetch('config.json', { cache: 'no-store' }).then(r => r.json()).then(c => {
+  cfg = c;
+  $('s1-scope').value = c.api.scope || '';
+  renderCommands();
+  renderValidation();
+}).catch(() => { document.querySelector('main').insertAdjacentHTML('afterbegin',
+  '<section><span class="chip bad">config.json missing</span> Run features/apim/externalKM-gateway-demo/demo-ui/deploy.sh</section>'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+
+.ic-page { display: flex; min-height: 100vh; margin: 0; font-family: '{{FONT}}', sans-serif; }
+.ic-left {
+  flex: 0 0 45%; background: {{PRIMARY}};
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 40px; box-sizing: border-box;
+}
+.ic-login-col { width: 100%; max-width: 440px; }
+.ic-header { text-align: center; margin-bottom: 8px; }
+.ic-header img { display: inline-block; margin: 0 auto; background: #fff; padding: 10px 18px; border-radius: 12px; }
+.ic-card-form .ui.segment, .ic-card-form .segment { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: transparent !important; }
+.ic-card-form .social-login .ui.button, .ic-card-form .social-login button {
+  width: 100% !important; height: auto !important; min-height: 44px; display: flex !important; flex-direction: row !important;
+  align-items: center; justify-content: center; gap: 10px; background: #fff !important; color: #1f2937 !important;
+  border: 1px solid {{LIGHT}} !important; border-radius: 12px !important; box-shadow: none !important; padding: 10px 16px !important;
+}
+.ic-card-form .social-login img, .ic-card-form .social-login .ui.button img { width: 20px !important; height: 20px !important; margin: 0 !important; }
+.ic-tagline { color: {{LIGHT}}; text-align: center; margin: 16px 0 24px; font-size: 1.05rem; }
+.ic-card-form {
+  background: #fff !important; border-radius: 12px; padding: 32px 28px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.18);
+}
+.ic-card-form .ui.primary.button, .ic-card-form button[type="submit"], .ic-card-form .ui.button.primary {
+  color: #fff !important; background: {{PRIMARY}} !important; border-radius: 12px !important;
+}
+.ic-card-form .ui.primary.button:hover, .ic-card-form button[type="submit"]:hover { background: {{ACCENT}} !important; }
+/* Asgardeo's theme rule `.ui.form .field.field input:-webkit-autofill` paints an inset box-shadow with
+   var(--asg-input-field-base-background-color); when the theme leaves that empty it falls back to the
+   text colour (dark) -> black field after saved-password autofill. Selectors below out-rank it (specificity). */
+.ic-card-form.ic-card-form .ui.form .field.field input:-webkit-autofill,
+.ic-card-form.ic-card-form .ui.form .field.field input:-webkit-autofill:hover,
+.ic-card-form.ic-card-form .ui.form .field.field input:-webkit-autofill:focus,
+.ic-card-form.ic-card-form .ui.form .field.field input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 100px #ffffff inset !important;
+  box-shadow: 0 0 0 100px #ffffff inset !important;
+  -webkit-text-fill-color: #1f2937 !important;
+  caret-color: #1f2937 !important;
+}
+/* Checkboxes (TOTP enrolment "I have scanned the QR code", Remember me): the box is drawn in the theme's
+   outline colour ({{LIGHT}}), which is near-invisible on the white card - give it a dark border/fill. */
+.ic-card-form .ui.checkbox label:before,
+.ic-card-form .ui.checkbox input:focus ~ label:before {
+  border: 2px solid {{PRIMARY}} !important; background: #ffffff !important;
+}
+.ic-card-form .ui.checkbox input:checked ~ label:before { background: {{PRIMARY}} !important; border-color: {{PRIMARY}} !important; }
+.ic-card-form .ui.checkbox input:checked ~ label:after { color: #ffffff !important; }
+.ic-footer { border-top: none !important; color: {{LIGHT}}; margin-top: 16px; position: static !important; text-align: center; }
+.ic-footer .footer, .ic-footer footer { position: static !important; }
+.ic-footer, .ic-footer * { color: {{LIGHT}} !important; }
+.ic-footer > div, .ic-footer > footer, .ic-footer hr, .ic-footer .ui.divider {
+  border-top: none !important; border-color: transparent !important;
+}
+.ic-footer hr, .ic-footer .ui.divider { display: none !important; }
+.ic-right { flex: 1; display: flex; flex-direction: column; }
+.ic-hero {
+  flex: 1; min-height: 60vh; display: flex; align-items: flex-end;
+  background:
+    linear-gradient(180deg, rgba({{PRIMARY_RGB}},0) 35%, rgba({{PRIMARY_RGB}},.85) 100%),
+    {{HERO_LAYER}}linear-gradient(135deg, {{PRIMARY}} 0%, {{ACCENT}} 100%);
+}
+.ic-hero-text { padding: 48px; color: #fff; max-width: 560px; }
+.ic-hero-text h2 { font-size: 2rem; margin: 0 0 12px; color: #fff; }
+.ic-hero-text p { font-size: 1.05rem; margin: 0; color: {{ON_HERO}}; }
+.ic-promos { display: flex; gap: 16px; padding: 24px; background: {{TINT}}; }
+.ic-promo { flex: 1; text-align: center; color: #1f2937 !important; }
+.ic-promo h3, .ic-promo p { color: #1f2937 !important; }
+.ic-btn {
+  display: inline-block; padding: 12px 20px; border-radius: 12px;
+  font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.ic-btn-accent { background: {{ACCENT}}; color: #fff; }
+.ic-btn-outline { border: 1px solid {{PRIMARY}}; color: {{PRIMARY}}; }
+/* hide the reCAPTCHA badge (Asgardeo bot-protection on the login form) */
+.grecaptcha-badge { visibility: hidden !important; }
+@media (max-width: 900px) {
+  .ic-page { flex-direction: column; }
+  .ic-left { flex-basis: auto; }
+  .ic-promos { flex-direction: column; }
+}

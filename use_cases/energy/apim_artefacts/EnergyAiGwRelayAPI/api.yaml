@@ -1,0 +1,68 @@
+type: api
+version: v4.6.0
+data:
+  name: EnergyAiGwRelayAPI
+  description: |
+    Classic-gateway (APIM 4.7, Dev Portal subscriptions) twin of PlatformEnergyAiGwRelayAPI - same backend and paths; created by scripts/usecase/make-classic-api-twin.py.
+    Plain HTTP passthrough to the AI Gateway's customer/semantic-guard OpenAI LLM proxies,
+    published unauthenticated (x-auth-type: None) so ai_ui_guardrail_app_energy's browser-side
+    "Send AI Gw Request" buttons can call it directly without a CORS preflight failure — calling
+    ai-gw's LLM proxies directly from a browser always 401s on the preflight itself (see
+    use_cases/energy/TODO.md). Both real ai-gw proxy keys are held server-side in
+    energy_ai_gw_relay, never shipped to the browser.
+
+    The guardrail-proxy path (formerly POST /guardrail here) was REMOVED 2026-09-12, briefly
+    replaced by PlatformEnergyGuardrailProxyAPI (a direct passthrough to
+    energy-guardrail-proxy), then that API was itself removed 2026-09-13 once
+    energy_ai_guardrailed_agent was simplified into a thin passthrough (RAG/MCP stripped).
+    The guardrail button now goes through PlatformEnergyGuardrailChatAPI ->
+    energy_ai_guardrailed_agent -> energy-guardrail-proxy instead, secured with jwt-auth
+    via EnergyGuardrailApp client_credentials.
+
+    Backend: energy-ai-gw-re.ballerina.svc.cluster.local:9090 (energy_ai_gw_relay,
+    relay_service.bal). Deployed to the API Platform Gateway only (no APIM AIO twin). See
+    scripts/02.3-deploy-apis-to-platform-gw.sh's header for the None-scope-map-value extension
+    this API uses (cors + synthesized OPTIONS, but no jwt-auth attached).
+  context: /energyaigwrelayapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  tags:
+  - relay
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowCredentials: false
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    - apikey
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://energy-ai-gw-re.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://energy-ai-gw-re.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

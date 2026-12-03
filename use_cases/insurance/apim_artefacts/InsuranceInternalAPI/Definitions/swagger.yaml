@@ -1,0 +1,149 @@
+components:
+  schemas:
+    ErrorResponse:
+      properties:
+        errorCode:
+          description: Optional error code
+          nullable: true
+          type: string
+        message:
+          description: Error message
+          example: Policy not found
+          type: string
+      required:
+      - message
+      type: object
+    InsurancePolicy:
+      properties:
+        coverageAmount:
+          description: Coverage amount
+          example: 100000
+          format: decimal
+          type: number
+        endDate:
+          description: Policy end date
+          example: "2025-01-01"
+          format: date
+          type: string
+        policyNumber:
+          description: Unique policy number
+          example: POL-HEALTH-001
+          type: string
+        policyType:
+          description: Type of insurance policy
+          enum:
+          - HEALTH
+          - LIFE
+          - AUTO
+          - HOME
+          example: HEALTH
+          type: string
+        premiumAmount:
+          description: Premium amount
+          example: 120
+          format: decimal
+          type: number
+        startDate:
+          description: Policy start date
+          example: "2024-01-01"
+          format: date
+          type: string
+        status:
+          description: Current policy status
+          enum:
+          - ACTIVE
+          - EXPIRED
+          - SUSPENDED
+          example: ACTIVE
+          type: string
+        username:
+          description: Username of the policy holder
+          example: john_doe
+          type: string
+      required:
+      - username
+      - policyNumber
+      - policyType
+      - coverageAmount
+      - premiumAmount
+      - startDate
+      - endDate
+      - status
+      type: object
+    PolicyUpdateRequest:
+      properties:
+        policyNumber:
+          description: Policy number to update
+          example: POL-HEALTH-001
+          type: string
+        status:
+          description: New policy status
+          enum:
+          - ACTIVE
+          - EXPIRED
+          - SUSPENDED
+          example: SUSPENDED
+          type: string
+      required:
+      - policyNumber
+      - status
+      type: object
+    SuccessResponse:
+      properties:
+        message:
+          description: Success message
+          example: Policy updated successfully
+          type: string
+        success:
+          description: Success indicator
+          enum:
+          - true
+          example: true
+          type: boolean
+      required:
+      - message
+      - success
+      type: object
+info:
+  description: Internal (employee/manager)-facing API for managing insurance policies
+  title: Insurance Internal API
+  version: 1.0.0
+openapi: 3.0.0
+paths:
+  /insurance/agent/policies:
+    get:
+      description: Retrieve a list of all insurance policies in the system
+      operationId: listPolicies
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/InsurancePolicy'
+                type: array
+          description: List of all policies
+      summary: List all policies
+  /insurance/agent/policy/update:
+    post:
+      description: Update the status of an insurance policy
+      operationId: updatePolicyStatus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyUpdateRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/SuccessResponse'
+                - $ref: '#/components/schemas/ErrorResponse'
+          description: Policy status updated
+      summary: Update policy status
+servers:
+- description: Local development server
+  url: http://localhost:8083

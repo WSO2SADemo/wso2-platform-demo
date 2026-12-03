@@ -1,0 +1,24 @@
+# Reuses the namespace-wide wildcard secret (*.demo.choreolabs.com) created by
+# use_cases/insurance/scripts/06-deploy-sample-ui-apps.sh.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: insurance-b2b-landing-ingress
+  namespace: sample-ui-apps
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: insurance-b2b.demo.choreolabs.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: insurance-b2b-landing
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - insurance-b2b.demo.choreolabs.com
+      secretName: sample-ui-apps-tls

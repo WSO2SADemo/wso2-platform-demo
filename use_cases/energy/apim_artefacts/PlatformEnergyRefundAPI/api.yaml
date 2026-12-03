@@ -1,0 +1,40 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformEnergyRefundAPI
+  description: |
+    Customer bill-refund API backed by energy_refund_workflow — durable refunds (WSO2 Integrator 5.1
+    ballerina/workflow on Temporal): up to €50 paid automatically, above that human tasks in the ICP
+    task inbox (BillingReviewer, then BillingFinance). Deployed to the API Platform Gateway only. Backend:
+    energy-refund-w.ballerina.svc.cluster.local:9090. Secured with the gateway-native `jwt-auth`
+    policy using the customer's own is740 access token (the integration resolves the user from
+    it). See scripts/02.3-deploy-apis-to-platform-gw.sh and
+    scripts/30-deploy-integration-energy-refund-workflow.sh.
+  context: /platformenergyrefundapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  tags:
+  - refunds
+  - workflow
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://energy-refund-w.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://energy-refund-w.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

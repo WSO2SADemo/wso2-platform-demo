@@ -1,0 +1,8 @@
+[container.image]
+repository = "ramilu90"
+name = "customer_backends"
+tag = "1.0.7"
+
+# [[cloud.config.envs]]
+# key_ref = "BAL_CONFIG_DATA"
+# config_name = "ballerina-values-customer-backends"

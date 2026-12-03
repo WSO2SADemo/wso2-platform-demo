@@ -1,0 +1,28 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformTaxInternalAPI
+  description: Civica Tax Agency internal API for tax officers and supervisors (taxpayers, returns, assessments, refunds, deadlines) (deployed to the API Platform Gateway)
+  context: /platformtaxinternalapi
+  version: 1.0.1
+  provider: admin
+  lifeCycleStatus: CREATED
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  policies:
+  - Unlimited
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://tax-backend-svc.ballerina.svc.cluster.local:8083
+    sandbox_endpoints:
+      url: http://tax-backend-svc.ballerina.svc.cluster.local:8083
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

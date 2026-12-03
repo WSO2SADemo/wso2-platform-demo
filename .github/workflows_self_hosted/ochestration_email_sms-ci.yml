@@ -1,0 +1,210 @@
+name: Integration - Ochastration and Email/SMS
+
+on:
+  push:
+    paths:
+      - 'apim-integration-artefacts-for-cicd-pipeline/integration/integrations-2/orchestration_and_email_sms/**'
+      - '.github/workflows/ochestration_email_sms-ci.yml'
+    branches:
+      - main
+  
+  # Allows manual triggering
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: self-hosted
+
+    env:
+      BALLERINA_NAMESPACE: ballerina 
+      PROJECT_DIR: apim-integration-artefacts-for-cicd-pipeline/integration/integrations-2/orchestration_and_email_sms
+      IMAGE_TAG: "1.0.7"
+      CONFIG_MAP_NAME: "ballerina-values-orchestration-and-email-sms" 
+      # Local Path to ConfigMap
+      LOCAL_CONFIG_MAP_PATH: "/Users/ramindu/wso2/general_demo/demo_resources/k8-artefacts-apim-bi-elk/apim-integration-artefacts-for-cicd-pipeline/integration/integrations-2/orchestration_and_email_sms/config-map-orchestration_and_email.yaml"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Print Ballerina Version
+        run: bal version
+
+      - name: Build Ballerina Project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: bal build
+      
+      - name: 🔐 Docker Login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          
+      - name: Retag and Push Docker Image
+        run: |
+          # 1. Find the image ID built by Ballerina (uses the most recent one)
+          BUILT_IMAGE=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep "ramilu90/orchestration_and_email_sms" | head -n 1)
+          
+          if [ -z "$BUILT_IMAGE" ]; then
+            echo "Error: No image found matching 'ramilu90/orchestration_and_email_sms'"
+            exit 1
+          fi
+          
+          echo "Found built image: $BUILT_IMAGE"
+          
+          # 2. Retag explicitly to match your deployment requirements
+          TARGET_IMAGE="ramilu90/orchestration_and_email_sms:${{ env.IMAGE_TAG }}"
+          docker tag "$BUILT_IMAGE" "$TARGET_IMAGE"
+          
+          # 3. Push
+          docker push "$TARGET_IMAGE"
+
+      - name: Ensure Namespace Exists
+        run: kubectl create namespace ${{ env.BALLERINA_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+
+      # -----------------------------------------------------------
+      # ✅ FIX 1: ConfigMap with CORRECT formatting (using | )
+      # -----------------------------------------------------------
+      - name: Apply Local ConfigMap
+        run: |
+          echo "Applying ConfigMap from local path..."
+          if [ -f "${{ env.LOCAL_CONFIG_MAP_PATH }}" ]; then
+            kubectl apply -f "${{ env.LOCAL_CONFIG_MAP_PATH }}" -n ${{ env.BALLERINA_NAMESPACE }}
+          else
+            echo "❌ Error: File not found at ${{ env.LOCAL_CONFIG_MAP_PATH }}"
+            exit 1
+          fi
+
+      - name: Ensure Ballerina Secret Exists
+        run: |
+          NAMESPACE="${{ env.BALLERINA_NAMESPACE }}"
+          SECRET_NAME="ballerina-integration-secret"
+          LOCAL_SECRET_PATH="/Users/ramindu/wso2/general_demo/demo_resources/k8-artefacts-apim-bi-elk/generic_keystores_secrets/integration/ballerina-secrets.yaml"
+
+          echo "Checking if secret '$SECRET_NAME' exists in namespace '$NAMESPACE'..."
+
+          if kubectl get secret "$SECRET_NAME" -n "$NAMESPACE" > /dev/null 2>&1; then
+            echo "✅ Secret '$SECRET_NAME' already exists. Skipping application."
+          else
+            echo "⚠️ Secret '$SECRET_NAME' NOT found."
+            
+            if [ -f "$LOCAL_SECRET_PATH" ]; then
+              echo "Applying from local path: $LOCAL_SECRET_PATH"
+              kubectl apply -f "$LOCAL_SECRET_PATH" -n "$NAMESPACE"
+            else
+              echo "❌ Error: Local secret file not found at $LOCAL_SECRET_PATH"
+              exit 1
+            fi
+          fi
+      
+      - name: Deploy Kubernetes Resources
+        run: |
+          K8S_DIR="${{ env.PROJECT_DIR }}/target/kubernetes/orchestration_and_email_sms"
+          echo "Applying resources to Local Cluster..."
+          kubectl apply -f ${K8S_DIR} -n ${{ env.BALLERINA_NAMESPACE }}
+
+      # -----------------------------------------------------------
+      # ✅ FIX 2: Robust Service Patching (Handles Unnamed Ports)
+      # -----------------------------------------------------------
+      - name: Ensure Service & Patch Ports (Orchestration)
+        run: |
+          NAMESPACE="${{ env.BALLERINA_NAMESPACE }}"
+          DEPLOYMENT="orchestration-a-deployment"
+          SERVICE_NAME="orchestration" 
+          
+          # --- 1. DEFINE ALL PORT NAMES HERE ---
+          MAIN_PORT_NAME="${SERVICE_NAME}-serviceport"
+          MGT_PORT_NAME="${SERVICE_NAME}-management"
+          PORT_9097_NAME="${SERVICE_NAME}-9097"  # <--- This was missing!
+
+          # ------------------------------------------------------------------
+          # 2. Create Service if missing
+          # ------------------------------------------------------------------
+          if ! kubectl get svc $SERVICE_NAME -n $NAMESPACE > /dev/null 2>&1; then
+             echo "Service not found. Creating it now..."
+             kubectl expose deployment $DEPLOYMENT -n $NAMESPACE --name=$SERVICE_NAME --port=9090 --target-port=9090 --type=ClusterIP
+          else
+             echo "Service $SERVICE_NAME already exists."
+          fi
+
+          # ------------------------------------------------------------------
+          # 3. PATCH: Rename Main Port (Index 0)
+          # ------------------------------------------------------------------
+          EXISTING_MAIN_NAME=$(kubectl get svc $SERVICE_NAME -n $NAMESPACE -o jsonpath='{.spec.ports[0].name}')
+          
+          if [ "$EXISTING_MAIN_NAME" != "$MAIN_PORT_NAME" ]; then
+             echo "Updating port 0 name from '$EXISTING_MAIN_NAME' to '$MAIN_PORT_NAME'..."
+             if [ -z "$EXISTING_MAIN_NAME" ]; then OP="add"; else OP="replace"; fi
+             kubectl patch svc $SERVICE_NAME -n $NAMESPACE --type='json' -p='[{"op": "'$OP'", "path": "/spec/ports/0/name", "value": "'"$MAIN_PORT_NAME"'"}]'
+          else
+             echo "Main port is already correctly named: $EXISTING_MAIN_NAME"
+          fi
+
+          # ------------------------------------------------------------------
+          # 4. PATCH: Handle Management Port (9264)
+          # ------------------------------------------------------------------
+          if kubectl get svc $SERVICE_NAME -n $NAMESPACE -o jsonpath='{.spec.ports[*].port}' | grep -q "9264"; then
+             # Check if named correctly (assuming Index 1 for now, but safer to use strategic patch if index varies)
+             # NOTE: If your service is stable, Index 1 is usually Mgt. 
+             EXISTING_MGT_NAME=$(kubectl get svc $SERVICE_NAME -n $NAMESPACE -o jsonpath='{.spec.ports[1].name}')
+             
+             if [ "$EXISTING_MGT_NAME" != "$MGT_PORT_NAME" ]; then
+                 echo "Updating port 1 name..."
+                 if [ -z "$EXISTING_MGT_NAME" ]; then OP="add"; else OP="replace"; fi
+                 kubectl patch svc $SERVICE_NAME -n $NAMESPACE --type='json' -p='[{"op": "'$OP'", "path": "/spec/ports/1/name", "value": "'"$MGT_PORT_NAME"'"}]'
+             else
+                 echo "Management port is already correctly named."
+             fi
+          else
+             echo "Management port missing. Adding '$MGT_PORT_NAME'..."
+             kubectl patch svc $SERVICE_NAME -n $NAMESPACE --type='json' -p='[{"op": "add", "path": "/spec/ports/-", "value": {"name": "'"$MGT_PORT_NAME"'", "port": 9264, "targetPort": 9264, "protocol": "TCP"}}]'
+          fi
+
+          # ------------------------------------------------------------------
+          # 5. PATCH: Ensure Port 9097 exists and is named
+          # ------------------------------------------------------------------
+          if kubectl get svc $SERVICE_NAME -n $NAMESPACE -o jsonpath='{.spec.ports[*].port}' | grep -q "\b9097\b"; then
+             echo "Port 9097 exists. Enforcing name '$PORT_9097_NAME'..."
+             # Strategic patch finds the port by number and updates the name
+             kubectl patch svc $SERVICE_NAME -n $NAMESPACE --type='strategic' -p='{"spec":{"ports":[{"port":9097,"name":"'"$PORT_9097_NAME"'"}]}}'
+          else
+             echo "Port 9097 missing. Adding it..."
+             # Valid JSON patch needs the variable to be expanded
+             kubectl patch svc $SERVICE_NAME -n $NAMESPACE --type='json' -p='[{"op": "add", "path": "/spec/ports/-", "value": {"name": "'"$PORT_9097_NAME"'", "port": 9097, "targetPort": 9097, "protocol": "TCP"}}]'
+          fi
+
+      - name: Patch Deployment (Volume Mounts & Env)
+        run: |
+          NAMESPACE="${{ env.BALLERINA_NAMESPACE }}"
+          DEPLOYMENT="mock-backends-deployment"
+          
+          # Note: We do NOT wait for rollout here because if the pod is crashing, 
+          # the rollout hangs and fails. We patch immediately to fix the crash.
+          
+          CONTAINER_NAME=$(kubectl get deployment $DEPLOYMENT -n $NAMESPACE -o jsonpath='{.spec.template.spec.containers[0].name}')
+          
+          echo "Patching Deployment $DEPLOYMENT (Container: $CONTAINER_NAME)..."
+          
+          kubectl patch deployment $DEPLOYMENT -n $NAMESPACE --patch "
+          spec:
+            template:
+              spec:
+                volumes:
+                - name: keystore-vol
+                  secret:
+                    secretName: ballerina-secrets
+                containers:
+                - name: $CONTAINER_NAME
+                  envFrom:
+                  - configMapRef:
+                      name: ballerina-values-mock-backends
+                  volumeMounts:
+                  - name: keystore-vol
+                    mountPath: /home/ballerina/bre/security
+                    readOnly: true
+          "
+          
+          # Restart to ensure new ConfigMap and Volume mounts are picked up
+          kubectl rollout restart deployment/$DEPLOYMENT -n $NAMESPACE
+          
+          echo "Waiting for successful rollout..."
+          kubectl rollout status deployment/$DEPLOYMENT -n $NAMESPACE --timeout=120s

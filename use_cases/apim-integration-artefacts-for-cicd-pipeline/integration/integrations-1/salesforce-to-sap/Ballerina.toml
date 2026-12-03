@@ -1,0 +1,15 @@
+[package]
+org = "ramindu"
+name = "sap_integration"
+version = "0.3.0"
+distribution = "2201.14.1"
+
+[[dependency]]
+org = "ballerina"
+name = "http"
+version = "2.15.0"
+
+[build-options]
+cloud = "k8s"
+# cloud = "docker"
+

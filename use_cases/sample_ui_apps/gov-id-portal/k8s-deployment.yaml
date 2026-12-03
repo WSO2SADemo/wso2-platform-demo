@@ -1,0 +1,41 @@
+# Simulated government Digital-ID portal (docs/README_verifiable_credentials.md): citizens log in
+# and get the Person Identity credential's offer QR. Same static-SPA conventions as the insurance
+# portals (nginx on 80, Service 80 -> 80, told apart by hostname).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gov-id-portal
+  namespace: sample-ui-apps
+  labels:
+    app: gov-id-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gov-id-portal
+  template:
+    metadata:
+      labels:
+        app: gov-id-portal
+    spec:
+      containers:
+        - name: gov-id-portal
+          image: ramilu90/gov-id-portal:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: "20m", memory: "16Mi"}
+            limits: {cpu: "100m", memory: "64Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gov-id-portal
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: gov-id-portal
+  ports:
+    - port: 80
+      targetPort: 80

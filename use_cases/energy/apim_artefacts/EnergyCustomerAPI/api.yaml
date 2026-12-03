@@ -1,0 +1,26 @@
+type: api
+version: v4.6.0
+data:
+  name: EnergyCustomerAPI
+  description: Solara Energía customer API (supply points, bills, meter readings, tariffs, refunds, partner orders, outages)
+  context: /energycustomerapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  transport:
+  - http
+  - https
+  policies:
+  - Unlimited
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://energy-backend-svc.ballerina.svc.cluster.local:8082
+    sandbox_endpoints:
+      url: http://energy-backend-svc.ballerina.svc.cluster.local:8082
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

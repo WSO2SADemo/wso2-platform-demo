@@ -1,0 +1,87 @@
+Deploy the insurance use case from scratch on a brand-new, empty cluster, following
+use_cases/insurance/CLEAN_CLUSTER_DEPLOYMENT.md. Execute the scripts yourself, don't just explain them.
+Start by reading docs/DEPLOYMENT_DIAGRAMS.md so you know what ends up where.
+
+Environment
+- Colima (local k3s) on a Mac, profile "default" (8 CPU, 11 GiB), kubectl context "colima".
+  No other colima profile is running, and don't start or stop another one during the install.
+- Identity provider: WSO2 IS 7.4.0-SNAPSHOT (is740), the only one the repo supports (Asgardeo and IS 7.3.0
+  were removed 2026-11-19).
+- This is a fresh clone: gitignored keystores and config files don't exist yet. The scripts create them
+  (01: APIM + integration keystores; 02.1: is740 keystores; each pack's Config.toml / config-maps / secret
+  YAMLs from tracked *.tmpl via scripts/usecase/render-local-config.py). Never write those by hand.
+
+Scope
+- Core (always): shared platform (APIM AIO, Platform Gateway, IS 7.4.0, AI Workspace + AI Gateway),
+  insurance core (portals, customer + internal agents, MCP, RAG, OBO) and per-call cost in Moesif (Phase K2).
+- Optional scenarios: before Phase A, list every optional phase and ask me which ones I want,
+  default = all of them:
+  guardrail lab + Claude Code proxy (J, K, R), API Portal (L), login branding (M), B2B partner orgs (N),
+  verifiable credentials (P), durable claims on Temporal + ICP (Q), Curity key manager (needs my Curity
+  trial license), trusted browser TLS (O).
+  Repeat my choice back to me. Never skip a phase or a step inside a phase (e.g. the IS branding step)
+  without asking me first; if a phase fails, tell me rather than moving on silently.
+
+Pre-flight (do all of this before Phase A)
+1. Give me one checklist of what to create myself, with the exact settings for each:
+   - the demo users' password
+   - OpenAI API key (models gpt-4o-mini, gpt-4.1-mini, text-embedding-3-small)
+   - Pinecone API key only (app.pinecone.io -> API keys -> Create API key; save it as pinecone.APIKey).
+     Don't create the index yourself: Claude creates it in step 3.
+   - ngrok reserved domain + authtoken
+   - Moesif: 3 applications (AI Gateway, Platform Gateway, APIM AIO)
+   - WSO2 Agent Manager account
+   - only for the scenarios I picked: Anthropic API key (Claude Code proxy), Google OAuth client,
+     Mailtrap SMTP, Curity license file
+   Tell me which ones are optional, and what I do NOT need to create (e.g. an M2M app in IS — a script
+   creates it with the IS admin user —, Docker Hub).
+2. Use credentials.json_example to create credentials.json. I'll paste my credentials in the chat; add them
+   to the relevant places in credentials.json (the demo users' password goes to demoUsers.password), never
+   show my secrets back in full, and validate each key (OpenAI, Pinecone). The example holds only the fields I
+   provide; don't add the fields the scripts write. The only manual step during the run is the Platform Gateway
+   registration token from the APIM Admin Portal (Gateways → Add WSO2 Gateways): tell me when you need it.
+3. Create and populate my Pinecone index: run scripts/deployment/00-create-pinecone-index.sh (creates the
+   index openaiproviderusecasepolicy — dimension 1536, cosine, serverless — and writes pinecone.url), then
+   run scripts/usecase/render-local-config.py insurance (creates the
+   integration's Config.toml from credentials.json), then run use_cases/insurance/integration/vectordbingectionintegration once with
+   enableIngestion = true (it embeds resources/HealthGuard-Insurance-Policy.md), then set enableIngestion back
+   to false so it can't add duplicates. Confirm the index has vectors.
+4. Check my local tools (kubectl, helm, apictl 4.6.0, bal 2201.14.1, python3, jq, openssl, keytool, mkcert),
+   that docker is logged out of Docker Hub, and that the colima VM has internet.
+5. Show me the /etc/hosts lines from scripts/deployment/etc-hosts.wso2-demo with my ngrok domain filled in;
+   I'll add them with sudo.
+
+Known gaps on a fresh clone (handle these when you reach them, don't stop to ask)
+- If a script still stops on a missing gitignored file, generate it with the matching key_gen.sh / *.tmpl
+  (never by hand), fix the script so it does that itself, and tell me.
+- Images: every Ballerina integration and UI is built locally, but ramilu90/* images with the same name and tag
+  also exist on Docker Hub. The repo uses imagePullPolicy IfNotPresent so the local build runs; if you find an
+  Always anywhere, change it and confirm the pod runs the image you just built.
+- ICP: register the mock backend, the guardrail agent, the relay and every other integration with ICP
+  (icp-integration-registration skill) BEFORE deploying it, or it crashes on start.
+- AI Workspace: if the organization doesn't exist after Phase D, create it through the Platform API.
+- 02.3 may fail to look up PlatformInsuranceClaimsAPI right after importing it; re-run it with
+  ONLY_API=PlatformInsuranceClaimsAPI (Phase Q does this anyway).
+- Redeploy the Platform Gateway whenever the ngrok domain changes.
+- Before Temporal (Phase Q), check node memory; tell me if it's above ~70%.
+Fix each script or config bug in the repo as you go, so the next fresh clone doesn't hit it.
+
+While deploying
+- Run the phases in order and tell me which phase you're on. Stop and ask me whenever a step needs a console
+  action you can't do (IS Console, AI Workspace, Moesif, Agent Manager, the phone wallet).
+- After any gateway pod restart, run scripts/deployment/fix-platform-gw-after-restart.sh before trusting the
+  Platform Gateway. If APIM logs "Communications link failure" while MySQL is up, restart the APIM pod.
+- Remind me to keep the Mac awake (caffeinate -d) for the durable-claims demo.
+
+At the end
+- Run the smoke tests (including scripts/tools/ai-gw-smoke-test.sh). For Phase Q, file a claim as sam@gmail.com
+  with an amount high enough to need approval (ask me to do it in the portal if you can't get a token), and
+  confirm it shows up as a human approval task in ICP for manager@insu.demo.choreolabs.com.
+- Run scripts/usecase/generate-site-passwords.py (writes site_passwords.json in the repo root, git-ignored:
+  every site's URL and logins, from credentials.json and the pack's usecase/identity.json) and point me to it.
+- Print the /etc/hosts lines I need, and list the URLs and demo users for each scenario, including what I
+  still have to try in a browser or on my phone (portal logins with TOTP set-up, the wallet flow, ICP SSO as
+  manager@insu.demo.choreolabs.com).
+- Tell me which phases ran, which I chose to skip, and what's working and what isn't.
+- List every repo change you made (script fixes, recreated gitignored files) and offer to commit the
+  tracked ones to a new branch; never commit credentials.json or recreated secrets.

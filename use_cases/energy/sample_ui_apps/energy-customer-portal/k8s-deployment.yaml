@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: energy-customer-portal
+  namespace: sample-ui-apps
+  labels:
+    app: energy-customer-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: energy-customer-portal
+  template:
+    metadata:
+      labels:
+        app: energy-customer-portal
+    spec:
+      containers:
+        - name: energy-customer-portal
+          image: ramilu90/energy-customer-portal:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: "50m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+---
+# Generic port convention for every sample UI app in this repo: the
+# container always serves on 80 (nginx default, static content only), and
+# the Service always exposes 80 -> 80. Apps are told apart purely by
+# hostname (see k8s-ingress.yaml), never by port — that's what lets any
+# number of use cases' UI apps sit side by side without picking distinct
+# ports for each one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: energy-customer-portal
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: energy-customer-portal
+  ports:
+    - port: 80
+      targetPort: 80

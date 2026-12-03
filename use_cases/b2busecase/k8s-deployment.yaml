@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insurance-b2b-landing
+  namespace: sample-ui-apps
+  labels:
+    app: insurance-b2b-landing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: insurance-b2b-landing
+  template:
+    metadata:
+      labels:
+        app: insurance-b2b-landing
+    spec:
+      containers:
+        - name: insurance-b2b-landing
+          image: ramilu90/insurance-b2b-landing:1.0.5
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: "20m", memory: "16Mi"}
+            limits: {cpu: "100m", memory: "64Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insurance-b2b-landing
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: insurance-b2b-landing
+  ports:
+    - port: 80
+      targetPort: 80

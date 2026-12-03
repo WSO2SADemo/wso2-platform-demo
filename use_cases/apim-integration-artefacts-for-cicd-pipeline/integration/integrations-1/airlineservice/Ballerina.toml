@@ -1,0 +1,9 @@
+[package]
+org = "ramindu"
+name = "airlineservice"
+version = "0.1.0"
+title = "AirlineService"
+
+[build-options]
+cloud = "k8s"
+remoteManagement=true

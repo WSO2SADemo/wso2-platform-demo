@@ -1,0 +1,254 @@
+{
+  "tools": [
+    {
+      "name": "getAccount",
+      "description": "Get a Solara Energía customer's account for a username (email): customer id, name, segment, social-bonus flag, B2B organization, and every supply point (CUPS, electricity or gas, address, tariff code, contracted power, contract status, add-ons such as solar panels or an EV charger).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getBills",
+      "description": "Get a customer's bills, newest first: bill id, CUPS, energy type, billing period, consumption in kWh, whether the bill was based on an ESTIMATED meter reading, amount in EUR incl. 21% VAT, due date and status (PAID, DUE, OVERDUE, DISPUTED). Use it to explain why a bill is higher than usual.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getReadings",
+      "description": "Get a customer's meter readings, oldest first: CUPS, date, value (kWh for electricity, m3 for gas) and source (ACTUAL, ESTIMATED, CUSTOMER).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getRefunds",
+      "description": "Get a customer's refund requests: refund id, bill id, amount in EUR, reason, submitted date and status (PENDING, APPROVED, REJECTED, PAID).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "listTariffs",
+      "description": "List Solara Energía's tariffs: code, name, ELECTRICITY or GAS, description, fixed monthly fee, energy price per kWh, off-peak price (time-of-use tariffs) and solar surplus compensation.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "getOutages",
+      "description": "Get electricity and gas outages (ONGOING, PLANNED, RESOLVED) with affected postcodes, start time, estimated restore time and description. Pass a city name (e.g. Madrid) or an empty string for all cities.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "city"
+        ],
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name (e.g. Madrid); \"all\" or an empty string lists every outage"
+          }
+        }
+      }
+    },
+    {
+      "name": "getPartnerOrders",
+      "description": "For a B2B partner-organization user (solar installer SolTech Instaladores or EV-charging operator VoltCharge): list the add-on orders their organization installs or operates — customer, city, CUPS, add-on type, status, date and capacity in kW.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "submitMeterReading",
+      "description": "Submit a customer's own meter reading for one of their supply points (CUPS): kWh for electricity, m3 for gas. If the last bill used an ESTIMATED reading, the result says how much the customer was overcharged and that they can request a refund of that amount.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "cups",
+          "reading"
+        ],
+        "properties": {
+          "reading": {
+            "type": "number",
+            "format": "double",
+            "description": "Meter reading: kWh for electricity, m3 for gas"
+          },
+          "cups": {
+            "type": "string",
+            "description": "Supply point id (CUPS), e.g. ES0021000012345678SA"
+          },
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "changeTariff",
+      "description": "Change the tariff of one of the customer's supply points (CUPS) to a tariff code from listTariffs (it must match the supply point's energy type). Effective from the next billing period.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "cups",
+          "tariffCode"
+        ],
+        "properties": {
+          "tariffCode": {
+            "type": "string",
+            "description": "Target tariff code: FIX-24, NIGHT-SAVER, SOLAR-COMP, EV-DRIVE (electricity) or GAS-RL1, GAS-FIX (gas)"
+          },
+          "cups": {
+            "type": "string",
+            "description": "Supply point id (CUPS), e.g. ES0021000012345678SA"
+          },
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "requestRefund",
+      "description": "Request a refund on one of the customer's bills: bill id, amount in EUR (at most the bill amount) and the reason. Creates a PENDING refund request; Solara's refund workflow approves small amounts automatically and sends larger ones to a billing reviewer.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username",
+          "billId",
+          "amountEur",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the customer asks for the refund"
+          },
+          "amountEur": {
+            "type": "number",
+            "format": "double",
+            "description": "Refund amount in euros (VAT included), at most the bill amount"
+          },
+          "billId": {
+            "type": "string",
+            "description": "Bill id, e.g. FAC-2026-10-1001"
+          },
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "listAllAccounts",
+      "description": "List every Solara Energía customer account with its supply points, tariffs, contract statuses and add-ons. Intended for employees and supervisors.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "getAllRefunds",
+      "description": "List every refund request across all customers (username, name, refund id, bill id, CUPS, amount, reason, date, status), PENDING first. Intended for employees and supervisors.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "name": "updateContractStatus",
+      "description": "Update the contract status of a supply point by CUPS: ACTIVE, SUSPENDED, PENDING_SWITCH or TERMINATED. Supervisor (manager) action.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "cups",
+          "status"
+        ],
+        "properties": {
+          "cups": {
+            "type": "string",
+            "description": "Supply point id (CUPS), e.g. ES0021000012345678SA"
+          },
+          "status": {
+            "type": "string",
+            "description": "New contract status: ACTIVE, SUSPENDED, PENDING_SWITCH or TERMINATED"
+          }
+        }
+      }
+    },
+    {
+      "name": "updateRefund",
+      "description": "Update a refund request's status by refund id: PENDING, APPROVED, REJECTED or PAID. Supervisor (manager) action.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "refundId",
+          "status"
+        ],
+        "properties": {
+          "refundId": {
+            "type": "string",
+            "description": "Refund request id, e.g. REF-1002"
+          },
+          "status": {
+            "type": "string",
+            "description": "New refund status: PENDING, APPROVED, REJECTED or PAID"
+          }
+        }
+      }
+    }
+  ]
+}

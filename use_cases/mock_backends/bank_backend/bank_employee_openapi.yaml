@@ -1,0 +1,116 @@
+openapi: 3.0.1
+info:
+  title: Bank Employee
+  version: 0.1.0
+servers:
+- url: "http://bank-backend.ballerina.svc.cluster.local:8081/bank/employee"
+paths:
+  /accounts:
+    get:
+      operationId: getAccounts
+      summary: List all bank accounts
+      responses:
+        "200":
+          description: Ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BankAccount'
+  /account/delete:
+    post:
+      operationId: postAccountDelete
+      summary: Delete a bank account by username
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsernameRequest'
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/SuccessResponse'
+                - $ref: '#/components/schemas/ErrorResponse'
+        "400":
+          description: BadRequest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPayload'
+components:
+  schemas:
+    BankAccount:
+      required:
+      - accountNumber
+      - currentAccountBalance
+      - savingsBalance
+      - status
+      - username
+      type: object
+      properties:
+        accountNumber:
+          type: string
+        username:
+          type: string
+        savingsBalance:
+          type: number
+          format: double
+        currentAccountBalance:
+          type: number
+          format: double
+        status:
+          type: string
+      additionalProperties: false
+    ErrorPayload:
+      required:
+      - message
+      - method
+      - path
+      - reason
+      - status
+      - timestamp
+      type: object
+      properties:
+        timestamp:
+          type: string
+        status:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        method:
+          type: string
+    ErrorResponse:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+    SuccessResponse:
+      required:
+      - message
+      type: object
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+    UsernameRequest:
+      required:
+      - username
+      type: object
+      properties:
+        username:
+          type: string
+      additionalProperties: false

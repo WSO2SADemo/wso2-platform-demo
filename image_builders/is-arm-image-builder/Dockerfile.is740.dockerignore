@@ -1,0 +1,9 @@
+# Build context exclusions for Dockerfile.is740 (BuildKit picks up <Dockerfile>.dockerignore).
+# The wso2is-7.4.0-SNAPSHOT pack was run locally — leave its runtime state out of the image.
+wso2is-7.4.0-SNAPSHOT/backup
+wso2is-7.4.0-SNAPSHOT/tmp
+wso2is-7.4.0-SNAPSHOT/wso2carbon.pid
+wso2is-7.4.0-SNAPSHOT/set-ngrok-url.sh
+wso2is-7.4.0-SNAPSHOT/repository/logs
+wso2is-7.4.0-SNAPSHOT/repository/database
+**/.DS_Store

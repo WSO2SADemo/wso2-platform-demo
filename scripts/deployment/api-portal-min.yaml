@@ -1,0 +1,137 @@
+# Values for the `api-portal` umbrella chart (platform-api dependency disabled;
+# api-portal-ui only). Schema verified against the actual pulled chart
+# (oci://ghcr.io/wso2/api-platform/helm-charts/api-portal:1.0.0), not just the
+# product docs — see charts/api-portal-ui/values.yaml inside the chart for the
+# full option list. Same "burned once, verify the live chart" discipline as
+# ai-workspace-min.yaml / platform-gw-min.yaml.
+#
+# Dynamic/secret values (OIDC issuer/client ID, existingSecret name, hostname)
+# are injected at deploy time via --set by 14-deploy-api-portal.sh.
+#
+# Architecture: API Portal is a standalone product with NO runtime dependency
+# on a control plane (see docs/README_api-platform-deployment.md). Its own
+# `platform-api` subchart dependency is disabled here — we reuse the EXISTING
+# ai-workspace-platform-api control plane instead of deploying a second one:
+#   - config.platformApi.baseUrl points at it (required by the chart's
+#     validation.yaml fail-fast guard even though idp-mode auth never actually
+#     calls it — it's only used for the local-auth login path, which is off).
+#   - The portal propagates credential/subscription changes to gateways by
+#     registering that SAME platform-api as a webhook subscriber (a runtime
+#     API call, done once after both are up — not chart config, see the
+#     script/README for the exact curl command).
+
+global:
+  platformApi:
+    port: 9243
+    tlsEnabled: true
+
+platform-api:
+  enabled: false
+
+api-portal-ui:
+  enabled: true
+  config:
+    server:
+      # baseUrl injected via --set (real public origin, e.g. https://apiportal.demo.choreolabs.com)
+      baseUrl: ""
+    logging:
+      level: info
+      format: json
+      consoleOnly: true
+    database:
+      driver: postgres
+      host: "ai-workspace-postgres.databases.svc.cluster.local"
+      port: 5432
+      database: "api_portal"
+      user: "ai_workspace"
+      sslmode: disable
+      maxOpenConns: 25
+    platformApi:
+      # Reuse the existing AI Workspace control plane rather than deploying a
+      # second one (see header comment). Required by validation.yaml even
+      # though idp-mode auth never calls it.
+      baseUrl: "https://ai-workspace-platform-api.ai-workspace.svc.cluster.local:9243"
+      insecure: true # platform-api's cert-manager cert is self-signed (demo cluster)
+    auth:
+      # publicKeyPath / idp.* client secret are wired via secrets.hasPublicKey /
+      # secrets.hasIdpClientSecret below — local auth is unused in idp mode, but
+      # the chart still renders the mount when hasPublicKey is left at its
+      # chart default (true). We don't have a Platform API public key secret
+      # for this release (idp mode never verifies local-auth tokens), so this
+      # is switched off explicitly.
+      publicKeyPath: /etc/devportal/keys/jwt_public.pem
+      # organization is overridden with --set by 14-deploy-api-portal.sh to
+      # IS's org_ref claim (setup-is-identity-resources.sh; IS's own org_name
+      # is "Super").
+      claimMappings:
+        organization: org_name
+        # Chart default ("roles") is correct here — deliberately NOT the raw
+        # http://wso2.org/claims/roles local claim URI, even though that's
+        # what IS maps the roles to. Confirmed live in the portal's own source
+        # (src/utils/jwtDecode.js's getNestedClaim): claimMappings values are
+        # split on "." for dot-notation nested-claim support (e.g. Keycloak's
+        # realm_access.roles) — a claim PATH containing dots itself (like
+        # "wso2.org" in the URI) gets wrongly split and silently resolves to
+        # undefined, which is a startup-invisible failure: REST calls still
+        # 200 (session-shaped fallback path), only login-time role/isAdmin
+        # resolution breaks, hiding the Settings menu with no error anywhere.
+        # Fixed on the IdP side instead: setup-is-identity-resources.sh puts a
+        # plain, dot-free "roles" claim in the APIPortal app's access token —
+        # matching this chart default exactly, no portal-side override needed.
+        roles: roles
+        groups: groups
+      # idp.issuer / authorizationUrl / tokenUrl / userInfoUrl / jwksUrl /
+      # clientId / callbackUrl / logoutUrl / logoutRedirectUri / audience
+      # injected via --set by 14-deploy-api-portal.sh.
+      idp:
+        scope: "openid profile email roles"
+      authorization:
+        enabled: true
+        mode: role # chart default — IS issues role NAMES (ap_admin/ap_subscriber), no dp:* scopes needed
+        # portalRoles left at chart default (admin: ap_admin, subscriber:
+        # ap_subscriber) — setup-is-identity-resources.sh creates IS
+        # application roles with those exact names so no override is needed.
+        # pageRoleValidation is a SEPARATE switch from `enabled` above and
+        # from role-to-scope-mapping.yaml's REST scope grants — it gates
+        # which UI TIER (admin vs subscriber) the frontend renders, e.g.
+        # whether the Settings menu shows at all. Chart default is false.
+        # NECESSARY but NOT sufficient on its own: the actual Settings-menu
+        # blocker was a claim-path parsing bug (dot-splitting on a claim URI
+        # that itself contains a dot) — see the roles claimMapping comment
+        # above and docs/README_api-platform-deployment.md "Known issues"
+        # for the full two-part story.
+        pageRoleValidation: true
+    organization:
+      # Single-org-per-instance (see docs/README_api-platform-deployment.md).
+      # handle injected via --set (= identityProvider.platformOrgHandle); must
+      # equal the org_ref claim value in IS-issued tokens.
+      autoCreateSubscriptionPlans: true
+    artifacts:
+      enabledTypes:
+        - apis
+        - mcp-servers
+        - api-workflows
+  secrets:
+    # existingSecret injected via --set
+    hasPublicKey: false # no local-auth path in idp mode — no Platform API public key to mount
+    hasIdpClientSecret: true # idp mode — client secret comes from the Secret
+  service:
+    type: ClusterIP # exposed via the shared Nginx Ingress instead
+  persistence:
+    enabled: false # Postgres holds the data
+  deployment:
+    # Chart's own shipped default probes "/" over HTTPS, but the docs
+    # (resources-and-scaling.md) recommend "/health" specifically because it
+    # bypasses session middleware — confirmed as a real chart-vs-docs gap
+    # against the live chart (see docs/README_api-platform-deployment.md).
+    # Overriding both explicitly rather than trusting the chart default.
+    livenessProbe:
+      httpGet: { path: /health, port: http, scheme: HTTPS }
+    readinessProbe:
+      httpGet: { path: /health, port: http, scheme: HTTPS }
+  tls:
+    certificateProvider: cert-manager
+    certManager:
+      create: true
+      createIssuer: true
+      # commonName / dnsNames injected via --set to the real ingress hostname

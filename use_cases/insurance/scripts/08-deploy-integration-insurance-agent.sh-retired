@@ -1,0 +1,237 @@
+#!/bin/bash
+set -e
+
+# ========================================
+# *** RETIRED 2026-09-09 *** — deploys use_cases/insurance/integration/
+# insurance_agent-retired, the original combined customer+internal package,
+# which is no longer deployed (superseded by insurance_customer_agent/
+# insurance_internal_agent, deployed via scripts/12/13). Renamed with a
+# "-retired" suffix (both this script and its target folder) rather than
+# deleted — kept as deployment history, not meant to be run against a live
+# environment.
+#
+# STEP 14b: Build and (re)deploy insurance_agent itself
+#
+# Split out of the original combined script (08-deploy-mcp-and-llm-proxies-
+# and-insurance-agent.sh) — see 02.2-deploy-mcp-and-llm-proxies-in-ai-gw.sh
+# (renumbered from 02.1 on 2026-09-05) for the AI Gateway resource setup
+# (LLM proxy + MCP proxy), which this
+# script assumes already exists but does NOT re-verify at runtime (it just
+# builds/deploys the agent against whatever URLs are currently checked into
+# config-map-insurance_agent.yaml).
+#
+# This supersedes 05-deploy-insurance-agent.sh as the canonical way to
+# (re)deploy insurance_agent — 05 is left in place with a pointer comment
+# rather than rewritten, since it documents earlier deployment history.
+# What this script adds on top of 05's original flow: importing the AI
+# Gateway's self-signed cert into the shared truststore, and always
+# refreshing mistralAccessToken from credentials.json on every run (fixing
+# a real bug — see below). As of 2026-09-08, mistralAccessToken carries
+# the customer LLM proxy's own key (credentials.json's
+# mistral.insurnce_app_customer_llm_proxy), not the underlying Mistral provider
+# key — see config-map-insurance_agent.yaml's inline comment for why.
+#
+# (2026-09-07) config-map-insurance_agent.yaml now also carries the real
+# WSO2 Agent Manager tracing otelEndpoint/apiKey directly (no templating
+# needed here) — safe because that file matches config-map*.yaml in the
+# root .gitignore, same as every other config-map*.yaml/*secrets*.yaml in
+# this repo. credentials.json's AgentManager entry is the reference copy if
+# it ever needs regenerating. See config-map-insurance_agent_no_agent.yaml
+# for the pre-AMP version of this ConfigMap.
+#
+# Bugs found and fixed in this exact flow (full account in
+# use_cases/insurance/README.md Step 14):
+#   3. mistralAccessToken was pasted into
+#      ballerina-insurance-agent-secrets.yaml as a raw, UNENCODED 64-char
+#      hex string. kubectl silently base64-decodes Secret `data` values —
+#      feeding it a string that ISN'T valid base64 does not error, it just
+#      silently produces different (garbage) bytes, which then crashed the
+#      container at the runtime/gRPC layer ("string field contains invalid
+#      UTF-8"), not at the application layer — a confusing place to debug
+#      from. Fixed by always base64-encoding the real key fresh from
+#      credentials.json (see the `kubectl patch secret` step below) rather
+#      than relying on a static value in the yaml file staying correct.
+#
+# Prerequisites:
+#   - 02.2-deploy-mcp-and-llm-proxies-in-ai-gw.sh already run (so the AI
+#     Gateway's self-signed cert exists to fetch, and insurance-llmproxy
+#     exists for the LLM calls config-map-insurance_agent.yaml points at)
+#   - scripts/deployment/03-deploy-apim-aio.sh already run (apim-aio's own
+#     cert + insurancemcp proxy, which insuranceMcpServerURL currently
+#     still points at — see config-map-insurance_agent.yaml's inline
+#     comments for why)
+#   - credentials.json has mistral.insurnce_app_customer_llm_proxy populated
+#   - (2026-09-08) 11-provision-internal-agent-identity-and-asgardeo-iam.sh
+#     already run (internal flow's agent/app identity), and 02.2's Phase 4b
+#     already run (internal LLM proxy) — credentials.json also needs
+#     mistral.insurnce_app_employee_llm_proxy populated
+#   - Ballerina (`bal`) and Docker installed locally
+#
+# Idempotent: re-running rebuilds, re-pushes, and does a rolling restart
+# every time — safe to re-run any time you've changed insurance_agent's
+# source, config-map-insurance_agent.yaml, or credentials.json.
+# ========================================
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+USECASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$USECASE_DIR/../.." && pwd)"
+AGENT_DIR="$USECASE_DIR/integration/insurance_agent"
+CREDENTIALS_FILE="$ROOT_DIR/credentials.json"
+KEYSTORE_DIR="$ROOT_DIR/generic_keystores_secrets/integration"
+NEW_KEYS_DIR="$AGENT_DIR/new_keys"
+NAMESPACE="ballerina"
+
+GW_HOST="ai-gw-gateway-runtime.ai-gw.svc.cluster.local"
+GW_PORT="18443"
+
+log()  { echo "[INFO]  $*" >&2; }
+ok()   { echo "[OK]    $*" >&2; }
+warn() { echo "[WARN]  $*" >&2; }
+fail() { echo "[ERROR] $*" >&2; exit 1; }
+
+[[ -f "$CREDENTIALS_FILE" ]] || fail "Credentials file not found: $CREDENTIALS_FILE"
+
+read_cred() {
+  python3 -c "
+import json
+d = json.load(open('$CREDENTIALS_FILE'))
+node = d
+for key in '$1'.split('.'):
+    node = node.get(key, {}) if isinstance(node, dict) else {}
+print(node if isinstance(node, str) else '')
+"
+}
+
+echo "================================================"
+echo "  Insurance use case — Step 14b: build & deploy insurance_agent"
+echo "================================================"
+
+# ─── Step 1: fetch + import the AI Gateway's self-signed TLS cert ───────────
+# insurance_agent calls insurance-llmproxy over TLS at $GW_HOST:$GW_PORT
+# (a .svc.cluster.local name, resolvable from inside the cluster) — this
+# runs from the operator's machine instead, using ai.gw.demo.choreolabs.com
+# (scripts/deployment/coredns-custom.yaml + /etc/hosts) purely to reach the
+# same gateway and fetch its cert; -servername is set to the real
+# .svc.cluster.local host so the cert's SAN matches what the pod will
+# actually validate against.
+log "Step 1: Fetching AI Gateway's self-signed TLS cert"
+mkdir -p "$NEW_KEYS_DIR"
+if getent hosts ai.gw.demo.choreolabs.com >/dev/null 2>&1 || python3 -c "import socket; socket.gethostbyname('ai.gw.demo.choreolabs.com')" 2>/dev/null; then
+  echo | openssl s_client -connect "ai.gw.demo.choreolabs.com:${GW_PORT}" -servername "$GW_HOST" 2>/dev/null \
+    | openssl x509 -outform PEM > "$NEW_KEYS_DIR/ai-gw-gateway-runtime.crt"
+  [[ -s "$NEW_KEYS_DIR/ai-gw-gateway-runtime.crt" ]] || fail "Failed to fetch AI Gateway cert via ai.gw.demo.choreolabs.com:${GW_PORT}"
+  ok "Fetched AI Gateway cert -> $NEW_KEYS_DIR/ai-gw-gateway-runtime.crt"
+else
+  fail "ai.gw.demo.choreolabs.com doesn't resolve from this machine — add it via scripts/deployment/coredns-custom.yaml + /etc/hosts before running this script."
+fi
+
+log "Importing AI Gateway cert into truststore.p12 (alias: ai-gw-cert)"
+keytool -delete -alias ai-gw-cert -keystore "$KEYSTORE_DIR/truststore.p12" -storetype PKCS12 -storepass ballerina 2>/dev/null || true
+keytool -importcert -noprompt -alias ai-gw-cert \
+  -file "$NEW_KEYS_DIR/ai-gw-gateway-runtime.crt" \
+  -keystore "$KEYSTORE_DIR/truststore.p12" -storetype PKCS12 -storepass ballerina
+ok "AI Gateway cert imported into truststore.p12"
+
+# ─── Step 2: re-import apim-aio's own certs (kept current by script 09) ────
+# insuranceMcpServerURL still points at apim-aio's insurancemcp (see
+# config-map-insurance_agent.yaml) — these are the certs for THAT
+# connection, checked into new_keys/ and refreshed by
+# use_cases/insurance/scripts/09 elsewhere; re-imported here just to make
+# sure the truststore reflects whatever's currently on disk.
+log "Step 2: Re-importing apim-aio certs into truststore.p12"
+for pair in "gw-internal-cert:gw_internal.crt" "gw-ingress-cert:gw_ingress.crt"; do
+  alias="${pair%%:*}"; file="${pair##*:}"
+  if [[ -f "$NEW_KEYS_DIR/$file" ]]; then
+    keytool -delete -alias "$alias" -keystore "$KEYSTORE_DIR/truststore.p12" -storetype PKCS12 -storepass ballerina 2>/dev/null || true
+    keytool -importcert -noprompt -alias "$alias" -file "$NEW_KEYS_DIR/$file" \
+      -keystore "$KEYSTORE_DIR/truststore.p12" -storetype PKCS12 -storepass ballerina
+    ok "Re-imported $alias"
+  else
+    warn "$NEW_KEYS_DIR/$file not found — skipping $alias (expected if apim-aio certs haven't changed since last export)"
+  fi
+done
+
+# ─── Step 3: build insurance_agent ───────────────────────────────────────────
+log "Step 3: Building insurance_agent (bal clean && bal build)"
+BAL_BIN="/Library/Ballerina/bin/bal"
+[[ -x "$BAL_BIN" ]] || BAL_BIN="bal"
+(
+  cd "$AGENT_DIR"
+  "$BAL_BIN" clean
+  "$BAL_BIN" build
+)
+ok "Build complete"
+
+IMAGE=$(grep -h "image:" "$AGENT_DIR"/target/kubernetes/*/*.yaml 2>/dev/null | head -1 | awk '{print $2}' | tr -d '"'"'"'')
+[[ -n "$IMAGE" ]] || fail "Could not determine built image name from generated k8s yaml under $AGENT_DIR/target/kubernetes/"
+ok "Built image: $IMAGE"
+
+# ─── Step 4: push image (if a registry is logged in) ─────────────────────────
+log "Step 4: Pushing image (if Docker registry credentials are available)"
+if [[ -f "$HOME/.docker/config.json" ]] && grep -q "auths" "$HOME/.docker/config.json" 2>/dev/null && [[ "$(python3 -c "import json; print(len(json.load(open('$HOME/.docker/config.json')).get('auths',{})))" 2>/dev/null)" != "0" ]]; then
+  docker push "$IMAGE"
+  ok "Pushed $IMAGE"
+else
+  warn "No Docker registry login found in ~/.docker/config.json — skipping push, relying on the local image (fine for a single-node k3s/Colima cluster)"
+fi
+
+# ─── Step 5: secrets + configmap ─────────────────────────────────────────────
+log "Step 5: Recreating ballerina-integration-secret from truststore.p12"
+kubectl delete secret ballerina-integration-secret -n "$NAMESPACE" --ignore-not-found
+kubectl create secret generic ballerina-integration-secret -n "$NAMESPACE" \
+  --from-file=truststore.p12="$KEYSTORE_DIR/truststore.p12"
+ok "ballerina-integration-secret recreated"
+
+log "Applying ballerina-insurance-agent-secrets.yaml and config-map-insurance_agent.yaml"
+kubectl apply -f "$AGENT_DIR/ballerina-insurance-agent-secrets.yaml"
+kubectl apply -f "$AGENT_DIR/config-map-insurance_agent.yaml"
+
+# Bug #3 fix (see header): always refresh mistralAccessToken from
+# credentials.json fresh, properly base64-encoded, rather than trust
+# whatever's statically in the yaml file.
+MISTRAL_KEY=$(read_cred "mistral.insurnce_app_customer_llm_proxy")
+[[ -n "$MISTRAL_KEY" ]] || fail "mistral.insurnce_app_customer_llm_proxy is missing/empty in $CREDENTIALS_FILE"
+MISTRAL_KEY_B64=$(printf '%s' "$MISTRAL_KEY" | base64)
+log "Patching mistralAccessToken with a freshly-encoded key from credentials.json"
+kubectl patch secret ballerina-insurance-agent-secrets -n "$NAMESPACE" --type merge \
+  -p "{\"data\":{\"mistralAccessToken\":\"${MISTRAL_KEY_B64}\"}}"
+ok "mistralAccessToken refreshed"
+
+# Same fresh-refresh treatment for the internal (employee/manager) flow's
+# own LLM proxy key — see internal_obo_service.bal/connections.bal's
+# internalMistralProvider.
+INTERNAL_MISTRAL_KEY=$(read_cred "mistral.insurnce_app_employee_llm_proxy")
+[[ -n "$INTERNAL_MISTRAL_KEY" ]] || fail "mistral.insurnce_app_employee_llm_proxy is missing/empty in $CREDENTIALS_FILE"
+INTERNAL_MISTRAL_KEY_B64=$(printf '%s' "$INTERNAL_MISTRAL_KEY" | base64)
+log "Patching internalMistralAccessToken with a freshly-encoded key from credentials.json"
+kubectl patch secret ballerina-insurance-agent-secrets -n "$NAMESPACE" --type merge \
+  -p "{\"data\":{\"internalMistralAccessToken\":\"${INTERNAL_MISTRAL_KEY_B64}\"}}"
+ok "internalMistralAccessToken refreshed"
+
+# ─── Step 6: deploy ───────────────────────────────────────────────────────────
+log "Step 6: Applying generated k8s Deployment"
+kubectl apply -f "$AGENT_DIR"/target/kubernetes/*/*.yaml -n "$NAMESPACE"
+
+DEPLOY_NAME=$(kubectl get deploy -n "$NAMESPACE" -o name | grep insurance-agent | head -1 | cut -d/ -f2)
+[[ -n "$DEPLOY_NAME" ]] || fail "Could not find insurance-agent Deployment in namespace $NAMESPACE after apply"
+
+log "Patching $DEPLOY_NAME to mount keystore-vol (truststore.p12)"
+kubectl patch deployment "$DEPLOY_NAME" -n "$NAMESPACE" --type=json -p='[
+  {"op":"add","path":"/spec/template/spec/volumes/-","value":{"name":"keystore-vol","secret":{"secretName":"ballerina-integration-secret"}}},
+  {"op":"add","path":"/spec/template/spec/containers/0/volumeMounts/-","value":{"name":"keystore-vol","mountPath":"/home/ballerina/keystore"}}
+]' 2>/dev/null || warn "keystore-vol patch may already be applied (ignoring JSON-patch error, this is expected on re-runs)"
+
+log "Capping HPA maxReplicas at 1 (single-node demo cluster)"
+kubectl patch hpa -n "$NAMESPACE" -l app="$DEPLOY_NAME" --type merge -p '{"spec":{"maxReplicas":1}}' 2>/dev/null || true
+
+log "Restarting and waiting for rollout"
+kubectl rollout restart deployment "$DEPLOY_NAME" -n "$NAMESPACE"
+kubectl rollout status deployment "$DEPLOY_NAME" -n "$NAMESPACE" --timeout=180s
+
+echo ""
+echo "================================================"
+echo "  Done. insurance_agent rebuilt and redeployed."
+echo ""
+echo "  Check logs:"
+echo "  kubectl logs -n $NAMESPACE \$(kubectl get pod -n $NAMESPACE -o name | grep insurance-agent) --tail=50"
+echo "================================================"

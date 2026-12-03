@@ -1,0 +1,89 @@
+wso2:
+  deployment:
+    image:
+      registry: docker.io
+      repository: "ramilu90/wso2am-gw-arm:4.7.0"
+      digest: "sha256:df5f27b9c8970940de28571c6cac4e5e37ec92da3b8f9429afc541200f12d3fa"
+    resources:
+      requests:
+        cpu: "0.5"
+        memory: "1Gi"
+      limits:
+        cpu: "1"
+        memory: "2Gi"
+    imagePullPolicy: IfNotPresent
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 1
+    envs:
+      MOESIF_KEY_ENV_VAR: "<MOESIF_APPLICATION_ID>"
+    startupProbe:
+      initialDelaySeconds: 60
+      periodSeconds: 10
+      failureThreshold: 30
+
+  moesifAnalytics:
+    enabled: true
+    key: "$env{MOESIF_KEY_ENV_VAR}"
+    moesif_base_url: "https://api.moesif.net"
+    send_headers: false
+
+  apim:
+    configurations:
+      encryption:
+        key: "wso2carbonencrypt"
+      userStore:
+        type: "database_unique_id"
+      adminUsername: "admin"
+      adminPassword: "admin"
+      security:
+        keystores:
+          tls:
+            password: "wso2carbon"
+            keyPassword: "wso2carbon"
+        truststore:
+          password: "wso2carbon"
+      databases:
+        type: "h2"
+        jdbc:
+          driver: "org.h2.Driver"
+        shared_db:
+          url: "jdbc:h2:./repository/database/WSO2SHARED_DB;DB_CLOSE_ON_EXIT=FALSE"
+          username: "wso2carbon"
+          password: "wso2carbon"
+      km:
+        serviceUrl: "aio-wso2am-all-in-one-am-service.apim-aio.svc.cluster.local"
+        servicePort: 9443
+      throttling:
+        serviceUrl: "aio-wso2am-all-in-one-am-service.apim-aio.svc.cluster.local"
+        servicePort: 9443
+        urls:
+          - "aio-wso2am-all-in-one-am-service-1.apim-aio.svc.cluster.local"
+      eventhub:
+        enabled: true
+        serviceUrl: "aio-wso2am-all-in-one-am-service.apim-aio.svc.cluster.local"
+        servicePort: 9443
+        urls:
+          - "aio-wso2am-all-in-one-am-service-1.apim-aio.svc.cluster.local"
+      syncRuntimeArtifacts:
+        gateway:
+          labels: ["External-GW"]
+      transport:
+        passthru_https:
+          sender:
+            parameters:
+              hostnameVerifier: "AllowAll"
+
+kubernetes:
+  gatewayAPI:
+    enabled: false
+  ingress:
+    gateway:
+      enabled: true
+      hostname: "extgw.wso2.com"
+    websocket:
+      enabled: true
+      hostname: "extwebsocket.wso2.com"
+    websub:
+      enabled: true
+      hostname: "extwebsub.wso2.com"

@@ -1,0 +1,88 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "title" : "PrescriptionsAPI",
+    "description" : "",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "https://apimserviceramindus.azure-api.net/prescriptions-01f/v1.0"
+  } ],
+  "security" : [ {
+    "apiKeyHeader" : [ ]
+  }, {
+    "apiKeyQuery" : [ ]
+  } ],
+  "paths" : {
+    "/" : {
+      "get" : {
+        "summary" : "Get Prescriptions",
+        "operationId" : "get-prescriptions",
+        "responses" : {
+          "200" : {
+            "description" : ""
+          }
+        },
+        "security" : [ {
+          "default" : [ ]
+        } ],
+        "x-auth-type" : "Application & Application User",
+        "x-throttling-tier" : "Unlimited",
+        "x-wso2-application-security" : {
+          "security-types" : [ "oauth2" ],
+          "optional" : false
+        }
+      }
+    }
+  },
+  "components" : {
+    "securitySchemes" : {
+      "apiKeyHeader" : {
+        "type" : "apiKey",
+        "name" : "Ocp-Apim-Subscription-Key",
+        "in" : "header"
+      },
+      "apiKeyQuery" : {
+        "type" : "apiKey",
+        "name" : "subscription-key",
+        "in" : "query"
+      },
+      "default" : {
+        "type" : "oauth2",
+        "flows" : {
+          "implicit" : {
+            "authorizationUrl" : "https://test.com",
+            "scopes" : { }
+          }
+        }
+      }
+    }
+  },
+  "x-wso2-auth-header" : "Authorization",
+  "x-wso2-api-key-header" : "ApiKey",
+  "x-wso2-cors" : {
+    "corsConfigurationEnabled" : false,
+    "accessControlAllowOrigins" : [ "*" ],
+    "accessControlAllowCredentials" : false,
+    "accessControlAllowHeaders" : [ "authorization", "Access-Control-Allow-Origin", "Content-Type", "SOAPAction" ],
+    "accessControlAllowMethods" : [ "GET", "PUT", "POST", "DELETE", "PATCH", "OPTIONS" ]
+  },
+  "x-wso2-production-endpoints" : {
+    "urls" : [ "https://30294bae-a9ec-4387-b67a-746b5a62cc66-prod.e1-us-east-azure.bijiraapis.dev/medicalbackend/medicalbackends" ],
+    "type" : "http"
+  },
+  "x-wso2-sandbox-endpoints" : {
+    "urls" : [ "https://30294bae-a9ec-4387-b67a-746b5a62cc66-prod.e1-us-east-azure.bijiraapis.dev/medicalbackend/medicalbackends" ],
+    "type" : "http"
+  },
+  "x-wso2-basePath" : "/prescriptions-01f/v1.0/1.0.0",
+  "x-wso2-transports" : [ "https" ],
+  "x-wso2-application-security" : {
+    "security-types" : [ "oauth2" ],
+    "optional" : false
+  },
+  "x-wso2-response-cache" : {
+    "enabled" : false,
+    "cacheTimeoutInSeconds" : 0
+  }
+}

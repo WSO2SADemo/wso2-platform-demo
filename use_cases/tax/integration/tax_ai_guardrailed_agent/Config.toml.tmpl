@@ -1,0 +1,13 @@
+# Template for Config.toml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py tax,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+
+truststorePath = "{{repo}}/generic_keystores_secrets/integration/truststore.p12"
+truststorePassword = "ballerina"
+
+guardrailLlmProxyAccessToken = "{{cred:openAI.tax_app_guardrail_llm_proxy}}"
+wso2aigw_llmGuardrailProxyURL = "{{cred:openAI.tax_app_guardrail_llm_proxy_url}}"
+
+[ballerina.observe]
+tracingEnabled = false
+tracingProvider = "otel"

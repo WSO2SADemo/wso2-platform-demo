@@ -1,0 +1,15 @@
+spec:
+  publishNotReadyAddresses: true
+  ports:
+  - name: servlet-https
+    port: 9443
+    protocol: TCP
+    targetPort: 9443
+  # 443 -> 9443 so in-cluster clients can call https://is740.demo.choreolabs.com (no port) straight at the
+  # IS 7.4.0 pod: CoreDNS maps is740.demo.choreolabs.com to THIS service's ClusterIP (set by
+  # 02.1-deploy-is740.sh), where IS serves its TLS cert (generic_keystores_secrets/is740, SAN
+  # is740.demo.choreolabs.com), which 02.1 imports into APIM's truststore. Browsers still go through the ingress (mkcert cert, step 15).
+  - name: https-443
+    port: 443
+    protocol: TCP
+    targetPort: 9443

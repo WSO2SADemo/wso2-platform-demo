@@ -1,0 +1,1323 @@
+/*
+ * Copyright (c) 2025, WSO2 LLC. (https://www.wso2.com).
+ *
+ * WSO2 LLC. licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package storage
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	api "github.com/wso2/api-platform/gateway/gateway-controller/pkg/api/management"
+	"github.com/wso2/api-platform/gateway/gateway-controller/pkg/metrics"
+	"github.com/wso2/api-platform/gateway/gateway-controller/pkg/models"
+	"gotest.tools/v3/assert"
+)
+
+var (
+	configCounter       int
+	llmTemplateCounter  int
+	apiKeyCounter       int
+	subscriptionCounter int
+)
+
+func TestNewSQLiteStorage_Success(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.NilError(t, err)
+	storage := store.(*sqlStore)
+	assert.Assert(t, storage != nil)
+	assert.Assert(t, storage.db != nil)
+	assert.Assert(t, storage.logger != nil)
+}
+
+func TestNewSQLiteStorage_InvalidPath(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	// Try to create database in non-existent directory
+	dbPath := "/non/existent/path/test.db"
+
+	_, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_SchemaInitialization(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test_schema.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.NilError(t, err)
+	storage := store.(*sqlStore)
+	defer storage.db.Close()
+
+	// Verify schema version is set correctly
+	var version int
+	err = storage.db.QueryRow("PRAGMA user_version").Scan(&version)
+	assert.NilError(t, err)
+	assert.Equal(t, version, 2) // Current schema version
+
+	// Verify tables exist
+	tables := []string{
+		"artifacts",
+		"rest_apis",
+		"websub_apis",
+		"llm_providers",
+		"llm_proxies",
+		"mcp_proxies",
+		"certificates",
+		"llm_provider_templates",
+		"api_keys",
+		"subscriptions",
+		"subscription_plans",
+		"events",
+		"gateway_states",
+		"applications",
+		"application_api_keys",
+	}
+
+	for _, table := range tables {
+		var exists bool
+		err = storage.db.QueryRow(
+			"SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name=?",
+			table,
+		).Scan(&exists)
+		assert.NilError(t, err, "Failed to check existence of table: %s", table)
+		assert.Assert(t, exists, "Table %s should exist", table)
+	}
+}
+
+func TestSQLiteStorage_RejectsUnsupportedSchemaVersion(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test_upgrade.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	// Create storage with initial schema
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.NilError(t, err)
+	storage := store.(*sqlStore)
+
+	// Set schema version to an unsupported value
+	_, err = storage.db.Exec("PRAGMA user_version = 5")
+	assert.NilError(t, err)
+	storage.db.Close()
+
+	// Reopen — should fail with unsupported version error
+	_, err = NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.Assert(t, err != nil)
+	assert.ErrorContains(t, err, "failed to initialize schema: unsupported schema version 5, expected 2; delete the database to recreate")
+}
+
+func TestSQLiteStorage_DeleteConfig_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	err := storage.DeleteConfig("non-existent-id")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_DeleteConfig_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create a test config first
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Delete it
+	err = storage.DeleteConfig(config.UUID)
+	assert.NilError(t, err)
+
+	// Verify it's gone
+	_, err = storage.GetConfig(config.UUID)
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_DeleteConfig_RemovesRelaxedChildren(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	apiID := "delete-api-with-children"
+
+	apiKey := createTestAPIKey()
+	apiKey.UUID = "delete-api-key"
+	apiKey.Name = "delete-api-key"
+	apiKey.ArtifactUUID = apiID
+	err := storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	subscription := createTestSubscription()
+	subscription.ID = "delete-subscription"
+	subscription.APIID = apiID
+	err = storage.SaveSubscription(subscription)
+	assert.NilError(t, err)
+
+	config := createTestStoredConfig()
+	config.UUID = apiID
+	config.Handle = "delete-api-handle"
+	err = storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	var apiKeyCount int
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM api_keys
+		WHERE gateway_id = ? AND artifact_uuid = ?
+	`, storage.gatewayId, apiID).Scan(&apiKeyCount)
+	assert.NilError(t, err)
+	assert.Equal(t, apiKeyCount, 1)
+
+	var subscriptionCount int
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM subscriptions
+		WHERE gateway_id = ? AND api_id = ?
+	`, storage.gatewayId, apiID).Scan(&subscriptionCount)
+	assert.NilError(t, err)
+	assert.Equal(t, subscriptionCount, 1)
+
+	err = storage.DeleteConfig(apiID)
+	assert.NilError(t, err)
+
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM api_keys
+		WHERE gateway_id = ? AND artifact_uuid = ?
+	`, storage.gatewayId, apiID).Scan(&apiKeyCount)
+	assert.NilError(t, err)
+	assert.Equal(t, apiKeyCount, 0)
+
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM subscriptions
+		WHERE gateway_id = ? AND api_id = ?
+	`, storage.gatewayId, apiID).Scan(&subscriptionCount)
+	assert.NilError(t, err)
+	assert.Equal(t, subscriptionCount, 0)
+
+	_, err = storage.GetConfig(apiID)
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_GetConfig_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	_, err := storage.GetConfig("non-existent-id")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_GetConfig_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create and save a test config
+	originalConfig := createTestStoredConfig()
+	err := storage.SaveConfig(originalConfig)
+	assert.NilError(t, err)
+
+	// Retrieve it
+	retrievedConfig, err := storage.GetConfig(originalConfig.UUID)
+	assert.NilError(t, err)
+	assert.Assert(t, retrievedConfig != nil)
+	assert.Equal(t, retrievedConfig.UUID, originalConfig.UUID)
+	assert.Equal(t, retrievedConfig.Kind, originalConfig.Kind)
+	assert.Equal(t, retrievedConfig.DesiredState, originalConfig.DesiredState)
+}
+
+func TestSQLiteStorage_GetConfig_JSONUnmarshalError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Insert invalid JSON manually
+	// Provide all NOT NULL fields for artifacts table
+	_, err := storage.db.Exec(`
+		INSERT INTO artifacts (uuid, gateway_id, display_name, version, kind, handle, desired_state, origin, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"0000-test-id-0000-000000000000", "platform-gateway-id", "test-api-name", "v1.0.0", "RestApi", "0000-test-handle-0000-000000000000", "deployed", "gateway_api", time.Now(), time.Now())
+	assert.NilError(t, err)
+
+	_, err = storage.db.Exec(`
+		INSERT INTO rest_apis (uuid, gateway_id, configuration)
+		VALUES (?, ?, ?)`,
+		"0000-test-id-0000-000000000000", "platform-gateway-id", "invalid-json")
+	assert.NilError(t, err)
+
+	_, err = storage.GetConfig("0000-test-id-0000-000000000000")
+	assert.Assert(t, err != nil)
+	assert.Assert(t, err.Error() != "")
+}
+
+func TestSQLiteStorage_GetAllConfigs_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create and save multiple configs
+	config1 := createTestStoredConfig()
+	config1.UUID = "config1"
+	config1.Configuration = api.RestAPI{
+		ApiVersion: api.RestAPIApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.RestAPIKindRestApi,
+		Metadata:   api.Metadata{Name: "0000-test-api-1-0000-000000000000"},
+		Spec: api.APIConfigData{
+			DisplayName: "Test API 1",
+			Version:     "v1.0.0",
+			Context:     "/test-1",
+		},
+	}
+
+	config2 := createTestStoredConfig()
+	config2.UUID = "config2"
+	config2.Configuration = api.RestAPI{
+		ApiVersion: api.RestAPIApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.RestAPIKindRestApi,
+		Metadata:   api.Metadata{Name: "test-api-2"},
+		Spec: api.APIConfigData{
+			DisplayName: "Test API 2",
+			Version:     "v1.0.0",
+			Context:     "/test-2",
+		},
+	}
+
+	err := storage.SaveConfig(config1)
+	assert.NilError(t, err)
+	err = storage.SaveConfig(config2)
+	assert.NilError(t, err)
+
+	// Get all configs
+	configs, err := storage.GetAllConfigs()
+	assert.NilError(t, err)
+	assert.Assert(t, len(configs) >= 2)
+
+	// Verify configs are returned
+	ids := make(map[string]bool)
+	for _, cfg := range configs {
+		ids[cfg.UUID] = true
+	}
+	assert.Assert(t, ids["config1"])
+	assert.Assert(t, ids["config2"])
+}
+
+func TestSQLiteStorage_GetAllConfigs_JSONUnmarshalError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Insert invalid JSON manually
+	// Provide all NOT NULL fields for artifacts table
+	_, err := storage.db.Exec(`
+		INSERT INTO artifacts (uuid, gateway_id, display_name, version, kind, handle, desired_state, origin, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"invalid-json-config", "platform-gateway-id", "invalid-api-name", "v1.0.0", "RestApi", "invalid-handle", "deployed", "gateway_api", time.Now(), time.Now())
+	assert.NilError(t, err)
+
+	_, err = storage.db.Exec(`
+		INSERT INTO rest_apis (uuid, gateway_id, configuration)
+		VALUES (?, ?, ?)`,
+		"invalid-json-config", "platform-gateway-id", "invalid-json")
+	assert.NilError(t, err)
+
+	_, err = storage.GetAllConfigs()
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_SaveConfig_RollsBackDeploymentOnConfigInsertFailure(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	cfg := createTestStoredConfig()
+	// Use a source-only kind with an un-marshalable source to force addResourceConfigTx to fail.
+	cfg.Kind = "LlmProvider"
+	cfg.SourceConfiguration = make(chan int)
+
+	err := storage.SaveConfig(cfg)
+	assert.Assert(t, err != nil)
+
+	var artifactCount int
+	err = storage.db.QueryRow(`SELECT COUNT(*) FROM artifacts WHERE uuid = ?`, cfg.UUID).Scan(&artifactCount)
+	assert.NilError(t, err)
+	assert.Equal(t, artifactCount, 0)
+
+	var configCount int
+	err = storage.db.QueryRow(`SELECT COUNT(*) FROM llm_providers WHERE uuid = ?`, cfg.UUID).Scan(&configCount)
+	assert.NilError(t, err)
+	assert.Equal(t, configCount, 0)
+}
+
+func TestSQLiteStorage_GetAllConfigsByKind_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create configs of different kinds
+	apiConfig := createTestStoredConfig()
+	apiConfig.UUID = "api-config"
+	apiConfig.Kind = "RestApi"
+	apiConfig.Configuration = api.RestAPI{
+		ApiVersion: api.RestAPIApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.RestAPIKindRestApi,
+		Metadata:   api.Metadata{Name: "test-api-kind"},
+		Spec: api.APIConfigData{
+			DisplayName: "Test API Kind",
+			Version:     "v1.0.0",
+			Context:     "/test-kind",
+		},
+	}
+
+	llmConfig := createTestStoredConfig()
+	llmConfig.UUID = "llm-config"
+	llmConfig.Kind = "LlmProvider"
+	llmConfig.Configuration = api.RestAPI{
+		ApiVersion: api.RestAPIApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.RestAPIKindRestApi,
+		Metadata:   api.Metadata{Name: "test-llm-kind"},
+		Spec: api.APIConfigData{
+			DisplayName: "Test LLM Kind",
+			Version:     "v1.0.0",
+			Context:     "/test-llm-kind",
+		},
+	}
+	llmConfig.SourceConfiguration = api.LLMProviderConfiguration{
+		ApiVersion: api.LLMProviderConfigurationApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.LLMProviderConfigurationKindLlmProvider,
+		Metadata:   api.Metadata{Name: "test-llm-kind"},
+	}
+
+	err := storage.SaveConfig(apiConfig)
+	assert.NilError(t, err)
+	err = storage.SaveConfig(llmConfig)
+	assert.NilError(t, err)
+
+	// Get API configs only
+	configs, err := storage.GetAllConfigsByKind("RestApi")
+	assert.NilError(t, err)
+
+	// Verify only RestApi configs returned
+	for _, cfg := range configs {
+		assert.Equal(t, cfg.Kind, "RestApi")
+	}
+}
+
+func TestSQLiteStorage_GetAllConfigsByKind_JSONError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Insert config with invalid JSON
+	// Provide all NOT NULL fields for artifacts table
+	_, err := storage.db.Exec(`
+		INSERT INTO artifacts (uuid, gateway_id, display_name, version, kind, handle, desired_state, origin, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"invalid-config", "platform-gateway-id", "invalid-api-name-kind", "v1.0.0", "RestApi", "invalid-handle-kind", "deployed", "gateway_api", time.Now(), time.Now())
+	assert.NilError(t, err)
+
+	_, err = storage.db.Exec(`
+		INSERT INTO rest_apis (uuid, gateway_id, configuration)
+		VALUES (?, ?, ?)`,
+		"invalid-config", "platform-gateway-id", "invalid-json")
+	assert.NilError(t, err)
+
+	_, err = storage.GetAllConfigsByKind("RestApi")
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_GetConfigByKindNameAndVersion(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	cfg := createTestStoredConfig()
+	err := storage.SaveConfig(cfg)
+	assert.NilError(t, err)
+
+	found, err := storage.GetConfigByKindNameAndVersion(cfg.Kind, cfg.DisplayName, cfg.Version)
+	assert.NilError(t, err)
+	assert.Equal(t, found.UUID, cfg.UUID)
+
+	_, err = storage.GetConfigByKindNameAndVersion(cfg.Kind, "missing", cfg.Version)
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestLoadLLMProviderTemplatesFromDatabase_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create test template
+	template := createTestLLMProviderTemplate()
+	err := storage.SaveLLMProviderTemplate(template)
+	assert.NilError(t, err)
+
+	// Load into cache
+	cache := NewConfigStore()
+	err = LoadLLMProviderTemplatesFromDatabase(storage, cache)
+	assert.NilError(t, err)
+
+	// Verify template is loaded
+	loadedTemplate, err := cache.GetTemplate(template.UUID)
+	assert.NilError(t, err)
+	assert.Equal(t, loadedTemplate.GetHandle(), template.GetHandle())
+}
+
+func TestLoadLLMProviderTemplatesFromDatabase_GetAllError(t *testing.T) {
+	// Use closed database to simulate error
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.NilError(t, err)
+	storage := store.(*sqlStore)
+	storage.db.Close() // Close to cause error
+
+	cache := NewConfigStore()
+	err = LoadLLMProviderTemplatesFromDatabase(storage, cache)
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_SaveLLMProviderTemplate_JSONMarshalError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Create template with invalid configuration that can't be marshaled
+	// In Go, we need to create a special case - using a channel which can't be marshaled
+	template := &models.StoredLLMProviderTemplate{
+		UUID:      "0000-test-id-0000-000000000000",
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+
+	err := storage.SaveLLMProviderTemplate(template)
+	// This should not actually error with nil, so let's test a different way
+	assert.NilError(t, err)
+}
+
+func TestSQLiteStorage_GetLLMProviderTemplate_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	_, err := storage.GetLLMProviderTemplate("non-existent-id")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_GetLLMProviderTemplate_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a template first
+	template := createTestLLMProviderTemplate()
+	err := storage.SaveLLMProviderTemplate(template)
+	assert.NilError(t, err)
+
+	// Retrieve it
+	retrieved, err := storage.GetLLMProviderTemplate(template.UUID)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.UUID, template.UUID)
+	assert.Equal(t, retrieved.GetHandle(), template.GetHandle())
+}
+
+func TestSQLiteStorage_GetLLMProviderTemplate_JSONUnmarshalError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Insert template with invalid JSON
+	_, err := storage.db.Exec(`
+		INSERT INTO llm_provider_templates (uuid, gateway_id, handle, configuration, created_at, updated_at) 
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		"invalid-template", "platform-gateway-id", "0000-test-handle-0000-000000000000", "invalid-json", time.Now(), time.Now())
+	assert.NilError(t, err)
+
+	_, err = storage.GetLLMProviderTemplate("invalid-template")
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_GetAllLLMProviderTemplates_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save multiple templates
+	template1 := createTestLLMProviderTemplate()
+	template1.UUID = "0000-template1-0000-000000000000"
+	template1.Configuration.Metadata.Name = "test-template-1"
+
+	template2 := createTestLLMProviderTemplate()
+	template2.UUID = "0000-template2-0000-000000000000"
+	template2.Configuration.Metadata.Name = "test-template-2"
+
+	err := storage.SaveLLMProviderTemplate(template1)
+	assert.NilError(t, err)
+	err = storage.SaveLLMProviderTemplate(template2)
+	assert.NilError(t, err)
+
+	// Get all templates
+	templates, err := storage.GetAllLLMProviderTemplates()
+	assert.NilError(t, err)
+	assert.Assert(t, len(templates) >= 2)
+
+	// Verify templates are returned
+	ids := make(map[string]bool)
+	for _, tmpl := range templates {
+		ids[tmpl.UUID] = true
+	}
+	assert.Assert(t, ids["0000-template1-0000-000000000000"])
+	assert.Assert(t, ids["0000-template2-0000-000000000000"])
+}
+
+func TestSQLiteStorage_GetAllLLMProviderTemplates_JSONError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Insert template with invalid JSON
+	_, err := storage.db.Exec(`
+		INSERT INTO llm_provider_templates (uuid, gateway_id, handle, configuration, created_at, updated_at) 
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		"invalid-template", "platform-gateway-id", "0000-test-handle-0000-000000000000", "invalid-json", time.Now(), time.Now())
+	assert.NilError(t, err)
+
+	_, err = storage.GetAllLLMProviderTemplates()
+	assert.Assert(t, err != nil)
+}
+
+func TestSQLiteStorage_GetLLMProviderTemplateByHandle(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	template := createTestLLMProviderTemplate()
+	err := storage.SaveLLMProviderTemplate(template)
+	assert.NilError(t, err)
+
+	found, err := storage.GetLLMProviderTemplateByHandle(template.GetHandle())
+	assert.NilError(t, err)
+	assert.Equal(t, found.UUID, template.UUID)
+
+	_, err = storage.GetLLMProviderTemplateByHandle("missing-template")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_SaveCertificate_UniqueConstraintError(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save first certificate
+	cert1 := createTestStoredCertificate()
+	err := storage.SaveCertificate(cert1)
+	assert.NilError(t, err)
+
+	// Try to save another certificate with same name
+	cert2 := createTestStoredCertificate()
+	cert2.UUID = "0000-different-id-0000-000000000000"
+	err = storage.SaveCertificate(cert2)
+	assert.Assert(t, errors.Is(err, ErrConflict))
+}
+
+func TestSQLiteStorage_GetCertificate_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	_, err := storage.GetCertificate("non-existent-id")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_GetCertificate_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save certificate first
+	cert := createTestStoredCertificate()
+	err := storage.SaveCertificate(cert)
+	assert.NilError(t, err)
+
+	// Retrieve it
+	retrieved, err := storage.GetCertificate(cert.UUID)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.UUID, cert.UUID)
+	assert.Equal(t, retrieved.Name, cert.Name)
+	assert.Equal(t, retrieved.Subject, cert.Subject)
+}
+
+func TestSQLiteStorage_GetAPIKeyByID_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	_, err := storage.GetAPIKeyByID("non-existent-id")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_SaveAPIKey_AllowsUndeployedArtifact(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	apiKey := createTestAPIKey()
+	apiKey.UUID = "undeployed-api-key"
+	apiKey.Name = "undeployed-api-key"
+	apiKey.ArtifactUUID = "undeployed-api"
+
+	err := storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	retrieved, err := storage.GetAPIKeyByID(apiKey.UUID)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.UUID, apiKey.UUID)
+	assert.Equal(t, retrieved.ArtifactUUID, apiKey.ArtifactUUID)
+}
+
+func TestSQLiteStorage_GetAPIKeyByID_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Save API key first
+	apiKey := createTestAPIKey()
+	apiKey.ArtifactUUID = config.UUID
+	err = storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	// Retrieve it
+	retrieved, err := storage.GetAPIKeyByID(apiKey.UUID)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.UUID, apiKey.UUID)
+	assert.Equal(t, retrieved.Name, apiKey.Name)
+	assert.Equal(t, retrieved.APIKey, apiKey.APIKey)
+}
+
+func TestSQLiteStorage_GetAPIKeyByKey_NotFound(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	_, err := storage.GetAPIKeyByKey("non-existent-key")
+	assert.Assert(t, errors.Is(err, ErrNotFound))
+}
+
+func TestSQLiteStorage_GetAPIKeyByKey_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Save API key first
+	apiKey := createTestAPIKey()
+	apiKey.ArtifactUUID = config.UUID
+	err = storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	// Retrieve by key
+	retrieved, err := storage.GetAPIKeyByKey(apiKey.APIKey)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.UUID, apiKey.UUID)
+	assert.Equal(t, retrieved.APIKey, apiKey.APIKey)
+}
+
+func TestSQLiteStorage_GetAPIKeysByAPI_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config1 := createTestStoredConfig()
+	config1.UUID = "api1"
+	err := storage.SaveConfig(config1)
+	assert.NilError(t, err)
+
+	config2 := createTestStoredConfig()
+	config2.UUID = "api2"
+	err = storage.SaveConfig(config2)
+	assert.NilError(t, err)
+
+	// Create API keys for different APIs
+	apiKey1 := createTestAPIKey()
+	apiKey1.UUID = "0000-key1-0000-000000000000"
+	apiKey1.ArtifactUUID = "api1"
+	apiKey1.Name = "0000-key1-0000-000000000000"
+
+	apiKey2 := createTestAPIKey()
+	apiKey2.UUID = "0000-key2-0000-000000000000"
+	apiKey2.ArtifactUUID = "api1"
+	apiKey2.Name = "0000-key2-0000-000000000000"
+
+	apiKey3 := createTestAPIKey()
+	apiKey3.UUID = "key3"
+	apiKey3.ArtifactUUID = "api2"
+	apiKey3.Name = "key3"
+
+	err = storage.SaveAPIKey(apiKey1)
+	assert.NilError(t, err)
+	err = storage.SaveAPIKey(apiKey2)
+	assert.NilError(t, err)
+	err = storage.SaveAPIKey(apiKey3)
+	assert.NilError(t, err)
+
+	// Get keys for api1
+	keys, err := storage.GetAPIKeysByAPI("api1")
+	assert.NilError(t, err)
+	assert.Equal(t, len(keys), 2)
+
+	// Verify correct keys returned
+	keyIDs := make(map[string]bool)
+	for _, key := range keys {
+		keyIDs[key.UUID] = true
+		assert.Equal(t, key.ArtifactUUID, "api1")
+	}
+	assert.Assert(t, keyIDs["0000-key1-0000-000000000000"])
+	assert.Assert(t, keyIDs["0000-key2-0000-000000000000"])
+}
+
+func TestLoadAPIKeysFromDatabase_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Create test API key
+	apiKey := createTestAPIKey()
+	apiKey.ArtifactUUID = config.UUID
+	err = storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	// Load into stores
+	configStore := NewConfigStore()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	apiKeyStore := NewAPIKeyStore(logger)
+	err = LoadAPIKeysFromDatabase(storage, configStore, apiKeyStore)
+	assert.NilError(t, err)
+
+	// Verify API key is loaded in both stores
+	_, err = configStore.GetAPIKeyByID(apiKey.ArtifactUUID, apiKey.UUID)
+	assert.NilError(t, err)
+
+	allKeys := apiKeyStore.GetAll()
+	found := false
+	for _, key := range allKeys {
+		if key.UUID == apiKey.UUID {
+			found = true
+			break
+		}
+	}
+	assert.Assert(t, found, "API key not found in apiKeyStore")
+}
+
+func TestLoadAPIKeysFromDatabase_GetAllError(t *testing.T) {
+	// Use closed database to simulate error
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath}, logger)
+	assert.NilError(t, err)
+	storage := store.(*sqlStore)
+	storage.db.Close() // Close to cause error
+
+	configStore := NewConfigStore()
+	apiKeyStore := NewAPIKeyStore(logger)
+	err = LoadAPIKeysFromDatabase(storage, configStore, apiKeyStore)
+	assert.Assert(t, err != nil)
+}
+
+type failingAPIKeyStore struct {
+	err error
+}
+
+func (f *failingAPIKeyStore) Store(_ *models.APIKey) error {
+	return f.err
+}
+
+func TestLoadAPIKeysFromDatabase_APIKeyStoreErrorRollsBackConfigStore(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Create test API key
+	apiKey := createTestAPIKey()
+	apiKey.ArtifactUUID = config.UUID
+	err = storage.SaveAPIKey(apiKey)
+	assert.NilError(t, err)
+
+	configStore := NewConfigStore()
+	loaderStore := &failingAPIKeyStore{err: fmt.Errorf("simulated apiKeyStore.Store failure")}
+
+	err = LoadAPIKeysFromDatabase(storage, configStore, loaderStore)
+	assert.Assert(t, err != nil)
+	assert.Assert(t, strings.Contains(err.Error(), "rolled back ConfigStore entry"))
+
+	_, getErr := configStore.GetAPIKeyByID(apiKey.ArtifactUUID, apiKey.UUID)
+	assert.Assert(t, errors.Is(getErr, ErrNotFound))
+}
+
+func TestSQLiteStorage_CountActiveAPIKeysByUserAndAPI_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	// Save a config first to satisfy foreign key constraint
+	config := createTestStoredConfig()
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	// Create API keys with different users and APIs
+	apiKey1 := createTestAPIKey()
+	apiKey1.UUID = "0000-key1-0000-000000000000"
+	apiKey1.ArtifactUUID = config.UUID
+	apiKey1.CreatedBy = "user1"
+	apiKey1.Status = models.APIKeyStatusActive
+
+	apiKey2 := createTestAPIKey()
+	apiKey2.UUID = "0000-key2-0000-000000000000"
+	apiKey2.ArtifactUUID = config.UUID
+	apiKey2.CreatedBy = "user1"
+	apiKey2.Status = models.APIKeyStatusActive
+
+	apiKey3 := createTestAPIKey()
+	apiKey3.UUID = "key3"
+	apiKey3.ArtifactUUID = config.UUID
+	apiKey3.CreatedBy = "user2"
+	apiKey3.Status = models.APIKeyStatusActive
+
+	err = storage.SaveAPIKey(apiKey1)
+	assert.NilError(t, err)
+	err = storage.SaveAPIKey(apiKey2)
+	assert.NilError(t, err)
+	err = storage.SaveAPIKey(apiKey3)
+	assert.NilError(t, err)
+
+	// Count keys for user1 and api1
+	count, err := storage.CountActiveAPIKeysByUserAndAPI(config.UUID, "user1")
+	assert.NilError(t, err)
+	assert.Equal(t, count, 2)
+
+	// Count keys for user2 and api1
+	count, err = storage.CountActiveAPIKeysByUserAndAPI(config.UUID, "user2")
+	assert.NilError(t, err)
+	assert.Equal(t, count, 1)
+}
+
+func TestSQLiteStorage_SaveSubscription_AllowsUndeployedAPI(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	subscription := createTestSubscription()
+	subscription.ID = "undeployed-subscription"
+	subscription.APIID = "undeployed-api"
+
+	err := storage.SaveSubscription(subscription)
+	assert.NilError(t, err)
+
+	retrieved, err := storage.GetSubscriptionByID(subscription.ID, storage.gatewayId)
+	assert.NilError(t, err)
+	assert.Equal(t, retrieved.ID, subscription.ID)
+	assert.Equal(t, retrieved.APIID, subscription.APIID)
+	assert.Assert(t, retrieved.SubscriptionTokenHash != "")
+}
+
+func TestSQLiteStorage_ReplaceApplicationAPIKeyMappings_Success(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	config := createTestStoredConfig()
+	config.UUID = "mapped-api"
+	config.Handle = "mapped-api"
+	err := storage.SaveConfig(config)
+	assert.NilError(t, err)
+
+	apiKey1 := createTestAPIKey()
+	apiKey1.UUID = "mapped-key-1"
+	apiKey1.Name = "mapped-key-1"
+	apiKey1.ArtifactUUID = config.UUID
+	apiKey1.Source = "local"
+	err = storage.SaveAPIKey(apiKey1)
+	assert.NilError(t, err)
+
+	apiKey2 := createTestAPIKey()
+	apiKey2.UUID = "mapped-key-2"
+	apiKey2.Name = "mapped-key-2"
+	apiKey2.ArtifactUUID = config.UUID
+	apiKey2.Source = "local"
+	err = storage.SaveAPIKey(apiKey2)
+	assert.NilError(t, err)
+
+	application := &models.StoredApplication{
+		ApplicationUUID: "app-uuid-1",
+		ApplicationID:   "app-id-1",
+		ApplicationName: "App One",
+		ApplicationType: "web",
+	}
+
+	removedKeyIDs, err := storage.ReplaceApplicationAPIKeyMappings(application, []*models.ApplicationAPIKeyMapping{
+		{
+			ApplicationUUID: application.ApplicationUUID,
+			APIKeyID:        apiKey1.UUID,
+		},
+	})
+	assert.NilError(t, err)
+	assert.DeepEqual(t, removedKeyIDs, []string{})
+
+	var gatewayID string
+	var applicationName string
+	err = storage.db.QueryRow(`
+		SELECT gateway_id, application_name
+		FROM applications
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&gatewayID, &applicationName)
+	assert.NilError(t, err)
+	assert.Equal(t, gatewayID, "platform-gateway-id")
+	assert.Equal(t, applicationName, "App One")
+
+	var mappingCount int
+	var mappedKeyID string
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM application_api_keys
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&mappingCount)
+	assert.NilError(t, err)
+	assert.Equal(t, mappingCount, 1)
+
+	err = storage.db.QueryRow(`
+		SELECT api_key_id
+		FROM application_api_keys
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&mappedKeyID)
+	assert.NilError(t, err)
+	assert.Equal(t, mappedKeyID, apiKey1.UUID)
+
+	application.ApplicationName = "App One Updated"
+	removedKeyIDs, err = storage.ReplaceApplicationAPIKeyMappings(application, []*models.ApplicationAPIKeyMapping{
+		{
+			ApplicationUUID: application.ApplicationUUID,
+			APIKeyID:        apiKey2.UUID,
+		},
+		{
+			ApplicationUUID: application.ApplicationUUID,
+			APIKeyID:        apiKey2.UUID,
+		},
+	})
+	assert.NilError(t, err)
+	assert.DeepEqual(t, removedKeyIDs, []string{apiKey1.UUID})
+
+	err = storage.db.QueryRow(`
+		SELECT application_name
+		FROM applications
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&applicationName)
+	assert.NilError(t, err)
+	assert.Equal(t, applicationName, "App One Updated")
+
+	err = storage.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM application_api_keys
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&mappingCount)
+	assert.NilError(t, err)
+	assert.Equal(t, mappingCount, 1)
+
+	err = storage.db.QueryRow(`
+		SELECT api_key_id
+		FROM application_api_keys
+		WHERE application_uuid = ? AND gateway_id = ?
+	`, application.ApplicationUUID, "platform-gateway-id").Scan(&mappedKeyID)
+	assert.NilError(t, err)
+	assert.Equal(t, mappedKeyID, apiKey2.UUID)
+}
+
+func TestSQLiteStorage_GetAPIKeysByApplicationUUID_ReturnsMappedActiveKeys(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	configA := createTestStoredConfig()
+	configA.UUID = "app-query-api-a"
+	configA.Handle = "app-query-api-a"
+	err := storage.SaveConfig(configA)
+	assert.NilError(t, err)
+
+	configB := createTestStoredConfig()
+	configB.UUID = "app-query-api-b"
+	configB.Handle = "app-query-api-b"
+	err = storage.SaveConfig(configB)
+	assert.NilError(t, err)
+
+	activeMappedKey := createTestAPIKey()
+	activeMappedKey.UUID = "app-query-key-active"
+	activeMappedKey.Name = "app-query-key-active"
+	activeMappedKey.ArtifactUUID = configA.UUID
+	err = storage.SaveAPIKey(activeMappedKey)
+	assert.NilError(t, err)
+
+	revokedMappedKey := createTestAPIKey()
+	revokedMappedKey.UUID = "app-query-key-revoked"
+	revokedMappedKey.Name = "app-query-key-revoked"
+	revokedMappedKey.ArtifactUUID = configA.UUID
+	revokedMappedKey.Status = models.APIKeyStatusRevoked
+	err = storage.SaveAPIKey(revokedMappedKey)
+	assert.NilError(t, err)
+
+	otherApplicationKey := createTestAPIKey()
+	otherApplicationKey.UUID = "app-query-key-other-app"
+	otherApplicationKey.Name = "app-query-key-other-app"
+	otherApplicationKey.ArtifactUUID = configB.UUID
+	err = storage.SaveAPIKey(otherApplicationKey)
+	assert.NilError(t, err)
+
+	applicationOne := &models.StoredApplication{
+		ApplicationUUID: "app-query-uuid-1",
+		ApplicationID:   "app-query-id-1",
+		ApplicationName: "Application One",
+		ApplicationType: "web",
+	}
+	_, err = storage.ReplaceApplicationAPIKeyMappings(applicationOne, []*models.ApplicationAPIKeyMapping{
+		{
+			ApplicationUUID: applicationOne.ApplicationUUID,
+			APIKeyID:        activeMappedKey.UUID,
+		},
+		{
+			ApplicationUUID: applicationOne.ApplicationUUID,
+			APIKeyID:        revokedMappedKey.UUID,
+		},
+	})
+	assert.NilError(t, err)
+
+	applicationTwo := &models.StoredApplication{
+		ApplicationUUID: "app-query-uuid-2",
+		ApplicationID:   "app-query-id-2",
+		ApplicationName: "Application Two",
+		ApplicationType: "web",
+	}
+	_, err = storage.ReplaceApplicationAPIKeyMappings(applicationTwo, []*models.ApplicationAPIKeyMapping{
+		{
+			ApplicationUUID: applicationTwo.ApplicationUUID,
+			APIKeyID:        otherApplicationKey.UUID,
+		},
+	})
+	assert.NilError(t, err)
+
+	apiKeys, err := storage.GetAPIKeysByApplicationUUID(applicationOne.ApplicationUUID)
+	assert.NilError(t, err)
+	assert.Equal(t, 1, len(apiKeys))
+	if len(apiKeys) == 1 {
+		assert.Equal(t, activeMappedKey.UUID, apiKeys[0].UUID)
+		assert.Equal(t, applicationOne.ApplicationUUID, apiKeys[0].ApplicationID)
+		assert.Equal(t, applicationOne.ApplicationName, apiKeys[0].ApplicationName)
+	}
+}
+
+// Helper functions
+
+func setupTestStorage(t *testing.T) *sqlStore {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	metrics.Init()
+
+	store, err := NewStorage(BackendConfig{Type: "sqlite", SQLitePath: dbPath, GatewayID: "platform-gateway-id"}, logger)
+	assert.NilError(t, err)
+
+	return store.(*sqlStore)
+}
+
+func createTestStoredConfig() *models.StoredConfig {
+	configCounter++
+	apiConfig := api.RestAPI{
+		ApiVersion: api.RestAPIApiVersionGatewayApiPlatformWso2Comv1alpha1,
+		Kind:       api.RestAPIKindRestApi,
+		Metadata:   api.Metadata{Name: fmt.Sprintf("test-api-%d", configCounter)},
+		Spec: api.APIConfigData{
+			DisplayName: fmt.Sprintf("Test API %d", configCounter),
+			Version:     "v1.0.0",
+			Context:     fmt.Sprintf("/test-%d", configCounter),
+		},
+	}
+	return &models.StoredConfig{
+		UUID:                fmt.Sprintf("test-config-%d", configCounter),
+		Kind:                string(api.RestAPIKindRestApi),
+		Handle:              fmt.Sprintf("test-api-%d", configCounter),
+		DisplayName:         fmt.Sprintf("Test API %d", configCounter),
+		Version:             "v1.0.0",
+		Configuration:       apiConfig,
+		SourceConfiguration: apiConfig,
+		DesiredState:        models.StateDeployed,
+		Origin:              models.OriginGatewayAPI,
+		CreatedAt:           time.Now(),
+		UpdatedAt:           time.Now(),
+	}
+}
+
+func createTestLLMProviderTemplate() *models.StoredLLMProviderTemplate {
+	llmTemplateCounter++
+	return &models.StoredLLMProviderTemplate{
+		UUID: fmt.Sprintf("test-template-%d", llmTemplateCounter),
+		Configuration: api.LLMProviderTemplate{
+			ApiVersion: api.LLMProviderTemplateApiVersionGatewayApiPlatformWso2Comv1alpha1,
+			Kind:       api.LLMProviderTemplateKindLlmProviderTemplate,
+			Metadata:   api.Metadata{Name: fmt.Sprintf("test-template-%d", llmTemplateCounter)},
+			Spec: api.LLMProviderTemplateData{
+				DisplayName: fmt.Sprintf("Test Template %d", llmTemplateCounter),
+			},
+		},
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+}
+
+func createTestStoredCertificate() *models.StoredCertificate {
+	return &models.StoredCertificate{
+		UUID:        fmt.Sprintf("test-cert-%d", time.Now().UnixNano()),
+		Name:        "test-certificate",
+		Certificate: []byte("-----BEGIN CERTIFICATE-----\nMIIC...\n-----END CERTIFICATE-----"),
+		Subject:     "CN=test.example.com",
+		Issuer:      "CN=Test CA",
+		NotBefore:   time.Now(),
+		NotAfter:    time.Now().Add(365 * 24 * time.Hour),
+		CertCount:   1,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+}
+
+func createTestAPIKey() *models.APIKey {
+	apiKeyCounter++
+	return &models.APIKey{
+		UUID:         fmt.Sprintf("test-apikey-%d", apiKeyCounter),
+		Name:         fmt.Sprintf("Test API Key %d", apiKeyCounter),
+		APIKey:       fmt.Sprintf("apk_%d_%d", apiKeyCounter, time.Now().UnixNano()),
+		MaskedAPIKey: "apk_***",
+		ArtifactUUID: "0000-test-api-id-0000-000000000000",
+		Status:       models.APIKeyStatusActive,
+		CreatedAt:    time.Now(),
+		CreatedBy:    "test-user",
+		UpdatedAt:    time.Now(),
+	}
+}
+
+func createTestSubscription() *models.Subscription {
+	subscriptionCounter++
+	applicationID := fmt.Sprintf("test-application-%d", subscriptionCounter)
+	return &models.Subscription{
+		ID:                fmt.Sprintf("test-subscription-%d", subscriptionCounter),
+		APIID:             fmt.Sprintf("test-api-%d", subscriptionCounter),
+		ApplicationID:     &applicationID,
+		SubscriptionToken: fmt.Sprintf("subscription-token-%d-%d", subscriptionCounter, time.Now().UnixNano()),
+		Status:            models.SubscriptionStatusActive,
+		CreatedAt:         time.Now(),
+		UpdatedAt:         time.Now(),
+	}
+}
+
+func TestSQLiteStorage_UpsertConfig(t *testing.T) {
+	storage := setupTestStorage(t)
+	defer storage.db.Close()
+
+	t.Run("Insert new config", func(t *testing.T) {
+		cfg := createTestStoredConfig()
+		deployedAt := time.Now()
+		cfg.DeployedAt = &deployedAt
+		cfg.DeploymentID = "dep-001"
+		cfg.Origin = models.OriginControlPlane
+
+		updated, err := storage.UpsertConfig(cfg)
+		assert.NilError(t, err)
+		assert.Assert(t, updated)
+
+		// Verify it was inserted
+		retrieved, err := storage.GetConfig(cfg.UUID)
+		assert.NilError(t, err)
+		assert.Equal(t, cfg.UUID, retrieved.UUID)
+		assert.Equal(t, cfg.DeploymentID, retrieved.DeploymentID)
+	})
+
+	t.Run("Update with newer deployed_at succeeds", func(t *testing.T) {
+		cfg := createTestStoredConfig()
+		olderTime := time.Now().Add(-1 * time.Hour)
+		cfg.DeployedAt = &olderTime
+		cfg.DeploymentID = "dep-old"
+		cfg.Origin = models.OriginControlPlane
+
+		// Insert initial
+		updated, err := storage.UpsertConfig(cfg)
+		assert.NilError(t, err)
+		assert.Assert(t, updated)
+
+		// Update with newer timestamp
+		newerTime := time.Now()
+		cfg.DeployedAt = &newerTime
+		cfg.DeploymentID = "dep-new"
+		cfg.DesiredState = models.StateUndeployed
+
+		updated, err = storage.UpsertConfig(cfg)
+		assert.NilError(t, err)
+		assert.Assert(t, updated)
+
+		// Verify the update took effect
+		retrieved, err := storage.GetConfig(cfg.UUID)
+		assert.NilError(t, err)
+		assert.Equal(t, "dep-new", retrieved.DeploymentID)
+		assert.Equal(t, models.StateUndeployed, retrieved.DesiredState)
+	})
+
+	t.Run("Update with older deployed_at is skipped (stale event)", func(t *testing.T) {
+		cfg := createTestStoredConfig()
+		newerTime := time.Now()
+		cfg.DeployedAt = &newerTime
+		cfg.DeploymentID = "dep-current"
+		cfg.Origin = models.OriginControlPlane
+
+		// Insert with newer timestamp
+		updated, err := storage.UpsertConfig(cfg)
+		assert.NilError(t, err)
+		assert.Assert(t, updated)
+
+		// Try to upsert with older timestamp — should be skipped
+		olderTime := newerTime.Add(-1 * time.Hour)
+		cfg.DeployedAt = &olderTime
+		cfg.DeploymentID = "dep-stale"
+		cfg.DesiredState = models.StateUndeployed
+
+		updated, err = storage.UpsertConfig(cfg)
+		assert.NilError(t, err)
+		assert.Assert(t, !updated) // Should NOT have updated
+
+		// Verify original data is preserved
+		retrieved, err := storage.GetConfig(cfg.UUID)
+		assert.NilError(t, err)
+		assert.Equal(t, "dep-current", retrieved.DeploymentID)
+		assert.Equal(t, models.StateDeployed, retrieved.DesiredState)
+	})
+
+	t.Run("Missing handle returns error", func(t *testing.T) {
+		cfg := createTestStoredConfig()
+		cfg.Handle = ""
+		deployedAt := time.Now()
+		cfg.DeployedAt = &deployedAt
+
+		_, err := storage.UpsertConfig(cfg)
+		assert.Assert(t, err != nil)
+		assert.Assert(t, strings.Contains(err.Error(), "handle"))
+	})
+}
