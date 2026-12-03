@@ -346,6 +346,9 @@ Follow CLEAN_CLUSTER_DEPLOYMENT.md Phase C and the `is740-deploy-and-switch` ski
 
 - Google login (optional): fill `credentials.json` `google.clientId/clientSecret` BEFORE the setup run;
   without them its Phase 2b is skipped with a warning.
+  Tell the user: `rami.desilva@gmail.com` is the Google-login customer with demo data (local IS user in the
+  customer group + a dataset in every pack's mock backend), so a Google login with that account shows a
+  populated customer home screen. Another Gmail needs its own identity.json user and data_mappings.bal entry.
 - Before `configure-is-key-manager.sh`, check `k8_deployments/am-all-in-one/aio-min.yaml`'s
   `wso2.apim.configurations.encryption.key` is 64 (or 48) hex chars; otherwise key-manager creation fails
   with `"Error while encrypting values"` (fix: `openssl rand -hex 32`, `helm upgrade aio ...`, re-run).

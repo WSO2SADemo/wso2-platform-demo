@@ -62,9 +62,11 @@ Create these yourself. Don't reuse anyone else's keys or `credentials.json`.
 | Moesif | 3 applications: AI Gateway, Platform Gateway, APIM All-in-One. Copy each Application ID | Required for the per-call cost view (Phase K2) |
 | WSO2 Agent Manager | An account at console.agent-manager.cloud.wso2.com. You register the agents yourself later (Claude tells you when) | Required |
 | Anthropic API key | Only for the Claude Code proxy in the guardrail lab | Optional |
-| Google OAuth web client | Authorized redirect URI `https://<your-ngrok-domain>/commonauth` | Optional ("Sign in with Google") |
+| Google OAuth web client | Authorized redirect URI `https://<your-ngrok-domain>/commonauth`. The Google-login demo customer is `rami.desilva@gmail.com` (see below) | Optional ("Sign in with Google") |
 | Mailtrap Email Sandbox | SMTP host, port, user and password | Optional (IS self-registration and recovery mail) |
 | Curity licence file | Trial licence | Optional (Curity add-on only) |
+
+**"Sign in with Google" demo data:** `rami.desilva@gmail.com` already has demo data: it is a local customer in every pack's `identity.json` and has a dataset in each mock backend, so signing in with that Google account shows a populated home screen (customer portal). To demo Google login with a different Gmail account, add it as a user in `use_cases/<id>/identity.json` (customer group) and give it an entry in the mock backend's `data_mappings.bal`, then re-run `setup-is-identity-resources.sh` and the pack's `01-deploy-mock-backend.sh`.
 
 You do **not** create:
 - an M2M app in IS. A script creates `fullflowManagementApp` with the IS admin user.

@@ -50,6 +50,8 @@ Pre-flight (do all of this before Phase A)
    - WSO2 Agent Manager account
    - only for the scenarios I picked: Anthropic API key (Claude Code proxy), Google OAuth client,
      Mailtrap SMTP, Curity license file
+   - if I pick Google login: tell me that rami.desilva@gmail.com is the Google-login customer with demo data
+     (another Gmail needs its own identity.json user and data_mappings.bal entry)
    Tell me which ones are optional, and what I do NOT need to create (e.g. an M2M app in IS — a script
    creates it with the IS admin user —, Docker Hub).
 2. Use credentials.json_example to create credentials.json. I'll paste my credentials in the chat; add them
@@ -1243,9 +1245,13 @@ blank). It also sets `useMappedLocalSubject: true` on the app ("Assign local use
 identifier"). Without that, the token is issued to the federated identity (no roles, no `user_action`), and
 Platform GW's jwt-auth returns a bare 401 on `/insurance/customer/*`. Check after a Google login: the
 token's `sub` must be the local user's SCIM ID and `scope` must contain `user_action`.
-For each Google user, also create a local user with the same email in `insu_customer` (add it to
-`setup-is-identity-resources.sh`'s user list) and a `mock_insurance_backend/data_mappings.bal` entry, then
-re-run `scripts/01-deploy-mock-backend.sh`.
+**Demo data:** `rami.desilva@gmail.com` is already set up for this. It is a local user in `insu_customer`
+(identity.json, key `rami`) with its own policy POL-HEALTH-013 and claims CLM-018/CLM-019 in
+`mock_insurance_backend/data_mappings.bal` (energy and tax have it too), so signing in with that Google
+account lands on a populated home screen. For any other Google user, also create a local user with the same
+email in `insu_customer` (add it to identity.json's `users` and the customer group) and a
+`mock_insurance_backend/data_mappings.bal` entry, then re-run `setup-is-identity-resources.sh` and
+`scripts/01-deploy-mock-backend.sh`.
 
 ---
 

@@ -33,6 +33,8 @@ Pre-flight (do all of this before Phase A)
    - WSO2 Agent Manager account
    - only for the scenarios I picked: Anthropic API key (Claude Code proxy), Google OAuth client,
      Mailtrap SMTP, Curity license file
+   - if I pick Google login: tell me that rami.desilva@gmail.com is the Google-login customer with demo data
+     (another Gmail needs its own identity.json user and data_mappings.bal entry)
    Tell me which ones are optional, and what I do NOT need to create (e.g. an M2M app in IS — a script
    creates it with the IS admin user —, Docker Hub).
 2. Use credentials.json_example to create credentials.json. I'll paste my credentials in the chat; add them
