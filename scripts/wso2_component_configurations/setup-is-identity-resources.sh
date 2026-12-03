@@ -383,7 +383,24 @@ user_id() {
 # key|username|given|family|layer
 USERS=("adminwso2|admin@demo.choreolabs.com|admin|admin|platform")   # Asgardeo's org owner: AI Workspace / API Portal admin
 if has_uc; then
-  while IFS= read -r l; do [[ -n "$l" ]] && USERS+=("$l|usecase"); done < <(jq -r '.users // [] | .[] | "\(.key)|\(.username)|\(.given)|\(.family)"' "$IDF")
+  # "$googleDemoUser" = the demo presenter's own Gmail (credentials.json demoUsers.googleUser): a local customer
+  # that "Sign in with Google" links to (Google JIT looks the account up by email = username). The mock backend
+  # re-keys its "$googleDemoUser" dataset to the same address. Skipped when demoUsers.googleUser is empty.
+  GOOGLE_DEMO_USER=$(jq -r '.demoUsers.googleUser // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' "$CREDENTIALS_FILE")
+  GOOGLE_DEMO_NAME=$(jq -r '.demoUsers.googleUserName // ""' "$CREDENTIALS_FILE")
+  [[ -n "$GOOGLE_DEMO_USER" ]] && log "Google demo user: $GOOGLE_DEMO_USER" \
+    || warn "credentials.json demoUsers.googleUser not set: no Google-login customer with demo data"
+  while IFS= read -r l; do [[ -n "$l" ]] && USERS+=("$l|usecase"); done < <(jq -r --arg g "$GOOGLE_DEMO_USER" --arg n "$GOOGLE_DEMO_NAME" '
+    .users // [] | .[]
+    | if .username == "$googleDemoUser" then
+        if $g == "" then empty
+        else .username = $g
+             | if ($n | test("\\S")) then ($n | split(" ") | map(select(. != ""))) as $w
+                 | .given = $w[0] | .family = (if ($w | length) > 1 then ($w[1:] | join(" ")) else .family end)
+               else . end
+        end
+      else . end
+    | "\(.key)|\(.username)|\(.given)|\(.family)"' "$IDF")
 fi
 for u in "${USERS[@]}"; do
   IFS='|' read -r key un given family layer <<<"$u"
@@ -439,7 +456,8 @@ for g in ${GROUPS_SPEC[@]+"${GROUPS_SPEC[@]}"}; do
   CODE=$(api GET "/scim2/Groups?filter=$(enc "displayName eq $gname")"); must 200 "lookup group $gname"
   gid=$(jq -r '.Resources[0].id // empty' "$RESP"); have=$(jq -c '[.Resources[0].members[]?.value]' "$RESP")
   want='[]'
-  for m in $members; do v="UID_$m"; want=$(jq -c --arg id "${!v}" '. + [$id]' <<<"$want"); done
+  for m in $members; do v="UID_$m"; [[ -n "${!v:-}" ]] || continue   # e.g. "google" when demoUsers.googleUser is empty
+    want=$(jq -c --arg id "${!v}" '. + [$id]' <<<"$want"); done
   if [[ -z "$gid" ]]; then
     CODE=$(api POST /scim2/Groups "$(jq -nc --arg n "$gname" --argjson w "$want" '{displayName:$n,members:[$w[]|{value:.}]}')" application/scim+json)
     must 201 "create group $gname"; gid=$(jq -r .id "$RESP"); ok "Created group $gname"
@@ -646,8 +664,9 @@ for r in "${ROLES[@]}"; do
     case "$u" in
       agent:*) av="AID_${u#agent:}"; id=${!av} ;;
       admin)   id=$ADMIN_UID ;;
-      *)       uv="UID_$u"; id=${!uv} ;;
+      *)       uv="UID_$u"; id=${!uv:-} ;;
     esac
+    [[ -n "$id" ]] || continue
     add_u=$(jq -c --arg id "$id" '. + [$id]' <<<"$add_u")
   done
   add_g=$(jq -c --argjson c "$cur" '[.[]|select(. as $x|[$c.groups[]?.value]|index($x)|not)]' <<<"$add_g")

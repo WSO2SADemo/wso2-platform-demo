@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 python3 "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/usecase/render-local-config.py" energy --quiet   # fresh clone: gitignored Config.toml/config-maps/secrets from *.tmpl + credentials.json
+python3 "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/usecase/sync-google-demo-user.py" energy   # demoUsers.googleUser -> backend config (Google-login demo data)
 
 # ========================================
 # STEP 1: Deploy the energy mock backend (incl. its MCP server)

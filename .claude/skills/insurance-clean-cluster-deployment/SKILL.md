@@ -76,6 +76,7 @@ only the last 4–6 characters.
 | 6 | **Moesif: 3 applications** (optional, analytics only) | moesif.com → one app each for AI Gateway, Platform Gateway, APIM AIO → Settings → API Keys → Collector Application Id. | `AIMoesif.key`, `APIPlatformMoesif.key`, `APIMAIOMoesif.key` |
 | 7 | **WSO2 Agent Manager account** | console.agent-manager.cloud.wso2.com. Agents are registered later (Phase G); nothing to copy now. | filled in Phase G |
 | 8 | *(optional)* **Google OAuth web client** for Google login on IS | console.cloud.google.com → Credentials → OAuth client ID (Web). Authorized redirect URI `https://<ngrok-domain>/commonauth`. | `google.clientId`, `google.clientSecret` |
+| 8b | *(optional, with 8)* **Presenter's own Gmail address + display name** | The Google account the presenter will log in with. It gets a local IS customer and a backend dataset, so the Google login shows data. | `demoUsers.googleUser`, `demoUsers.googleUserName` |
 | 9 | *(optional)* **Mailtrap Email Sandbox** for IS self-registration / recovery mail | mailtrap.io → Sandboxes → SMTP credentials. | `IdentityServer740.smtp.*` |
 | 10a | *(optional, guardrail lab / Phase R)* **Anthropic API key** for `ClaudeCodeProxy` | console.anthropic.com → API keys | `claude.wso2ClaudeKey` |
 | 10b | *(optional, Curity scenario)* **Curity trial license** | Curity developer portal → license JSON file | `Curity.licenseFile` (local path; add the block from `features/curity/credentials.Curity.example.json`) |
@@ -192,7 +193,8 @@ off, `["*_customer_agent"]`; keyManager `WSO2IS740`; IS admin password generated
 `AIMoesif.key`, `APIPlatformMoesif.key`, `APIMAIOMoesif.key`. Keep `identityProvider.platformOrgHandle`
 (`fullfloworg`) and `useCase.active` (`insurance`). Optional, leave `""` to skip: `claude.wso2ClaudeKey` /
 `codeDemoSettingsFile`, `mistral.mistral_key` (scripts 02 / 02.2 skip Mistral when it's empty), `google.*`,
-`IdentityServer740.smtp.*` (`enabled: true` + username/password).
+`IdentityServer740.smtp.*` (`enabled: true` + username/password), `demoUsers.googleUser` / `googleUserName`
+(the presenter's own Gmail for the Google-login demo data, ask when Google login is chosen).
 
 `platformGateway.registrationToken` is `""` in the example. It is **the only manual step of the run**:
 the user creates it in the APIM Admin Portal in Phase B (see below), and you save it there.
@@ -346,6 +348,12 @@ Follow CLEAN_CLUSTER_DEPLOYMENT.md Phase C and the `is740-deploy-and-switch` ski
 
 - Google login (optional): fill `credentials.json` `google.clientId/clientSecret` BEFORE the setup run;
   without them its Phase 2b is skipped with a warning.
+- **Presenter's Gmail (optional, ask whenever Google login is chosen):** "Which Gmail account will you demo
+  'Sign in with Google' with, and what display name?" → `demoUsers.googleUser` / `googleUserName`. The setup
+  script creates it as a local customer (identity.json `$googleDemoUser`, the user Google JIT links to), and
+  `01-deploy-mock-backend.sh` → `scripts/usecase/sync-google-demo-user.py` writes it into the backend config,
+  which re-keys its `$googleDemoUser` dataset to that address. Set it before Phase C/E; if it changes later,
+  re-run `setup-is-identity-resources.sh` and the pack's `01-deploy-mock-backend.sh`.
 - Before `configure-is-key-manager.sh`, check `k8_deployments/am-all-in-one/aio-min.yaml`'s
   `wso2.apim.configurations.encryption.key` is 64 (or 48) hex chars; otherwise key-manager creation fails
   with `"Error while encrypting values"` (fix: `openssl rand -hex 32`, `helm upgrade aio ...`, re-run).

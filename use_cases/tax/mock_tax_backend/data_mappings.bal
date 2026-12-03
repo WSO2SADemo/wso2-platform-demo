@@ -18,6 +18,45 @@
 //  * B2B: Ledgerline Accountants users see the clients who authorised the firm; PayBridge Payroll users
 //    see the employees whose withholding the firm submits (getPartnerClients).
 //  * Deadlines: 2025 amendments close 31 Dec 2026; 2026 returns due 30 Jun 2027; online-filing maintenance notice.
+//  * "$googleDemoUser" — the demo presenter's own Gmail (credentials.json demoUsers.googleUser): return filed
+//    by Ledgerline, €150 education refund PAID. setup-is-identity-resources.sh creates the matching local IS
+//    user that "Sign in with Google" links to; logic.bal init() re-keys this data to that address (dropped
+//    when unset, see rekeyGoogleDemoUser below).
+
+// The demo presenter's Gmail address and display name (credentials.json demoUsers.googleUser /
+// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = no Google-login taxpayer.
+configurable string googleDemoUser = "";
+configurable string googleDemoUserName = "";
+const GOOGLE_DEMO_KEY = "$googleDemoUser";
+
+// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, or drop them when it is not set (called by init()).
+function rekeyGoogleDemoUser() {
+    string email = googleDemoUser.trim().toLowerAscii();
+    Taxpayer? taxpayer = taxpayerDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    TaxReturn[]? taxReturns = returnDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    Assessment[]? assessments = assessmentDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    Refund[]? refunds = refundDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    if email == "" {
+        return;
+    }
+    if taxpayer is Taxpayer {
+        string name = googleDemoUserName.trim();
+        taxpayer.username = email;
+        if name != "" {
+            taxpayer.fullName = name;
+        }
+        taxpayerDatabase[email] = taxpayer;
+    }
+    if taxReturns is TaxReturn[] {
+        returnDatabase[email] = taxReturns;
+    }
+    if assessments is Assessment[] {
+        assessmentDatabase[email] = assessments;
+    }
+    if refunds is Refund[] {
+        refundDatabase[email] = refunds;
+    }
+}
 
 // Income-tax bands (fictional): [from €, rate %], applied marginally to the gross income.
 final [decimal, decimal][] & readonly TAX_BANDS = [[0, 0], [12000, 20], [30000, 30], [60000, 40]];
@@ -76,7 +115,7 @@ map<Taxpayer> taxpayerDatabase = {
     "pam@gmail.com": {username: "pam@gmail.com", tin: "CT301958462", fullName: "Pam Williams",
         taxpayerType: "INDIVIDUAL", address: "Chestnut Road 210", city: "Kestria", postcode: "3044",
         status: "ACTIVE", authorisedAgents: []},
-    "rami.desilva@gmail.com": {username: "rami.desilva@gmail.com", tin: "CT744120395", fullName: "Ramindu De Silva",
+    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, tin: "CT744120395", fullName: "Google Demo",
         taxpayerType: "INDIVIDUAL", address: "Quay Road 24", city: "Marenholt", postcode: "5811",
         status: "ACTIVE", authorisedAgents: [ag(LEDGERLINE, "TAX_AGENT", "ACTIVE", "2025-02-10")]},
     "emp@ctax.demo.choreolabs.com": {username: "emp@ctax.demo.choreolabs.com", tin: "CT215839406", fullName: "Emp Employee",
@@ -125,7 +164,7 @@ map<TaxReturn[]> returnDatabase = {
     "pam@gmail.com": [
         ret("TR-2025-1201", 2025, "2026-05-06", "SELF", "ASSESSED", 21000, [], 1980)
     ],
-    "rami.desilva@gmail.com": [
+    [GOOGLE_DEMO_KEY]: [
         ret("TR-2025-1301", 2025, "2026-03-30", LEDGERLINE, "ASSESSED", 30000, [ded("EDUCATION", 1000)], 3600)
     ],
     "emp@ctax.demo.choreolabs.com": [
@@ -176,7 +215,7 @@ map<Assessment[]> assessmentDatabase = {
             description: "Final assessment of the 2025 return: €180 paid twice in February is due back.",
             balanceEur: -180, dueDate: "2026-08-31", status: "REFUND_DUE"}
     ],
-    "rami.desilva@gmail.com": [
+    [GOOGLE_DEMO_KEY]: [
         {assessmentId: "AS-2025-1301", returnId: "TR-2025-1301", taxYear: 2025, kind: "FINAL", issuedDate: "2026-05-14",
             description: "Final assessment of the 2025 return: education deduction accepted, €150 refunded.",
             balanceEur: 0, dueDate: "2026-07-31", status: "SETTLED"}
@@ -220,7 +259,7 @@ map<Refund[]> refundDatabase = {
             reason: "My February instalment of €180 was debited twice; bank statement attached.",
             submittedDate: "2026-11-12", status: "PENDING"}
     ],
-    "rami.desilva@gmail.com": [
+    [GOOGLE_DEMO_KEY]: [
         {refundId: "REF-1003", returnId: "TR-2025-1301", taxYear: 2025, amountEur: 150.00,
             reason: "Education deduction for my evening course (€1,000 fees).",
             submittedDate: "2026-05-15", status: "PAID"}

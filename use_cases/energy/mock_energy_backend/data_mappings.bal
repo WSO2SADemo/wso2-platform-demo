@@ -15,6 +15,40 @@
 //  * B2B: SolTech Instaladores / VoltCharge users see their company's business supply and the
 //    add-on orders they install/operate (partner orders).
 //  * An ONGOING electricity outage in central Madrid (sam, emp, manager live there).
+//  * "$googleDemoUser" — the demo presenter's own Gmail (credentials.json demoUsers.googleUser): solar
+//    self-consumption customer in Bilbao. setup-is-identity-resources.sh creates the matching local IS user
+//    that "Sign in with Google" links to; init() below re-keys this data to that address (dropped when unset).
+
+// The demo presenter's Gmail address and display name (credentials.json demoUsers.googleUser /
+// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = no Google-login customer.
+configurable string googleDemoUser = "";
+configurable string googleDemoUserName = "";
+const GOOGLE_DEMO_KEY = "$googleDemoUser";
+
+// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, or drop them when it is not set.
+function init() {
+    string email = googleDemoUser.trim().toLowerAscii();
+    Account? account = accountDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    Bill[]? bills = billDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    MeterReading[]? readings = readingDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
+    if email == "" {
+        return;
+    }
+    if account is Account {
+        string name = googleDemoUserName.trim();
+        account.username = email;
+        if name != "" {
+            account.fullName = name;
+        }
+        accountDatabase[email] = account;
+    }
+    if bills is Bill[] {
+        billDatabase[email] = bills;
+    }
+    if readings is MeterReading[] {
+        readingDatabase[email] = readings;
+    }
+}
 
 const decimal VAT = 1.21;
 const decimal GAS_KWH_PER_M3 = 11.0;
@@ -74,7 +108,7 @@ map<Account> accountDatabase = {
             {cups: "ES0230000056789012PG", energyType: "GAS", address: "Carrer de Sants 210, 1º2ª",
                 city: "Barcelona", postcode: "08028", tariffCode: "GAS-FIX", contractedPowerKw: 0, status: "ACTIVE", addons: []}
         ]},
-    "rami.desilva@gmail.com": {username: "rami.desilva@gmail.com", customerId: "SOL-C-1013", fullName: "Ramindu De Silva",
+    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, customerId: "SOL-C-1013", fullName: "Google Demo",
         segment: "RESIDENTIAL", socialBonus: false, supplyPoints: [
             {cups: "ES0021000067890123RS", energyType: "ELECTRICITY", address: "Calle Ercilla 24, 4ºD",
                 city: "Bilbao", postcode: "48011", tariffCode: "SOLAR-COMP", contractedPowerKw: 5.75, status: "ACTIVE",
@@ -156,7 +190,7 @@ map<Bill[]> billDatabase = {
         {billId: "FAC-2026-09-1201", cups: "ES0230000056789012PG", energyType: "GAS", periodStart: "2026-09-01",
             periodEnd: "2026-09-30", consumptionKwh: 980, estimated: false, amountEur: 109.15, dueDate: "2026-10-25", status: "PAID"}
     ],
-    "rami.desilva@gmail.com": [
+    [GOOGLE_DEMO_KEY]: [
         {billId: "FAC-2026-10-1301", cups: "ES0021000067890123RS", energyType: "ELECTRICITY", periodStart: "2026-10-01",
             periodEnd: "2026-10-31", consumptionKwh: 190, estimated: false, amountEur: 41.80, dueDate: "2026-11-25", status: "DUE"}
     ],
@@ -225,7 +259,7 @@ map<MeterReading[]> readingDatabase = {
         {cups: "ES0230000056789012PG", date: "2026-10-31", value: 4478.2, unit: "m3", 'source: "ESTIMATED"},
         {cups: "ES0031000045678901PW", date: "2026-10-31", value: 3820, unit: "kWh", 'source: "ACTUAL"}
     ],
-    "rami.desilva@gmail.com": [
+    [GOOGLE_DEMO_KEY]: [
         {cups: "ES0021000067890123RS", date: "2026-10-31", value: 8410, unit: "kWh", 'source: "ACTUAL"}
     ],
     "emp@enrg.demo.choreolabs.com": [

@@ -41,7 +41,7 @@
     ],
     "agents": ["Insurance Agent", "Internal insurance agent", "Insurance Guardrail Agent"],
     "groups": ["insu_customer", "insu_employee", "insu_manager"],
-    "users": ["sam@gmail.com", "pam@gmail.com", "rami.desilva@gmail.com", "emp@insu.demo.choreolabs.com", "manager@insu.demo.choreolabs.com"],
+    "users": ["sam@gmail.com", "pam@gmail.com", "$googleDemoUser", "emp@insu.demo.choreolabs.com", "manager@insu.demo.choreolabs.com"],
     "apiResources": ["mcp://insurance-mcp"],
     "apimSharedScopes": ["user_action", "update_policy", "list_policies", "insurance_agent_ops"],
     "organizations": ["Best Car Mart", "Acme Logistics"],
@@ -53,7 +53,7 @@
         "InsuranceInternalAgentServiceApp", "InsuranceGuardrailApp", "InsuranceB2BPortalApp", "InsuranceB2BProvisioner"
       ],
       "agents": ["insurance_customer_agent", "insurance_internal_agent", "insurance_guardrail_agent"],
-      "users": ["sam", "pam", "rami", "emp", "manager"],
+      "users": ["sam", "pam", "google", "emp", "manager"],
       "groups": ["insu_customer", "insu_employee", "insu_manager"],
       "organizations": ["bestCarMart", "acmeLogistics"]
     }

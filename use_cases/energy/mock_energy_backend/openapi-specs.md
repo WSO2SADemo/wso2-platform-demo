@@ -29,7 +29,7 @@ k8s service `energy-backend-svc.ballerina.svc.cluster.local`. Code: `types.bal` 
 | manager@enrg.demo.choreolabs.com | Supervisor who is also a customer (SSO showcase): own electricity + gas; EV charger ORDERED from VoltCharge; a REJECTED refund. |
 | jane@gmail.com | Wallet (VC) user; EV Drive tariff with an active VoltCharge charger. |
 | mark.taylor@example.com | Wallet sign-up: supply switching to Solara (PENDING_SWITCH). |
-| rami.desilva@gmail.com | Solar self-consumption tariff, panels installed by SolTech. |
+| `$googleDemoUser` (the presenter's Gmail, `demoUsers.googleUser`) | Solar self-consumption tariff, panels installed by SolTech. |
 | ana@ / luis@soltech.demo.choreolabs.com | B2B SolTech Instaladores: company supply in Toledo + `getPartnerOrders` (3 solar orders). |
 | carmen@ / diego@voltcharge.demo.choreolabs.com | B2B VoltCharge: depot supply in Getafe + 2 EV-charger orders. |
 | lucia_martin, javier_ruiz, elena_garcia, pablo_sanchez | No login — overdue bill, suspended contract, bakery business, social bonus — for the employee views. |
