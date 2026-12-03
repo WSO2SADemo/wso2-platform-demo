@@ -7,9 +7,18 @@ Temporal and Ballerina 2201.14.1 integrations. It runs on a single local cluster
 On top of that shared platform runs one **industry use-case pack** at a time: `insurance` (HealthGuard),
 `energy` (Solara Energía) or `tax` (Civica Tax Agency). Each pack has customer and employee portals, AI agents with
 RAG and on-behalf-of flows, MCP, a guardrail lab, a durable workflow with ICP human tasks, B2B partner orgs and
-verifiable credentials in a phone wallet. Each pack also has a Python agent on Agent Manager Cloud
-([`ramindu90/amp-python-agents`](https://github.com/ramindu90/amp-python-agents), one folder per pack) and an MCP
-server on Devant (`ramindu90/iPaaSMocks`, `<id>mcp`).
+verifiable credentials in a phone wallet.
+
+Each pack also has two cloud-hosted pieces:
+
+- **A Python agent on Agent Manager Cloud** ([`ramindu90/amp-python-agents`](https://github.com/ramindu90/amp-python-agents),
+  one folder per pack). This is the internal agent deployed and run by Agent Manager.
+- **An MCP server on Devant** ([`ramindu90/iPaaSMocks`](https://github.com/ramindu90/iPaaSMocks), folder `<id>mcp`).
+  It gives that agent a publicly reachable MCP endpoint.
+
+Agent Manager runs in the cloud, not on the laptop, because the laptop doesn't have the resources for it next to
+the rest of the platform. A cloud-hosted agent can't reach MCP servers inside the local cluster, so its MCP server
+runs on Devant.
 
 A clean install always deploys the platform plus **insurance**. Once that works, switch to another pack with one
 command (see [After the install](#after-the-install-prompts-for-everyday-use)).
