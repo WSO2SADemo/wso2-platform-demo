@@ -23,7 +23,7 @@ Phase C content rewrite (REVIEW.md lists the energy words still left per file).
 |---|---|---|
 | sam@gmail.com (Sam Customer) | ctax_customer | taxpayer portal, customer agent, OBO consent, VC wallet holder; the workflow demo numbers |
 | jane@gmail.com, mark.taylor@example.com | wallet holders (gov person-identity) | wallet (VC) login → JIT taxpayer |
-| pam@gmail.com, `$googleDemoUser` | ctax_customer | extra taxpayers (Pam has a pending refund; `$googleDemoUser` = the presenter's Gmail, credentials.json `demoUsers.googleUser`, for Google login) |
+| pam@gmail.com, rami.desilva@gmail.com | ctax_customer | extra taxpayers (Pam has a pending refund) |
 | emp@ctax.demo.choreolabs.com (Emp Employee) | ctax_employee | employee portal (tax officer view) |
 | manager@ctax.demo.choreolabs.com (Mark Manager) | ctax_employee + ctax_manager + **ctax_customer** | supervisor view; **SSO showcase**: signed into the employee portal, opens the taxpayer portal without logging in and sees only his own returns |
 

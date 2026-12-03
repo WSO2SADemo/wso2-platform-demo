@@ -50,9 +50,6 @@ Pre-flight (do all of this before Phase A)
    - WSO2 Agent Manager account
    - only for the scenarios I picked: Anthropic API key (Claude Code proxy), Google OAuth client,
      Mailtrap SMTP, Curity license file
-   - if I want "Sign in with Google": ask me for MY Gmail address and display name (demoUsers.googleUser /
-     googleUserName), so the customer portal has demo data for my own Google login
-     (if I give none, rami.desilva@gmail.com keeps the data)
    Tell me which ones are optional, and what I do NOT need to create (e.g. an M2M app in IS — a script
    creates it with the IS admin user —, Docker Hub).
 2. Use credentials.json_example to create credentials.json. I'll paste my credentials in the chat; add them
@@ -245,7 +242,6 @@ most of this section is already done; skip to §3.
 | 9 | WSO2 Agent Manager (AMP) cloud account | console.agent-manager.cloud.wso2.com | Tracing for both agent backends — actual per-agent registration happens later, in Phase G |
 | 10 | **ngrok account: reserved static domain + authtoken** | dashboard.ngrok.com → Domains / Your Authtoken | is740's only hostname (phone wallet reaches IS through it). `credentials.json` → `ngrok.domain`, `ngrok.authtoken`; deploy scripts render it into the gateway/IS values (`scripts/lib/render-values.sh`) |
 | 11 | Google OAuth web client (optional) | console.cloud.google.com → Credentials | Google login on IS (`google.clientId`/`clientSecret`) |
-| 11b | Your own Gmail address + display name (optional, with 11) | — | The presenter's Google login gets a customer with demo data (`demoUsers.googleUser`/`googleUserName`) |
 | 12 | Mailtrap Email Sandbox (optional) | mailtrap.io | IS 7.4.0 self-registration / recovery mail (`IdentityServer740.smtp.*`) |
 
 Moesif keys go to `AIMoesif.key` (AI Gateway), `APIPlatformMoesif.key` (Platform Gateway) and
@@ -500,8 +496,7 @@ Run in order, from the repo root:
   ("IS 7 as Key Manager").
 - **Google login (optional):** set `credentials.json` `google.clientId/clientSecret` before
   `setup-is-identity-resources.sh`, and add `https://<ngrok domain>/commonauth` to the Google OAuth client's
-  redirect URIs. Also set `demoUsers.googleUser` (+ `googleUserName`) to the presenter's own Gmail, so that
-  Google login lands on a customer with data (§12g).
+  redirect URIs.
 - **Login branding** (the old Phase M) is applied by `setup-is-identity-resources.sh` itself, using the
   payload from `scripts/lib/is-branding/build-login-branding.py` (shared layout + `identity.json` `branding`).
 - **B2B partner orgs** (Best Car Mart, Acme Logistics; Phase N's data) are created here too (Phase 5 of
@@ -1248,14 +1243,9 @@ blank). It also sets `useMappedLocalSubject: true` on the app ("Assign local use
 identifier"). Without that, the token is issued to the federated identity (no roles, no `user_action`), and
 Platform GW's jwt-auth returns a bare 401 on `/insurance/customer/*`. Check after a Google login: the
 token's `sub` must be the local user's SCIM ID and `scope` must contain `user_action`.
-**The presenter's Gmail (scripted since 2026-12-03):** set `credentials.json` `demoUsers.googleUser` (and
-optionally `googleUserName`, e.g. `Alex Morgan`). `setup-is-identity-resources.sh` expands identity.json's
-`$googleDemoUser` user into a local customer with that email in `insu_customer`, which Google JIT links to.
-`01-deploy-mock-backend.sh` runs `scripts/usecase/sync-google-demo-user.py`, which writes `googleDemoUser`
-(+ `googleDemoUserName` for energy/tax) into the backend's Config.toml/ConfigMap. The backend's `init()` then
-re-keys its `$googleDemoUser` dataset (insurance: POL-HEALTH-013, claims CLM-018/CLM-019) to that address.
-Left empty, it defaults to `rami.desilva@gmail.com` (Ramindu De Silva). To change it, re-run both scripts. Any other Google user
-needs its own local user in identity.json and its own `data_mappings.bal` entry.
+For each Google user, also create a local user with the same email in `insu_customer` (add it to
+`setup-is-identity-resources.sh`'s user list) and a `mock_insurance_backend/data_mappings.bal` entry, then
+re-run `scripts/01-deploy-mock-backend.sh`.
 
 ---
 
@@ -1372,7 +1362,6 @@ Notes kept from the console era:
 | Path | Source |
 |---|---|
 | `demoUsers.password` | your choice — every demo user's password (§2) |
-| `demoUsers.googleUser` / `googleUserName` (optional) | the presenter's own Gmail and display name: Google login with demo data (§12g) |
 | `ngrok.domain` / `ngrok.authtoken` | ngrok dashboard (§1) — is740's public hostname |
 | `identityProvider.platformOrgHandle` | API Platform org handle (e.g. `fullfloworg`) |
 | `mistral.mistral_key` | Mistral console (optional; scripts 02/02.2 skip Mistral when empty) |

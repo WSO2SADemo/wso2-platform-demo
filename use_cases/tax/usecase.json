@@ -86,7 +86,7 @@
     "users": [
       "sam@gmail.com",
       "pam@gmail.com",
-      "$googleDemoUser",
+      "rami.desilva@gmail.com",
       "emp@ctax.demo.choreolabs.com",
       "manager@ctax.demo.choreolabs.com"
     ],
@@ -123,7 +123,7 @@
       "users": [
         "sam",
         "pam",
-        "google",
+        "rami",
         "emp",
         "manager"
       ],

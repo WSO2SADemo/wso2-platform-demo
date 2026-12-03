@@ -5,7 +5,6 @@ import ballerina/time;
 
 // Fill every seeded return's derived amounts from the rules (bands, deduction rates and caps).
 function init() {
-    rekeyGoogleDemoUser();
     foreach TaxReturn[] rs in returnDatabase {
         foreach TaxReturn r in rs {
             recomputeReturn(r);

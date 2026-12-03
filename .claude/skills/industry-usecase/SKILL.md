@@ -44,10 +44,7 @@ Ask, in one message, and record the answers in `use_cases/<id>/DESIGN.md` after 
    both sides of the limit (designed into the mock data). Table and example: `docs/INDUSTRY_USECASE_PLAYBOOK.md` A.3.
 4. **B2B partner orgs** (2, industry partners) and **VC**: reuse the gov `person-identity` credential, or a new
    industry credential (a new credential in the never-torn-down `vc_issuers/` catalog — confirm first).
-5. **Personas:** customer(s), employee, manager (+ emails); a wallet holder that matches a customer. Keep the
-   scaffolded `$googleDemoUser` customer (identity.json user key `google`, the backend's `GOOGLE_DEMO_KEY` dataset
-   + `init()` re-key, and `googleDemoUser` in the backend's Config.toml/ConfigMap templates): it is the presenter's
-   own Gmail (`demoUsers.googleUser`), so "Sign in with Google" lands on data. Rewrite its data for the industry.
+5. **Personas:** customer(s), employee, manager (+ emails); a wallet holder that matches a customer.
 6. **The user's own design input** (bullets or a Google Doc → skill `google-doc-reader`).
 7. **RAG:** one shared index (`pinecone.url`), one **namespace per pack** (`pineconeNamespace` configurable in the agents + ingestion package; insurance = default namespace). Copy energy's `scripts/33-load-rag-documents-into-pinecone.sh` + `rag-documents` deploy step (idempotent loader).
 

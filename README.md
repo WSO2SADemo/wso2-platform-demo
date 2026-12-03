@@ -63,7 +63,6 @@ Create these yourself. Don't reuse anyone else's keys or `credentials.json`.
 | WSO2 Agent Manager | An account at console.agent-manager.cloud.wso2.com. You register the agents yourself later (Claude tells you when) | Required |
 | Anthropic API key | Only for the Claude Code proxy in the guardrail lab | Optional |
 | Google OAuth web client | Authorized redirect URI `https://<your-ngrok-domain>/commonauth` | Optional ("Sign in with Google") |
-| Your own Gmail address (the presenter's) | The Google account you'll demo "Sign in with Google" with. It becomes a customer in IS, and the mock backend gives it a policy and claims, so your Google login lands on a populated home screen. Needs the Google OAuth client | Optional |
 | Mailtrap Email Sandbox | SMTP host, port, user and password | Optional (IS self-registration and recovery mail) |
 | Curity licence file | Trial licence | Optional (Curity add-on only) |
 
@@ -95,7 +94,6 @@ so the file grows during the run. Don't add those fields yourself.
 | Field in `credentials.json` | Value |
 |---|---|
 | `demoUsers.password` | the demo users' password |
-| `demoUsers.googleUser`, `demoUsers.googleUserName` | your own Gmail address and display name, e.g. `alex.morgan@gmail.com` / `Alex Morgan` (optional; needs `google.*`; empty = `rami.desilva@gmail.com`). Change it later by re-running `setup-is-identity-resources.sh` and the pack's `01-deploy-mock-backend.sh` |
 | `openAI.wso2openAIKey` | OpenAI key |
 | `pinecone.APIKey` | Pinecone API key (`pinecone.url` is written by `00-create-pinecone-index.sh`) |
 | `ngrok.domain`, `ngrok.authtoken` | e.g. `my-demo.ngrok-free.app` and the authtoken |

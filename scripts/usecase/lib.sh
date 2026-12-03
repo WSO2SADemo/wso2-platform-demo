@@ -27,10 +27,7 @@ act() { if [[ "$DRY_RUN" == 1 ]]; then echo "  (dry-run) $*" >&2; return 0; fi; 
 uc_dir()      { echo "$ROOT_DIR/use_cases/$1"; }
 uc_manifest() { local m; m="$(uc_dir "$1")/usecase.json"; [[ -f "$m" ]] || fail "no manifest $m"; echo "$m"; }
 mf()          { jq -r "$2" "$(uc_manifest "$1")"; }            # mf <id> <jq filter> (raw)
-# mf list -> one per line; "$googleDemoUser" -> credentials.json demoUsers.googleUser (default rami.desilva@gmail.com)
-mfl()         { local g; g=$(cred '.demoUsers.googleUser' | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'); g=${g:-rami.desilva@gmail.com}
-                jq -r --arg g "$g" \
-                  "($2 // [])[] | if . == \"\$googleDemoUser\" then (if \$g == \"\" then empty else \$g end) else . end" "$(uc_manifest "$1")"; }
+mfl()         { jq -r "($2 // [])[]" "$(uc_manifest "$1")"; }  # mf list -> one per line
 uc_active()   { cred '.useCase.active'; }
 uc_set_active() {
   local t; t=$(mktemp); jq --arg a "$1" '.useCase = ((.useCase // {}) + {active: $a, since: (now|todate)})' "$CREDENTIALS_FILE" > "$t" \

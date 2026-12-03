@@ -42,7 +42,7 @@ on every amendment, so the seeded returns cannot drift from them.
 | manager@ctax.demo.choreolabs.com | Supervisor who is also a taxpayer (SSO showcase): €72,000 return filed by Ledgerline, donations + pension deductions; a REJECTED €900 refund. |
 | jane@gmail.com | Wallet (VC) user; 2025 return FILED, not yet assessed; salary withholding via PayBridge Payroll. |
 | mark.taylor@example.com | Wallet sign-up: PENDING_REGISTRATION, no returns yet. |
-| `$googleDemoUser` (the presenter's Gmail, `demoUsers.googleUser`) | Return filed by Ledgerline; education deduction, €150 refund PAID. |
+| rami.desilva@gmail.com | Return filed by Ledgerline; education deduction, €150 refund PAID. |
 | ana@ / luis@ledgerline.demo.choreolabs.com | B2B Ledgerline Accountants (tax-agent firm): firm's own return + `getPartnerClients` (5 clients, Sam's REQUESTED). |
 | carmen@ / diego@paybridge.demo.choreolabs.com | B2B PayBridge Payroll: firm's own return + 3 payroll clients. |
 | lucia_martin, jonas_weber, elena_rossi, pieter_devries | No login — OVERDUE €600, UNDER_AUDIT/DISPUTED €2,200, bakery business, €900 refund APPROVED — for the employee views. |

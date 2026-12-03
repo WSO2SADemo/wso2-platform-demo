@@ -1,25 +1,3 @@
-// The demo presenter's Gmail address (credentials.json demoUsers.googleUser, rendered into
-// Config.toml / the ConfigMap). Empty = the default, rami.desilva@gmail.com.
-configurable string googleDemoUser = "rami.desilva@gmail.com";
-const GOOGLE_DEMO_KEY = "$googleDemoUser";
-
-// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, (default rami.desilva@gmail.com).
-function init() {
-    string email = googleDemoUser.trim().toLowerAscii();
-    if email == "" {
-        email = "rami.desilva@gmail.com";
-    }
-    InsurancePolicy? policy = policyDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
-    Claim[]? claims = claimsDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
-    if policy is InsurancePolicy {
-        policy.username = email;
-        policyDatabase[email] = policy;
-    }
-    if claims is Claim[] {
-        claimsDatabase[email] = claims;
-    }
-}
-
 // Mock policy database
 // All policies are HealthGuard health insurance plans (GRP-HG-2024).
 // Plan tiers per policy document:
@@ -43,10 +21,8 @@ function init() {
 // etc.) were never real login identities in either model, just generic
 // other-customers demo data for the employee/manager "list all policies"
 // view — kept as-is.
-// "$googleDemoUser" is the demo presenter's own Gmail account (credentials.json demoUsers.googleUser).
-// setup-is-identity-resources.sh creates it as a LOCAL IS user in insu_customer, which "Sign in with
-// Google" links to, and init() below re-keys this dataset to that address (default rami.desilva@gmail.com), so a
-// Google login to the customer portal lands on a populated home screen.
+// rami.desilva@gmail.com is a Google-login user (README Step 30): it must exist
+// as a LOCAL Asgardeo user in insu_customer, not a JIT-provisioned one.
 // B2B partner-organization users (Asgardeo child orgs "Best Car Mart" and
 // "Acme Logistics", provisioned by setup-is-identity-resources.sh).
 // Each partner employee sees only their own policy/claims (keyed by email
@@ -143,8 +119,8 @@ map<InsurancePolicy> policyDatabase = {
         endDate: "2025-04-01",
         status: "ACTIVE"
     },
-    [GOOGLE_DEMO_KEY]: {
-        username: GOOGLE_DEMO_KEY,
+    "rami.desilva@gmail.com": {
+        username: "rami.desilva@gmail.com",
         policyNumber: "POL-HEALTH-013",
         policyType: "HEALTH",
         coverageAmount: 250000.00,
@@ -406,7 +382,7 @@ map<Claim[]> claimsDatabase = {
             status: "PENDING"
         }
     ],
-    [GOOGLE_DEMO_KEY]: [
+    "rami.desilva@gmail.com": [
         {
             claimId: "CLM-018",
             claimType: "Outpatient",

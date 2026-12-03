@@ -22,7 +22,7 @@ health endpoints, gateway "policies", JWT "claims").
 |---|---|---|
 | sam@gmail.com (Sam Customer) | enrg_customer | customer portal, customer agent, OBO consent, VC wallet holder |
 | jane@gmail.com, mark.taylor@example.com | wallet holders (gov person-identity) | wallet (VC) login → JIT customer |
-| pam@gmail.com, `$googleDemoUser` | enrg_customer | extra customers (`$googleDemoUser` = the presenter's Gmail, credentials.json `demoUsers.googleUser`, for Google login) |
+| pam@gmail.com, rami.desilva@gmail.com | enrg_customer | extra customers |
 | emp@enrg.demo.choreolabs.com (Emp Employee) | enrg_employee | employee portal (customer-service agent view) |
 | manager@enrg.demo.choreolabs.com (Mark Manager) | enrg_employee + enrg_manager + **enrg_customer** | supervisor view; **SSO showcase**: signed into the employee portal, opens the customer portal without logging in and sees only his own home's supply point and bills |
 

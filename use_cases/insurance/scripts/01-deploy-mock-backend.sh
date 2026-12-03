@@ -1,7 +1,6 @@
 #!/bin/bash
 set -e
 python3 "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/usecase/render-local-config.py" insurance --quiet   # fresh clone: gitignored Config.toml/config-maps/secrets from *.tmpl + credentials.json
-python3 "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/usecase/sync-google-demo-user.py" insurance   # demoUsers.googleUser -> backend config (Google-login demo data)
 
 # ========================================
 # STEP 1: Deploy the insurance mock backend (incl. its MCP server)

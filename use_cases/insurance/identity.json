@@ -1,5 +1,5 @@
 {
-  "_doc": "The insurance use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase insurance. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). \"$googleDemoUser\" as a username = the demo presenter's own Gmail address (credentials.json demoUsers.googleUser; given/family from demoUsers.googleUserName), so \"Sign in with Google\" links to this local customer; default when empty: rami.desilva@gmail.com (Ramindu De Silva). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
+  "_doc": "The insurance use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase insurance. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
   "credentialsSection": "IdentityServer740",
 
   "apimSharedScopes": [
@@ -18,10 +18,10 @@
     { "key": "emp",     "username": "emp@insu.demo.choreolabs.com",           "given": "Emp",     "family": "Employee" },
     { "key": "manager", "username": "manager@insu.demo.choreolabs.com",       "given": "Mark",    "family": "Manager" },
     { "key": "pam",     "username": "pam@gmail.com",          "given": "pam",     "family": "williams" },
-    { "key": "google",    "username": "$googleDemoUser", "given": "Ramindu", "family": "De Silva" }
+    { "key": "rami",    "username": "rami.desilva@gmail.com", "given": "Ramindu", "family": "De Silva" }
   ],
   "groups": [
-    { "name": "insu_customer", "members": ["sam", "pam", "google", "manager"] },
+    { "name": "insu_customer", "members": ["sam", "pam", "rami", "manager"] },
     { "name": "insu_employee", "members": ["emp", "manager"] },
     { "name": "insu_manager",  "members": ["manager"] }
   ],
