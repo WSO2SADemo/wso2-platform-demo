@@ -12,7 +12,7 @@ docs. This repo has its own reader that uses an installed-app OAuth client and a
 ## Run
 
 ```bash
-cd /Users/ramindu/wso2/general_demo/demo_resources/k8-artefacts-apim-bi-elk
+cd "$(git rev-parse --show-toplevel)"   # repo root
 /usr/bin/python3 scripts/tools/read_google_doc.py "<doc URL or ID>" --comments --out <scratchpad>/doc.md 2>/dev/null
 ```
 

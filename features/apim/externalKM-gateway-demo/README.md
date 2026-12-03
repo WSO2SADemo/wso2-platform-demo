@@ -61,7 +61,7 @@ feature owns it.
 ## Before a demo
 
 ```bash
-R=/Users/ramindu/wso2/general_demo/demo_resources/k8-artefacts-apim-bi-elk
+R=$(git rev-parse --show-toplevel)   # repo root
 $R/features/curity/apim-km/enable.sh                                      # once
 $R/features/apim/externalKM-gateway-demo/demo-ui/deploy.sh energy
 $R/features/apim/externalKM-gateway-demo/devportal-roles/apply.sh EnergyCustomerAPI,PartnerTariffAPI

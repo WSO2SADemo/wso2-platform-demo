@@ -43,7 +43,7 @@ keytool -importcert \
 
  keytool -importcert \
   -alias control-cert \
-  -file /Users/ramindu/wso2/general_demo/demo_resources/k8-artefacts-apim-bi-elk/generic_keystores_secrets/integration/ballerina-integration.crt \
+  -file generic_keystores_secrets/integration/ballerina-integration.crt \
   -keystore k8_deployments/icp/client-truststore.jks \
   -storetype JKS \
   -storepass wso2carbon \
