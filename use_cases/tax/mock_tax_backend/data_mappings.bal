@@ -20,25 +20,25 @@
 //  * Deadlines: 2025 amendments close 31 Dec 2026; 2026 returns due 30 Jun 2027; online-filing maintenance notice.
 //  * "$googleDemoUser" — the demo presenter's own Gmail (credentials.json demoUsers.googleUser): return filed
 //    by Ledgerline, €150 education refund PAID. setup-is-identity-resources.sh creates the matching local IS
-//    user that "Sign in with Google" links to; logic.bal init() re-keys this data to that address (dropped
-//    when unset, see rekeyGoogleDemoUser below).
+//    user that "Sign in with Google" links to; logic.bal init() re-keys this data to that address (default
+//    rami.desilva@gmail.com, see rekeyGoogleDemoUser below).
 
 // The demo presenter's Gmail address and display name (credentials.json demoUsers.googleUser /
-// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = no Google-login taxpayer.
-configurable string googleDemoUser = "";
+// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = the default, rami.desilva@gmail.com.
+configurable string googleDemoUser = "rami.desilva@gmail.com";
 configurable string googleDemoUserName = "";
 const GOOGLE_DEMO_KEY = "$googleDemoUser";
 
-// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, or drop them when it is not set (called by init()).
+// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, (default rami.desilva@gmail.com) (called by init()).
 function rekeyGoogleDemoUser() {
     string email = googleDemoUser.trim().toLowerAscii();
+    if email == "" {
+        email = "rami.desilva@gmail.com";
+    }
     Taxpayer? taxpayer = taxpayerDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     TaxReturn[]? taxReturns = returnDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     Assessment[]? assessments = assessmentDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     Refund[]? refunds = refundDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
-    if email == "" {
-        return;
-    }
     if taxpayer is Taxpayer {
         string name = googleDemoUserName.trim();
         taxpayer.username = email;
@@ -115,7 +115,7 @@ map<Taxpayer> taxpayerDatabase = {
     "pam@gmail.com": {username: "pam@gmail.com", tin: "CT301958462", fullName: "Pam Williams",
         taxpayerType: "INDIVIDUAL", address: "Chestnut Road 210", city: "Kestria", postcode: "3044",
         status: "ACTIVE", authorisedAgents: []},
-    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, tin: "CT744120395", fullName: "Google Demo",
+    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, tin: "CT744120395", fullName: "Ramindu De Silva",
         taxpayerType: "INDIVIDUAL", address: "Quay Road 24", city: "Marenholt", postcode: "5811",
         status: "ACTIVE", authorisedAgents: [ag(LEDGERLINE, "TAX_AGENT", "ACTIVE", "2025-02-10")]},
     "emp@ctax.demo.choreolabs.com": {username: "emp@ctax.demo.choreolabs.com", tin: "CT215839406", fullName: "Emp Employee",

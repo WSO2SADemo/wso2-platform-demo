@@ -349,7 +349,8 @@ Follow CLEAN_CLUSTER_DEPLOYMENT.md Phase C and the `is740-deploy-and-switch` ski
 - Google login (optional): fill `credentials.json` `google.clientId/clientSecret` BEFORE the setup run;
   without them its Phase 2b is skipped with a warning.
 - **Presenter's Gmail (optional, ask whenever Google login is chosen):** "Which Gmail account will you demo
-  'Sign in with Google' with, and what display name?" → `demoUsers.googleUser` / `googleUserName`. The setup
+  'Sign in with Google' with, and what display name?" → `demoUsers.googleUser` / `googleUserName` (empty =
+  the default `rami.desilva@gmail.com` / Ramindu De Silva). The setup
   script creates it as a local customer (identity.json `$googleDemoUser`, the user Google JIT links to), and
   `01-deploy-mock-backend.sh` → `scripts/usecase/sync-google-demo-user.py` writes it into the backend config,
   which re-keys its `$googleDemoUser` dataset to that address. Set it before Phase C/E; if it changes later,

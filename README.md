@@ -95,7 +95,7 @@ so the file grows during the run. Don't add those fields yourself.
 | Field in `credentials.json` | Value |
 |---|---|
 | `demoUsers.password` | the demo users' password |
-| `demoUsers.googleUser`, `demoUsers.googleUserName` | your own Gmail address and display name, e.g. `alex.morgan@gmail.com` / `Alex Morgan` (optional; needs `google.*`). Change it later by re-running `setup-is-identity-resources.sh` and the pack's `01-deploy-mock-backend.sh` |
+| `demoUsers.googleUser`, `demoUsers.googleUserName` | your own Gmail address and display name, e.g. `alex.morgan@gmail.com` / `Alex Morgan` (optional; needs `google.*`; empty = `rami.desilva@gmail.com`). Change it later by re-running `setup-is-identity-resources.sh` and the pack's `01-deploy-mock-backend.sh` |
 | `openAI.wso2openAIKey` | OpenAI key |
 | `pinecone.APIKey` | Pinecone API key (`pinecone.url` is written by `00-create-pinecone-index.sh`) |
 | `ngrok.domain`, `ngrok.authtoken` | e.g. `my-demo.ngrok-free.app` and the authtoken |

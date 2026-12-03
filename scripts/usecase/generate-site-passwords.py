@@ -47,8 +47,8 @@ def main():
     manifest = load(mf)
     idf = REPO / "use_cases" / uc / "identity.json"
     identity = load(idf) if idf.exists() else {}
-    # "$googleDemoUser" = the presenter's Gmail (demoUsers.googleUser): expand it, or drop that user when unset
-    g_user = ((creds.get("demoUsers") or {}).get("googleUser") or "").strip().lower()
+    # "$googleDemoUser" = the presenter's Gmail (demoUsers.googleUser, default rami.desilva@gmail.com)
+    g_user = ((creds.get("demoUsers") or {}).get("googleUser") or "").strip().lower() or "rami.desilva@gmail.com"
     g_keys = {u.get("key") for u in identity.get("users", []) if u.get("username") == "$googleDemoUser"}
     for u in identity.get("users", []):
         if u.get("username") == "$googleDemoUser" and g_user:

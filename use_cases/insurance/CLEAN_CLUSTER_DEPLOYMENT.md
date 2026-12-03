@@ -52,6 +52,7 @@ Pre-flight (do all of this before Phase A)
      Mailtrap SMTP, Curity license file
    - if I want "Sign in with Google": ask me for MY Gmail address and display name (demoUsers.googleUser /
      googleUserName), so the customer portal has demo data for my own Google login
+     (if I give none, rami.desilva@gmail.com keeps the data)
    Tell me which ones are optional, and what I do NOT need to create (e.g. an M2M app in IS — a script
    creates it with the IS admin user —, Docker Hub).
 2. Use credentials.json_example to create credentials.json. I'll paste my credentials in the chat; add them
@@ -1253,7 +1254,7 @@ optionally `googleUserName`, e.g. `Alex Morgan`). `setup-is-identity-resources.s
 `01-deploy-mock-backend.sh` runs `scripts/usecase/sync-google-demo-user.py`, which writes `googleDemoUser`
 (+ `googleDemoUserName` for energy/tax) into the backend's Config.toml/ConfigMap. The backend's `init()` then
 re-keys its `$googleDemoUser` dataset (insurance: POL-HEALTH-013, claims CLM-018/CLM-019) to that address.
-Left empty, the user and the dataset are skipped. To change it, re-run both scripts. Any other Google user
+Left empty, it defaults to `rami.desilva@gmail.com` (Ramindu De Silva). To change it, re-run both scripts. Any other Google user
 needs its own local user in identity.json and its own `data_mappings.bal` entry.
 
 ---

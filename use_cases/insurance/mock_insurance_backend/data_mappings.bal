@@ -1,16 +1,16 @@
 // The demo presenter's Gmail address (credentials.json demoUsers.googleUser, rendered into
-// Config.toml / the ConfigMap). Empty = no Google-login customer.
-configurable string googleDemoUser = "";
+// Config.toml / the ConfigMap). Empty = the default, rami.desilva@gmail.com.
+configurable string googleDemoUser = "rami.desilva@gmail.com";
 const GOOGLE_DEMO_KEY = "$googleDemoUser";
 
-// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, or drop them when it is not set.
+// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, (default rami.desilva@gmail.com).
 function init() {
     string email = googleDemoUser.trim().toLowerAscii();
+    if email == "" {
+        email = "rami.desilva@gmail.com";
+    }
     InsurancePolicy? policy = policyDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     Claim[]? claims = claimsDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
-    if email == "" {
-        return;
-    }
     if policy is InsurancePolicy {
         policy.username = email;
         policyDatabase[email] = policy;
@@ -45,7 +45,7 @@ function init() {
 // view — kept as-is.
 // "$googleDemoUser" is the demo presenter's own Gmail account (credentials.json demoUsers.googleUser).
 // setup-is-identity-resources.sh creates it as a LOCAL IS user in insu_customer, which "Sign in with
-// Google" links to, and init() below re-keys this dataset to that address (or drops it when unset), so a
+// Google" links to, and init() below re-keys this dataset to that address (default rami.desilva@gmail.com), so a
 // Google login to the customer portal lands on a populated home screen.
 // B2B partner-organization users (Asgardeo child orgs "Best Car Mart" and
 // "Acme Logistics", provisioned by setup-is-identity-resources.sh).

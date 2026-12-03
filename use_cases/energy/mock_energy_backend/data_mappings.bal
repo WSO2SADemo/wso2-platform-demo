@@ -17,23 +17,23 @@
 //  * An ONGOING electricity outage in central Madrid (sam, emp, manager live there).
 //  * "$googleDemoUser" — the demo presenter's own Gmail (credentials.json demoUsers.googleUser): solar
 //    self-consumption customer in Bilbao. setup-is-identity-resources.sh creates the matching local IS user
-//    that "Sign in with Google" links to; init() below re-keys this data to that address (dropped when unset).
+//    that "Sign in with Google" links to; init() below re-keys this data to that address (default rami.desilva@gmail.com).
 
 // The demo presenter's Gmail address and display name (credentials.json demoUsers.googleUser /
-// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = no Google-login customer.
-configurable string googleDemoUser = "";
+// googleUserName, rendered into Config.toml / the ConfigMap). Empty address = the default, rami.desilva@gmail.com.
+configurable string googleDemoUser = "rami.desilva@gmail.com";
 configurable string googleDemoUserName = "";
 const GOOGLE_DEMO_KEY = "$googleDemoUser";
 
-// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, or drop them when it is not set.
+// Re-key the GOOGLE_DEMO_KEY entries to googleDemoUser, (default rami.desilva@gmail.com).
 function init() {
     string email = googleDemoUser.trim().toLowerAscii();
+    if email == "" {
+        email = "rami.desilva@gmail.com";
+    }
     Account? account = accountDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     Bill[]? bills = billDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
     MeterReading[]? readings = readingDatabase.removeIfHasKey(GOOGLE_DEMO_KEY);
-    if email == "" {
-        return;
-    }
     if account is Account {
         string name = googleDemoUserName.trim();
         account.username = email;
@@ -108,7 +108,7 @@ map<Account> accountDatabase = {
             {cups: "ES0230000056789012PG", energyType: "GAS", address: "Carrer de Sants 210, 1º2ª",
                 city: "Barcelona", postcode: "08028", tariffCode: "GAS-FIX", contractedPowerKw: 0, status: "ACTIVE", addons: []}
         ]},
-    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, customerId: "SOL-C-1013", fullName: "Google Demo",
+    [GOOGLE_DEMO_KEY]: {username: GOOGLE_DEMO_KEY, customerId: "SOL-C-1013", fullName: "Ramindu De Silva",
         segment: "RESIDENTIAL", socialBonus: false, supplyPoints: [
             {cups: "ES0021000067890123RS", energyType: "ELECTRICITY", address: "Calle Ercilla 24, 4ºD",
                 city: "Bilbao", postcode: "48011", tariffCode: "SOLAR-COMP", contractedPowerKw: 5.75, status: "ACTIVE",

@@ -385,11 +385,10 @@ USERS=("adminwso2|admin@demo.choreolabs.com|admin|admin|platform")   # Asgardeo'
 if has_uc; then
   # "$googleDemoUser" = the demo presenter's own Gmail (credentials.json demoUsers.googleUser): a local customer
   # that "Sign in with Google" links to (Google JIT looks the account up by email = username). The mock backend
-  # re-keys its "$googleDemoUser" dataset to the same address. Skipped when demoUsers.googleUser is empty.
-  GOOGLE_DEMO_USER=$(jq -r '.demoUsers.googleUser // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' "$CREDENTIALS_FILE")
+  # re-keys its "$googleDemoUser" dataset to the same address. Default when empty: rami.desilva@gmail.com.
+  GOOGLE_DEMO_USER=$(jq -r '.demoUsers.googleUser // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "") | if . == "" then "rami.desilva@gmail.com" else . end' "$CREDENTIALS_FILE")
   GOOGLE_DEMO_NAME=$(jq -r '.demoUsers.googleUserName // ""' "$CREDENTIALS_FILE")
-  [[ -n "$GOOGLE_DEMO_USER" ]] && log "Google demo user: $GOOGLE_DEMO_USER" \
-    || warn "credentials.json demoUsers.googleUser not set: no Google-login customer with demo data"
+  log "Google demo user: $GOOGLE_DEMO_USER (credentials.json demoUsers.googleUser, default rami.desilva@gmail.com)"
   while IFS= read -r l; do [[ -n "$l" ]] && USERS+=("$l|usecase"); done < <(jq -r --arg g "$GOOGLE_DEMO_USER" --arg n "$GOOGLE_DEMO_NAME" '
     .users // [] | .[]
     | if .username == "$googleDemoUser" then
@@ -456,7 +455,7 @@ for g in ${GROUPS_SPEC[@]+"${GROUPS_SPEC[@]}"}; do
   CODE=$(api GET "/scim2/Groups?filter=$(enc "displayName eq $gname")"); must 200 "lookup group $gname"
   gid=$(jq -r '.Resources[0].id // empty' "$RESP"); have=$(jq -c '[.Resources[0].members[]?.value]' "$RESP")
   want='[]'
-  for m in $members; do v="UID_$m"; [[ -n "${!v:-}" ]] || continue   # e.g. "google" when demoUsers.googleUser is empty
+  for m in $members; do v="UID_$m"; [[ -n "${!v:-}" ]] || continue   # a member whose user was skipped
     want=$(jq -c --arg id "${!v}" '. + [$id]' <<<"$want"); done
   if [[ -z "$gid" ]]; then
     CODE=$(api POST /scim2/Groups "$(jq -nc --arg n "$gname" --argjson w "$want" '{displayName:$n,members:[$w[]|{value:.}]}')" application/scim+json)
