@@ -1,0 +1,28 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformRetailCustomerAPI
+  description: Nordvik Studio customer API (retailpayer record, returns and amendments, assessments and payment plans, deductions, refunds, partner clients, deadlines) (deployed to the API Platform Gateway)
+  context: /platformretailcustomerapi
+  version: 1.0.1
+  provider: admin
+  lifeCycleStatus: CREATED
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  policies:
+  - Unlimited
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://retail-backend-svc.ballerina.svc.cluster.local:8082
+    sandbox_endpoints:
+      url: http://retail-backend-svc.ballerina.svc.cluster.local:8082
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

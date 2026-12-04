@@ -1,0 +1,11 @@
+[package]
+org = "ramindu"
+name = "customer_agent"
+version = "0.1.0"
+distribution = "2201.14.1"
+title = "customer_agent"
+
+[build-options]
+cloud = "k8s"
+remoteManagement=true
+observabilityIncluded=true

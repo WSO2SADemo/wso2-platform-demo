@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retail-employee-portal
+  namespace: sample-ui-apps
+  labels:
+    app: retail-employee-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: retail-employee-portal
+  template:
+    metadata:
+      labels:
+        app: retail-employee-portal
+    spec:
+      containers:
+        - name: retail-employee-portal
+          image: ramilu90/retail-employee-portal:1.0.0
+          # IfNotPresent: the image is built locally in Colima's Docker, which k3s
+          # shares, and the deploy script restarts the rollout, so the new build is
+          # used. Always would pull the repo author's Docker Hub copy instead.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: "50m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+---
+# Generic port convention for every sample UI app in this repo — see
+# retail-customer-portal/k8s-deployment.yaml's comment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: retail-employee-portal
+  namespace: sample-ui-apps
+spec:
+  selector:
+    app: retail-employee-portal
+  ports:
+    - port: 80
+      targetPort: 80

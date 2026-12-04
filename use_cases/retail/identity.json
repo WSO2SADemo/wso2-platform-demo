@@ -1,0 +1,566 @@
+{
+  "_doc": "The retail use case's identity resources in WSO2 IS 7.4.0 (carbon.super), created/converged by scripts/wso2_component_configurations/setup-is-identity-resources.sh --usecase retail. Placeholders the engine expands: \"$google\" / \"$wallet\" in authSteps (the Google / Personal Wallet login options, when those connections exist), \"$ifGoogle\" for mappedLocalSubject, \"$walletSkipsTotp\" for authScript (TOTP only after a non-wallet login). Keep the manifest's identity lists (usecase.json) in step with this file — status-usecase.sh reports drift.",
+  "credentialsSection": "IdentityServer740",
+  "apimSharedScopes": [
+    [
+      "user_action",
+      "Retailpayer actions"
+    ],
+    [
+      "update_assessment",
+      "Update assessment or refund status"
+    ],
+    [
+      "list_assessments",
+      "List retailpayers, assessments and refunds"
+    ],
+    [
+      "retail_agent_ops",
+      "Retail agent ops"
+    ]
+  ],
+  "apiResources": [
+    {
+      "name": "retail-mcp",
+      "identifier": "mcp://retail-mcp",
+      "type": "MCP",
+      "scopes": [
+        [
+          "retail_agent_list_assessments",
+          "Retail agent: list all retailpayers and refunds"
+        ]
+      ]
+    }
+  ],
+  "users": [
+    {
+      "key": "sam",
+      "username": "sam@gmail.com",
+      "given": "Sam",
+      "family": "Customer"
+    },
+    {
+      "key": "emp",
+      "username": "emp@nvk.demo.choreolabs.com",
+      "given": "Emp",
+      "family": "Employee"
+    },
+    {
+      "key": "manager",
+      "username": "manager@nvk.demo.choreolabs.com",
+      "given": "Mark",
+      "family": "Manager"
+    },
+    {
+      "key": "pam",
+      "username": "pam@gmail.com",
+      "given": "Pam",
+      "family": "Williams"
+    },
+    {
+      "key": "rami",
+      "username": "rami.desilva@gmail.com",
+      "given": "Ramindu",
+      "family": "De Silva"
+    }
+  ],
+  "groups": [
+    {
+      "name": "nvk_customer",
+      "members": [
+        "sam",
+        "pam",
+        "rami",
+        "manager"
+      ]
+    },
+    {
+      "name": "nvk_employee",
+      "members": [
+        "emp",
+        "manager"
+      ]
+    },
+    {
+      "name": "nvk_manager",
+      "members": [
+        "manager"
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "key": "retail_customer_agent",
+      "displayName": "Retail Agent",
+      "description": "Retailpayer-facing Nordvik Studio agent (retail_customer_agent) — retailpayer record, returns, assessments, deductions, refunds, deadlines; OBO-delegated return amendments, payment plans and refund requests"
+    },
+    {
+      "key": "retail_internal_agent",
+      "displayName": "Internal retail agent",
+      "description": "Retail officer/supervisor Nordvik Studio agent (retail_internal_agent) — all retailpayers and refunds; assessment/refund updates via supervisor OBO"
+    },
+    {
+      "key": "retail_guardrail_agent",
+      "displayName": "Retail Guardrail Agent",
+      "description": "Guardrailed Nordvik Studio agent (retail_ai_guardrailed_agent)"
+    }
+  ],
+  "applications": [
+    {
+      "key": "RetailPortalApp",
+      "name": "RetailPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Employee + guardrail portals: username/password, then TOTP. No Google.",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://retail-employee.demo.choreolabs.com|https://retail-guardrail.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://retail-employee.demo.choreolabs.com",
+          "https://retail-guardrail.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "update_assessment",
+          "list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "RetailCustomerPortalApp",
+      "name": "RetailCustomerPortalApp",
+      "aba": false,
+      "claims": "$defaultClaims",
+      "_doc": "Customer portal: username/password, Google or Personal Wallet, then TOTP (skipped after a wallet login). Google needs mappedLocalSubject.",
+      "mappedLocalSubject": "$ifGoogle",
+      "authSteps": [
+        [
+          "LOCAL/BasicAuthenticator",
+          "$google",
+          "$wallet"
+        ],
+        [
+          "LOCAL/totp"
+        ]
+      ],
+      "authScript": "$walletSkipsTotp",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://retail-customer.demo.choreolabs.com"
+        ],
+        "allowedOrigins": [
+          "https://retail-customer.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action"
+        ]
+      }
+    },
+    {
+      "key": "RetailAgentServiceApp",
+      "name": "RetailAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://aio.demo.choreolabs.com/retailagentchatapi/1.0.0/retail_obo/obo_callback|https://gw.demo.choreolabs.com/retailagentmcp/1.0.0|https://retail-customer.demo.choreolabs.com|https://retail-employee.demo.choreolabs.com)"
+        ],
+        "allowedOrigins": [
+          "https://retail-customer.demo.choreolabs.com",
+          "https://retail-employee.demo.choreolabs.com"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "retail_agent_ops"
+        ]
+      }
+    },
+    {
+      "key": "RetailInternalAgentServiceApp",
+      "name": "RetailInternalAgentServiceApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://gw.demo.choreolabs.com/retailinternalagentmcp/1.0.0|https://platform.gw.demo.choreolabs.com:8443/platformretailinternalagentchatapi/1.0.0/internal_retail_obo/obo_callback)"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "retail_agent_ops"
+        ],
+        "mcp://retail-mcp": [
+          "retail_agent_list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "RetailGuardrailApp",
+      "name": "RetailGuardrailApp",
+      "aba": true,
+      "claims": "$defaultClaims",
+      "oidc": {
+        "grantTypes": [
+          "authorization_code",
+          "refresh_token",
+          "client_credentials"
+        ],
+        "publicClient": false,
+        "accessTokenType": "JWT",
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "https://gw.demo.choreolabs.com/retailguardrailagentmcp/1.0.0"
+        ]
+      },
+      "apis": {
+        "User-defined-oauth2-resource": [
+          "user_action",
+          "update_assessment",
+          "list_assessments",
+          "retail_agent_ops"
+        ],
+        "mcp://retail-mcp": [
+          "retail_agent_list_assessments"
+        ]
+      }
+    },
+    {
+      "key": "RetailB2BPortalApp",
+      "name": "RetailB2BPortalApp",
+      "aba": false,
+      "mappedLocalSubject": true,
+      "_doc": "B2B landing app (use_cases/retail/b2b_portal) requests openid email profile roles and shows these claims after login.",
+      "claims": [
+        "http://wso2.org/claims/identity/emailVerified",
+        "http://wso2.org/claims/emailaddress",
+        "http://wso2.org/claims/gender",
+        "http://wso2.org/claims/timeZone",
+        "http://wso2.org/claims/photourl",
+        "http://wso2.org/claims/displayName",
+        "http://wso2.org/claims/middleName",
+        "http://wso2.org/claims/nickname",
+        "http://wso2.org/claims/url",
+        "http://wso2.org/claims/givenname",
+        "http://wso2.org/claims/lastname",
+        "http://wso2.org/claims/fullname",
+        "http://wso2.org/claims/local",
+        "http://wso2.org/claims/websiteurl",
+        "http://wso2.org/claims/username",
+        "http://wso2.org/claims/dob",
+        "http://wso2.org/claims/modified",
+        "http://wso2.org/claims/organization",
+        "http://wso2.org/claims/roles"
+      ],
+      "oidc": {
+        "grantTypes": [
+          "authorization_code"
+        ],
+        "publicClient": true,
+        "pkce": {
+          "mandatory": true,
+          "supportPlainTransformAlgorithm": false
+        },
+        "callbackURLs": [
+          "regexp=(https://retail-b2b.demo.choreolabs.com(/.*)?|http://localhost:3010(/.*)?)"
+        ],
+        "allowedOrigins": [
+          "http://localhost:3010",
+          "https://retail-b2b.demo.choreolabs.com"
+        ]
+      }
+    },
+    {
+      "key": "RetailB2BProvisioner",
+      "name": "RetailB2BProvisioner",
+      "aba": false,
+      "_doc": "M2M app that switches into the B2B orgs (organization_switch) to create their users, roles and branding.",
+      "oidc": {
+        "grantTypes": [
+          "client_credentials",
+          "organization_switch"
+        ],
+        "publicClient": false
+      },
+      "apis": {
+        "/o/api/server/v1/branding-preference": "*",
+        "/o/scim2/Users": "*",
+        "/o/scim2/Roles": "*"
+      }
+    }
+  ],
+  "branding": {
+    "_doc": "Login page of these apps (and of each B2B org, in the org's palette): the shared layout scripts/lib/is-branding/login-page/ filled by scripts/lib/is-branding/build-login-branding.py from palette, page and heroImage.",
+    "apps": [
+      "RetailPortalApp",
+      "RetailCustomerPortalApp"
+    ],
+    "palette": {
+      "primary": "#1c1c1c",
+      "accent": "#d6243a",
+      "light": "#dddddd",
+      "tint": "#f6f6f6",
+      "onHero": "#f8d8dc"
+    },
+    "page": {
+      "displayName": "Nordvik Studio",
+      "siteTitle": "Nordvik Studio · Retailpayer Portal",
+      "font": "Inter",
+      "tagline": "Your returns, assessments and refunds &mdash; all in one place.",
+      "heroAlt": "Filing a retail return at a home desk",
+      "heroTitle": "Your retailes, simply done",
+      "heroText": "Check your return, claim a missed deduction or set up a payment plan &mdash; anytime.",
+      "registerTitle": "New to the portal?",
+      "registerText": "Set up your <b>retailpayer account</b> in minutes.",
+      "registerButton": "Create my account",
+      "supportTitle": "Need a hand?",
+      "supportText": "Our retailpayer helpdesk is here to help with <b>your return or your refund</b>.",
+      "supportEmail": "support@support.demo.choreolabs.com",
+      "supportButton": "Contact support",
+      "org": {
+        "displayName": "{name}",
+        "siteTitle": "{name} · Nordvik Partner Portal",
+        "tagline": "{name} partner access &mdash; the returns and payroll filings of your Nordvik clients in one place.",
+        "registerText": "Sign in with your <b>{name}</b> account."
+      }
+    },
+    "heroImage": {
+      "file": "branding/login-hero.webp",
+      "_doc": "embedded as a data: URI — IS caps the page at ~50 KB, so a ~27 KB WebP (cwebp -q 50 -resize 1200 0); without the file the page uses the palette gradient"
+    },
+    "heroPrompt": {
+      "_doc": "branding.heroPrompt values for the retail pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #1c1c1c --accent #d6243a)",
+      "INDUSTRY": "fashion retail (online and in-store clothing)",
+      "BRAND_NAME": "Nordvik Studio",
+      "FOREGROUND": "a person's hands holding a smartphone, next to a neatly folded knit sweater, a denim jacket on a hanger and an open kraft-paper shopping bag",
+      "SETTING": "a bright, minimalist Scandinavian-style boutique (light wood clothing rails, soft linen garments in neutral tones, large window with soft daylight in the background)",
+      "DEVICE": "smartphone",
+      "ICONS": "a shopping bag, a clothes hanger, a folded t-shirt, a parcel box with a return arrow, a person/profile icon and a shield with a padlock",
+      "PRIMARY_NAME": "charcoal black",
+      "ACCENT_NAME": "fashion red",
+      "MOOD": "stylish, effortless and welcoming",
+      "AVOID": "cluttered, discount-sale loud or cold-corporate",
+      "NO_TEXT_ON": "the holograms, the phone screen, clothing labels, price tags or the shopping bag",
+      "EXTRA_BANS": "no price tags with visible prices, no currency amounts, no sale signs, "
+    }
+  },
+  "roles": [
+    {
+      "name": "nvk_customer_role",
+      "app": "RetailCustomerPortalApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "nvk_customer"
+      ]
+    },
+    {
+      "name": "nvk_employee_role",
+      "app": "RetailPortalApp",
+      "permissions": [
+        "list_assessments"
+      ],
+      "groups": [
+        "nvk_employee"
+      ]
+    },
+    {
+      "name": "nvk_manager_role",
+      "app": "RetailPortalApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "nvk_manager"
+      ]
+    },
+    {
+      "name": "nvk_customer_obo_role",
+      "app": "RetailAgentServiceApp",
+      "permissions": [
+        "user_action"
+      ],
+      "groups": [
+        "nvk_customer"
+      ]
+    },
+    {
+      "name": "nvk_manager_obo_role",
+      "app": "RetailAgentServiceApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "nvk_manager"
+      ]
+    },
+    {
+      "name": "organisation_retail_agent_role",
+      "app": "RetailAgentServiceApp",
+      "permissions": [
+        "retail_agent_ops"
+      ],
+      "users": [
+        "agent:retail_customer_agent"
+      ]
+    },
+    {
+      "name": "nvk_manager_internal_obo_role",
+      "app": "RetailInternalAgentServiceApp",
+      "permissions": [
+        "update_assessment"
+      ],
+      "groups": [
+        "nvk_manager"
+      ]
+    },
+    {
+      "name": "organisation_retail_internal_agent_role",
+      "app": "RetailInternalAgentServiceApp",
+      "permissions": [
+        "retail_agent_ops",
+        "retail_agent_list_assessments"
+      ],
+      "users": [
+        "agent:retail_internal_agent"
+      ]
+    },
+    {
+      "name": "organisation_retail_guardrail_agent_role",
+      "app": "RetailGuardrailApp",
+      "permissions": [
+        "retail_agent_ops",
+        "retail_agent_list_assessments",
+        "user_action",
+        "update_assessment"
+      ],
+      "users": [
+        "agent:retail_guardrail_agent"
+      ]
+    },
+    {
+      "name": "ledgerline_role",
+      "app": "RetailB2BPortalApp",
+      "_doc": "B2B partner role of Ledgerline Accountants (registered retail-agent firm): shared into that org, assigned to org users"
+    },
+    {
+      "name": "paybridge_role",
+      "app": "RetailB2BPortalApp",
+      "_doc": "B2B partner role of PayBridge Payroll (payroll provider): shared into that org, assigned to org users"
+    }
+  ],
+  "retiredRoles": [],
+  "b2b": {
+    "_doc": "Partner organizations: the portal app is shared into each with SELECTED roles, partner users are created inside each org by the provisioner (organization_switch), and each org gets the recoloured login branding. The root admin is shared into each org as Console Administrator.",
+    "portalApp": "RetailB2BPortalApp",
+    "provisionerApp": "RetailB2BProvisioner",
+    "organizations": [
+      {
+        "key": "ledgerline",
+        "name": "Ledgerline Accountants",
+        "description": "Registered retail-agent firm — files the returns of the Nordvik retailpayers who authorise it",
+        "users": [
+          "ana@ledgerline.demo.choreolabs.com",
+          "luis@ledgerline.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#0f766e",
+          "accent": "#f59e0b",
+          "light": "#ccfbf1",
+          "tint": "#f0fdfa"
+        },
+        "sharedRoles": [
+          "ledgerline_role"
+        ],
+        "roleUsers": {
+          "ledgerline_role": [
+            "ana@ledgerline.demo.choreolabs.com"
+          ]
+        }
+      },
+      {
+        "key": "payBridge",
+        "name": "PayBridge Payroll",
+        "description": "Payroll provider — submits the income retail withheld from the salaries of its employer clients' staff",
+        "users": [
+          "carmen@paybridge.demo.choreolabs.com",
+          "diego@paybridge.demo.choreolabs.com"
+        ],
+        "palette": {
+          "primary": "#4338ca",
+          "accent": "#22d3ee",
+          "light": "#e0e7ff",
+          "tint": "#eef2ff"
+        },
+        "sharedRoles": [
+          "paybridge_role"
+        ],
+        "roleUsers": {
+          "paybridge_role": [
+            "carmen@paybridge.demo.choreolabs.com"
+          ]
+        }
+      }
+    ]
+  }
+}

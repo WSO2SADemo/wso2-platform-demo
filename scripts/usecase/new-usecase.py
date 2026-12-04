@@ -122,9 +122,13 @@ RULES.append((rf"{re.escape(src_brand.lower())}-{re.escape(SRC)}\.com", "support
 RULES.append((re.escape(sc["brandDisplay"]), BRAND))
 for t in sc.get("typos", []):
     RULES += [(re.escape(t), NEW), (re.escape(cap(t)), cap(NEW)), (re.escape(t.upper()), NEW.upper())]
-RULES += [(re.escape(SRC.upper()), NEW.upper()), (re.escape(cap(SRC)), cap(NEW)), (re.escape(SRC), NEW)]
+# brand + short BEFORE the id: a source whose brand/short contains its id (tax: CivicaTaxAgency, ctax) otherwise
+# yields CivicaRetailAgency / cretail (hit 2026-12-04, retail scaffolded from tax).
 RULES += [(re.escape(src_brand), brand_sub), (re.escape(src_brand.lower()), SLUG), (re.escape(src_brand.upper()), WORD.upper())]
 RULES += [(rf"(?<![A-Za-z0-9]){src_short}(?=[_.@-])", SHORT), (rf"(?<![A-Za-z0-9]){cap(src_short)}(?=[_A-Z])", cap(SHORT))]
+# English words that contain a source id are not identifiers (tax: "syntax")
+RULES += [(rf"(?<!SYN){re.escape(SRC.upper())}", NEW.upper()), (rf"(?<!Syn){re.escape(cap(SRC))}", cap(NEW)),
+          (rf"(?<![Ss]yn){re.escape(SRC)}", NEW)]
 RULES = [(re.compile(p), v) for p, v in RULES]
 LEFTOVER = re.compile("|".join([re.escape(SRC), re.escape(src_brand)] + [re.escape(t) for t in sc.get("typos", [])]
                                + [rf"(?<![A-Za-z0-9]){src_short}(?=[_.@-])"]), re.I)

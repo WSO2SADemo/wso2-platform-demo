@@ -1,0 +1,4 @@
+target/
+Config.toml
+config-map-*.yaml
+ballerina-*-secrets.yaml

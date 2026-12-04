@@ -1,0 +1,51 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformRetailAgentChatAPI
+  description: |
+    AI-powered retail agent service backed by Mistral LLM, WSO2 MCP tools, and a Pinecone vector knowledge base (deployed to the API Platform Gateway).
+
+    Same backend as RetailAgentChatAPI (scripts/07-publish-retail-agent-chat-api.sh) — this is a separate APIM object deployed only to the `platform-gw` gateway environment, secured via the gateway-native `jwt-auth` policy instead of the classic Key Manager/scopes mechanism apim-aio uses. See scripts/02.3-deploy-apis-to-platform-gw.sh's header.
+  context: /platformretailagentchatapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  tags:
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://customer-agent.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

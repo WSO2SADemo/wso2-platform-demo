@@ -1,0 +1,11 @@
+[package]
+org = "ramindu"
+name = "retail_ai_guardrailed_agent"
+version = "0.1.0"
+distribution = "2201.14.1"
+title = "retail_ai_guardrailed_agent"
+
+[build-options]
+cloud = "k8s"
+remoteManagement=true
+observabilityIncluded=true

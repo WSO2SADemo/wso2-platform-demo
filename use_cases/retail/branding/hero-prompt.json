@@ -1,0 +1,15 @@
+{
+  "_doc": "branding.heroPrompt values for the retail pack (new-usecase.py --hero-prompt); colours come from the palette (--primary #1c1c1c --accent #d6243a)",
+  "INDUSTRY": "fashion retail (online and in-store clothing)",
+  "BRAND_NAME": "Nordvik Studio",
+  "FOREGROUND": "a person's hands holding a smartphone, next to a neatly folded knit sweater, a denim jacket on a hanger and an open kraft-paper shopping bag",
+  "SETTING": "a bright, minimalist Scandinavian-style boutique (light wood clothing rails, soft linen garments in neutral tones, large window with soft daylight in the background)",
+  "DEVICE": "smartphone",
+  "ICONS": "a shopping bag, a clothes hanger, a folded t-shirt, a parcel box with a return arrow, a person/profile icon and a shield with a padlock",
+  "PRIMARY_NAME": "charcoal black",
+  "ACCENT_NAME": "fashion red",
+  "MOOD": "stylish, effortless and welcoming",
+  "AVOID": "cluttered, discount-sale loud or cold-corporate",
+  "NO_TEXT_ON": "the holograms, the phone screen, clothing labels, price tags or the shopping bag",
+  "EXTRA_BANS": "no price tags with visible prices, no currency amounts, no sale signs, "
+}

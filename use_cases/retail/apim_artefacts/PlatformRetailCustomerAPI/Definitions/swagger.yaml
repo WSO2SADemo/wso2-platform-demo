@@ -1,0 +1,524 @@
+openapi: 3.0.0
+info:
+  title: Platform Retail Customer API
+  description: Nordvik Studio customer API — a retailpayer's own record, returns and amendments, assessments and payment plans, deductions, refunds, partner clients and deadlines (Platform Gateway)
+  version: 1.0.0
+servers:
+- description: Local development server
+  url: http://localhost:8082
+paths:
+  "/retail/customer/assessments":
+    post:
+      summary: The retailpayer's assessment notices, newest first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Assessments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Assessment"
+      operationId: getAssessments
+  "/retail/customer/assessments/plan":
+    post:
+      summary: Set up a payment plan (2 to 12 monthly instalments) for an OPEN or OVERDUE assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - assessmentId
+              - instalments
+              properties:
+                username:
+                  type: string
+                assessmentId:
+                  type: string
+                  example: AS-2024-0877
+                instalments:
+                  type: integer
+                  minimum: 2
+                  maximum: 12
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/Success"
+                - "$ref": "#/components/schemas/Error"
+      operationId: requestPaymentPlan
+  "/retail/customer/deadlines":
+    get:
+      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
+      parameters:
+      - name: appliesTo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - INDIVIDUAL
+          - BUSINESS
+          - ALL
+      responses:
+        '200':
+          description: Deadlines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Deadline"
+      operationId: getDeadlines
+  "/retail/customer/deductions":
+    get:
+      summary: Deductions catalogue (rate of the eligible expenses and cap per return)
+      responses:
+        '200':
+          description: Deductions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/DeductionRule"
+      operationId: listDeductions
+  "/retail/customer/partner/clients":
+    post:
+      summary: 'B2B: the clients who authorised the caller''s partner organization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PartnerClient"
+      operationId: getPartnerClients
+  "/retail/customer/refunds":
+    post:
+      summary: The retailpayer's refund requests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Refunds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Refund"
+      operationId: getRefunds
+  "/retail/customer/refunds/submit":
+    post:
+      summary: Request a refund on a return (PENDING; the refund workflow decides)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - returnId
+              - amountEur
+              - reason
+              properties:
+                username:
+                  type: string
+                returnId:
+                  type: string
+                amountEur:
+                  type: number
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Result (id = the new refund id)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/Success"
+                - "$ref": "#/components/schemas/Error"
+      operationId: requestRefund
+  "/retail/customer/returns":
+    post:
+      summary: The retailpayer's income retail returns, newest retail year first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Returns
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/RetailReturn"
+      operationId: getReturns
+  "/retail/customer/returns/amend":
+    post:
+      summary: Add a missed deduction to a return (reports how much less retail is due and the refund that can be requested)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - returnId
+              - deductionCode
+              - expensesEur
+              properties:
+                username:
+                  type: string
+                returnId:
+                  type: string
+                  example: TR-2025-1001
+                deductionCode:
+                  type: string
+                  example: MEDICAL
+                expensesEur:
+                  type: number
+                  example: 2000
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/Success"
+                - "$ref": "#/components/schemas/Error"
+      operationId: fileAmendment
+  "/retail/customer/retailpayer":
+    post:
+      summary: Retailpayer record (TIN, address, status, authorised retail agents and payroll providers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Retailpayer or error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/Retailpayer"
+                - "$ref": "#/components/schemas/Error"
+      operationId: getRetailpayer
+components:
+  schemas:
+    AgentAuthorisation:
+      type: object
+      properties:
+        partner:
+          type: string
+        service:
+          type: string
+          enum:
+          - RETAIL_AGENT
+          - PAYROLL
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - ACTIVE
+          - REVOKED
+        since:
+          type: string
+    Retailpayer:
+      type: object
+      properties:
+        username:
+          type: string
+        tin:
+          type: string
+          example: CT418205736
+        fullName:
+          type: string
+        retailpayerType:
+          type: string
+          enum:
+          - INDIVIDUAL
+          - BUSINESS
+        address:
+          type: string
+        city:
+          type: string
+        postcode:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PENDING_REGISTRATION
+          - UNDER_AUDIT
+        organization:
+          type: string
+          description: B2B partner organization (unset for individual retailpayers)
+        authorisedAgents:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AgentAuthorisation"
+    ClaimedDeduction:
+      type: object
+      properties:
+        code:
+          type: string
+        expensesEur:
+          type: number
+        creditEur:
+          type: number
+    RetailReturn:
+      type: object
+      properties:
+        returnId:
+          type: string
+          example: TR-2025-1001
+        retailYear:
+          type: integer
+        filedDate:
+          type: string
+        filedBy:
+          type: string
+          description: SELF or the authorised retail agent
+        status:
+          type: string
+          enum:
+          - FILED
+          - ASSESSED
+          - AMENDED
+          - UNDER_REVIEW
+          - CLOSED
+        grossIncomeEur:
+          type: number
+        incomeRetailEur:
+          type: number
+        deductions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/ClaimedDeduction"
+        retailDueEur:
+          type: number
+        retailPaidEur:
+          type: number
+        resultEur:
+          type: number
+          description: 'retailPaid - retailDue: positive = refund due, negative = still owed'
+    PaymentPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        instalments:
+          type: integer
+        monthlyEur:
+          type: number
+        firstDueDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - ACTIVE
+          - COMPLETED
+    Assessment:
+      type: object
+      properties:
+        assessmentId:
+          type: string
+        returnId:
+          type: string
+        retailYear:
+          type: integer
+        kind:
+          type: string
+          enum:
+          - FINAL
+          - CORRECTION
+        issuedDate:
+          type: string
+        description:
+          type: string
+        balanceEur:
+          type: number
+          description: positive = to pay, negative = refund due, 0 = settled
+        dueDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - OPEN
+          - OVERDUE
+          - PAYMENT_PLAN
+          - DISPUTED
+          - REFUND_DUE
+          - SETTLED
+        paymentPlan:
+          "$ref": "#/components/schemas/PaymentPlan"
+    DeductionRule:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        ratePercent:
+          type: number
+        maxCreditEur:
+          type: number
+    Refund:
+      type: object
+      properties:
+        refundId:
+          type: string
+        returnId:
+          type: string
+        retailYear:
+          type: integer
+        amountEur:
+          type: number
+        reason:
+          type: string
+        submittedDate:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - PAID
+    PartnerClient:
+      type: object
+      properties:
+        clientName:
+          type: string
+        tin:
+          type: string
+        city:
+          type: string
+        service:
+          type: string
+        status:
+          type: string
+        since:
+          type: string
+        latestReturn:
+          type: string
+        openBalanceEur:
+          type: number
+    Deadline:
+      type: object
+      properties:
+        deadlineId:
+          type: string
+        kind:
+          type: string
+          enum:
+          - FILING
+          - PAYMENT
+          - NOTICE
+        title:
+          type: string
+        appliesTo:
+          type: string
+          enum:
+          - INDIVIDUAL
+          - BUSINESS
+          - ALL
+        dueDate:
+          type: string
+        description:
+          type: string
+    Success:
+      type: object
+      properties:
+        message:
+          type: string
+        success:
+          type: boolean
+        id:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errorCode:
+          type: string
+          nullable: true
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The retailpayer's access token (retailpayer portal login), scope user_action.
+security:
+- BearerAuth: []

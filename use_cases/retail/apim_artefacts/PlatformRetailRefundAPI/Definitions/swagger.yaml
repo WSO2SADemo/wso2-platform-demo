@@ -1,0 +1,104 @@
+openapi: 3.0.0
+info:
+  title: Platform Retail Refund API
+  version: 1.0.0
+  description: |
+    Durable retail refunds for Nordvik Studio retailpayers. "Standard" refunds run the rules-based processRefund
+    workflow: return check → refunds up to €500 are approved and paid automatically (no human) → above that,
+    retail officer review (ICP, role RetailOfficer; may ask the retailpayer for a document such as receipts) →
+    refund release (ICP, role RevenueFinance; expires if nobody releases it in time). "AI" refunds are handled
+    by the durable refunds agent (same limit and roles).
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The customer's is740 access token (customer portal login).
+  schemas:
+    NewRefund:
+      type: object
+      required: [returnId, refundType, amount, reason]
+      properties:
+        returnId: {type: string, example: TR-2025-1001}
+        refundType: {type: string, enum: [MISSED_DEDUCTION, OVERPAYMENT, DUPLICATE_PAYMENT, OTHER], example: MISSED_DEDUCTION}
+        amount: {type: number, description: 'EUR, at most the retail paid for that year', example: 300}
+        reason: {type: string, example: 'I forgot EUR 2,000 of medical expenses on my 2025 return'}
+    DocumentUpload:
+      type: object
+      required: [fileName, content]
+      properties:
+        fileName: {type: string}
+        contentType: {type: string}
+        note: {type: string}
+        content: {type: string, description: Base64 file content (small demo files)}
+security:
+- BearerAuth: []
+paths:
+  /retail_refunds/health:
+    get:
+      responses: {"200": {description: ok}}
+      x-auth-type: None
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds:
+    get:
+      summary: List the caller's refund requests
+      responses: {"200": {description: refunds}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds/standard:
+    post:
+      summary: Request a refund through the standard workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewRefund'}
+      responses: {"201": {description: started}, "400": {description: invalid request}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds/{refundId}:
+    get:
+      summary: One refund with its timeline and documents
+      parameters:
+      - {name: refundId, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: refund}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds/{refundId}/documents:
+    post:
+      summary: Upload the document the retail officer (or the agent) asked for
+      parameters:
+      - {name: refundId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentUpload'}
+      responses: {"202": {description: delivered to the workflow}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds/ai:
+    post:
+      summary: Request a refund through the durable AI refunds agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewRefund'}
+      responses: {"201": {description: started}, "400": {description: invalid request}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+  /retail_refunds/refunds/{refundId}/messages:
+    post:
+      summary: Chat with the refund's agent (answers its questions); the reply appears in the refund's timeline
+      parameters:
+      - {name: refundId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [message], properties: {message: {type: string}}}
+      responses: {"202": {description: "delivered; reply later"}}
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited

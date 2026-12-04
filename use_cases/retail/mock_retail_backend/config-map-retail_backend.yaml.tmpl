@@ -1,0 +1,10 @@
+# Template for config-map-retail_backend.yaml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py retail,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ballerina-values-retail-backend
+  namespace: ballerina
+data:
+  BAL_CONFIG_DATA: |

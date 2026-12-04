@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1030" viewBox="0 0 1440 1030">
+  <defs>
+    <style>
+      .group { fill:#ebebe8; stroke:#d3d3ce; stroke-width:2; }
+      .inner { fill:#f2f2f0; stroke:#cbcbc5; stroke-width:2; }
+      .ext   { fill:#ffffff; stroke:#cbcbc5; stroke-width:2; }
+      .h     { font-family:"HelveticaNeue-Bold", "Helvetica Neue", -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; font-size:24px; font-weight:bold; fill:#1b1b1b; }
+      .s     { font-family:-apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; font-size:21px; fill:#5d5d5a; }
+      .l     { font-family:-apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; font-size:20px; fill:#5d5d5a; }
+      .line  { fill:none; stroke:#bdbdb6; stroke-width:2; }
+      .dash  { fill:none; stroke:#bdbdb6; stroke-width:2; stroke-dasharray:7 6; }
+    </style>
+  </defs>
+  <rect width="1440" height="1030" fill="#ffffff"/>
+
+  <!-- Agent Manager (SaaS) -->
+  <rect class="group" x="37" y="20" width="948" height="458" rx="14"/>
+  <text class="h" x="68" y="62">Agent Manager (SaaS)</text>
+
+  <rect class="inner" x="68" y="81" width="320" height="106" rx="12"/>
+  <text class="h" x="99" y="127">Python agent</text>
+  <text class="s" x="99" y="162">LangGraph, hosted here</text>
+
+  <rect class="inner" x="481" y="81" width="473" height="106" rx="12"/>
+  <text class="h" x="512" y="127">OpenAIProvider</text>
+  <text class="s" x="512" y="162">guardrails, token limits, access control</text>
+
+  <rect class="inner" x="481" y="211" width="473" height="106" rx="12"/>
+  <text class="h" x="512" y="257">retailmcp MCP proxy</text>
+  <text class="s" x="512" y="292">AgentID tokens, tool allow and deny</text>
+
+  <rect class="inner" x="481" y="341" width="473" height="106" rx="12"/>
+  <text class="h" x="512" y="387">Traces and evaluations</text>
+  <text class="s" x="512" y="422">from all three agents</text>
+
+  <!-- external, right column -->
+  <rect class="ext" x="1054" y="81" width="343" height="106" rx="12"/>
+  <text class="h" x="1085" y="127">OpenAI</text>
+  <text class="s" x="1085" y="162">key held by the provider</text>
+
+  <rect class="ext" x="1054" y="211" width="343" height="106" rx="12"/>
+  <text class="h" x="1085" y="257">Devant retailmcp</text>
+  <text class="s" x="1085" y="292">14 retail tools</text>
+
+  <!-- Ballerina agents -->
+  <rect class="group" x="37" y="524" width="375" height="350" rx="14"/>
+  <text class="h" x="68" y="566">Ballerina agents</text>
+  <text class="h" x="68" y="597">(Integrations)</text>
+
+  <rect class="inner" x="68" y="616" width="313" height="106" rx="12"/>
+  <text class="h" x="99" y="662">Customer agent</text>
+  <text class="s" x="99" y="697">externally hosted</text>
+
+  <rect class="inner" x="68" y="738" width="313" height="106" rx="12"/>
+  <text class="h" x="99" y="784">Internal agent</text>
+  <text class="s" x="99" y="819">OBO via IS</text>
+
+  <!-- Self-hosted -->
+  <rect class="group" x="481" y="524" width="534" height="335" rx="14"/>
+  <text class="h" x="512" y="566">Self-hosted, own cluster</text>
+
+  <rect class="inner" x="512" y="585" width="473" height="106" rx="12"/>
+  <text class="h" x="543" y="631">WSO2 Identity Server</text>
+  <text class="s" x="543" y="666">agent IDs, roles, groups, OBO</text>
+
+  <rect class="inner" x="512" y="723" width="473" height="106" rx="12"/>
+  <text class="h" x="543" y="769">Self-hosted AI Gateway</text>
+  <text class="s" x="543" y="804">guardrails, cache, cost (Moesif)</text>
+
+  <rect class="ext" x="1054" y="723" width="343" height="106" rx="12"/>
+  <text class="h" x="1085" y="769">OpenAI, Anthropic</text>
+  <text class="s" x="1085" y="804">model providers</text>
+
+  <!-- Guardrail playground -->
+  <rect class="ext" x="37" y="906" width="375" height="106" rx="12"/>
+  <text class="h" x="68" y="952">Guardrail playground</text>
+  <text class="s" x="68" y="987">and Claude Code</text>
+
+  <!-- arrows -->
+  <path class="line" d="M388,134 H479"/>
+  <path class="line" d="M388,165 H434 V264 H479"/>
+  <path class="line" d="M954,134 H1052"/>
+  <path class="line" d="M954,264 H1052"/>
+
+  <path class="dash" d="M373,524 V500 H717 V449"/>
+  <text class="l" x="740" y="511">dashed: traces only</text>
+
+  <path class="line" d="M412,638 H510"/>
+  <text class="l" x="435" y="627">ID</text>
+  <path class="line" d="M412,775 H510"/>
+  <text class="l" x="423" y="764">calls</text>
+
+  <path class="line" d="M985,775 H1052"/>
+  <path class="line" d="M412,959 H748 V831"/>
+  <!-- arrowheads (polygons: some renderers drop SVG markers) -->
+  <polygon points="481,134 469,127 469,141" fill="#bdbdb6"/>
+  <polygon points="481,264 469,257 469,271" fill="#bdbdb6"/>
+  <polygon points="1054,134 1042,127 1042,141" fill="#bdbdb6"/>
+  <polygon points="1054,264 1042,257 1042,271" fill="#bdbdb6"/>
+  <polygon points="717,447 710,459 724,459" fill="#bdbdb6"/>
+  <polygon points="512,638 500,631 500,645" fill="#bdbdb6"/>
+  <polygon points="512,775 500,768 500,782" fill="#bdbdb6"/>
+  <polygon points="1054,775 1042,768 1042,782" fill="#bdbdb6"/>
+  <polygon points="748,829 741,841 755,841" fill="#bdbdb6"/>
+</svg>

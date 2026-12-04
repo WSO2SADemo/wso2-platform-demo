@@ -1,0 +1,23 @@
+# Ballerina generates this directory during the compilation of a package.
+# It contains compiler-generated artifacts and the final executable if this is an application package.
+target/
+
+# Ballerina maintains the compiler-generated source code here.
+# Remove this if you want to commit generated sources.
+generated/
+
+# Contains configuration values used during development time.
+# See https://ballerina.io/learn/provide-values-to-configurable-variables/ for more details.
+Config.toml
+
+# Config.toml_no_agent / Config.toml_agent_compatible (from
+# scripts/10-disable-agent-manager-integration.sh's swap workflow) hold real
+# secrets the same way Config.toml does — the bare "Config.toml" line above
+# only matches that exact filename, not these suffixed variants, so they
+# need their own pattern.
+Config.toml_*
+
+# Same reasoning for config-map-retail_agent.yaml's *_no_agent /
+# *_agent_compatible variants — the root .gitignore's config-map*.yaml
+# pattern only matches names ending in .yaml, not these suffixed ones.
+config-map-retail_agent.yaml_*

@@ -1,0 +1,11 @@
+# Template for Config.toml (gitignored; holds secrets).
+# Rendered from credentials.json by scripts/usecase/render-local-config.py retail,
+# which the pack scripts run. Values marked as cred placeholders come from credentials.json.
+
+customerProxyBaseUrl = "{{cred:openAI.retail_app_customer_llm_proxy_url}}"
+semanticGuardProxyBaseUrl = "{{cred:openAI.retail_app_semantic_guard_llm_proxy_url}}"
+customerProxyKey = "{{cred:openAI.retail_app_customer_llm_proxy}}"
+semanticGuardProxyKey = "{{cred:openAI.retail_app_semantic_guard_llm_proxy}}"
+
+truststorePath = "/home/ballerina/bre/security/truststore.p12"
+truststorePassword = "ballerina"

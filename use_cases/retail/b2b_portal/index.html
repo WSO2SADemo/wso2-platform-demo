@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retail Partner Portal</title>
+  <style>
+    :root { --ink:#1f2937; --muted:#6b7280; --bg:#f0fdf4; --line:#d1fae5; --brand:#064e3b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+    header { background:var(--brand); color:#fff; padding:20px 32px; }
+    header h1 { margin:0; font-size:1.25rem; }
+    header p { margin:4px 0 0; color:#d1fae5; font-size:.9rem; }
+    main { max-width:960px; margin:0 auto; padding:32px 16px 64px; }
+    h2 { margin:0 0 6px; }
+    .lead { color:var(--muted); margin:0 0 24px; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:24px; border-top:6px solid var(--c); }
+    .card h3 { margin:0 0 6px; }
+    .card p { color:var(--muted); margin:0 0 18px; min-height:2.6em; }
+    .hint { font-size:.8rem; color:var(--muted); margin-top:10px; }
+    button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:12px 20px; cursor:pointer; color:#fff; background:var(--c); width:100%; }
+    button:hover { filter:brightness(1.1); }
+    button.plain { background:var(--brand); width:auto; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:24px; }
+    .badge { display:inline-block; padding:2px 12px; border-radius:999px; color:#fff; background:var(--c,var(--brand)); font-weight:600; font-size:.85rem; }
+    table { border-collapse:collapse; width:100%; margin:16px 0; font-size:.9rem; }
+    td { padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; word-break:break-all; }
+    td:first-child { color:var(--muted); width:160px; white-space:nowrap; }
+    details { margin-top:12px; } pre { background:#f8fafc; padding:12px; border-radius:8px; overflow:auto; font-size:.75rem; }
+    .err { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:12px 16px; border-radius:12px; margin-bottom:16px; }
+    .roles { margin:16px 0 4px; padding:16px; border:1px solid var(--line); border-radius:12px; background:#f8fafc; }
+    .roles h3 { margin:0 0 4px; font-size:1rem; }
+    .roles .src { color:var(--muted); font-size:.8rem; margin:0 0 10px; }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; }
+    .chip { padding:4px 12px; border-radius:999px; background:var(--c,var(--brand)); color:#fff; font-size:.85rem; font-weight:600; }
+    .chips .none { color:var(--muted); font-size:.85rem; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Retail Partner Portal</h1>
+    <p>B2B showcase — partner organizations sign in with their own identity</p>
+  </header>
+  <main>
+    <div id="error" class="err" hidden></div>
+
+    <section id="choose" hidden>
+      <h2>Choose your organization</h2>
+      <p class="lead">Pick a partner organization for its own login page, or use the root tenant's default login below.</p>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <section id="result" class="panel" hidden>
+      <h2>Signed in <span id="orgBadge" class="badge"></span></h2>
+      <p class="lead">Claims from the token issued for this organization user.</p>
+      <div id="rolesBox" class="roles">
+        <h3>Roles</h3>
+        <p id="rolesSrc" class="src"></p>
+        <div id="roleChips" class="chips"></div>
+      </div>
+      <table id="claims"></table>
+      <details><summary>Access token (decoded)</summary><pre id="accessJson"></pre></details>
+      <details><summary>ID token (decoded)</summary><pre id="idJson"></pre></details>
+      <p><button id="logout" class="plain">Sign out</button></p>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
