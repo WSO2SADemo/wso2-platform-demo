@@ -36,7 +36,7 @@ insurance-style: is the receipt valid, is the amount valid, is it under or over 
 | Building block | Tax (source) | Retail |
 |---|---|---|
 | Customer objects | taxpayer, returns, assessments, refunds, payment plans, deadlines | **member profile**, **orders** (items, price paid, status), **returns** (item, reason, amount, status) |
-| MCP reads (agent's own token, `retail_agent_ops`) | getTaxpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients | getMember, getOrders, getReturns, **searchProducts** (name, colour, size, price, in stock), getPartnerOrders |
+| MCP reads (agent's own token, `retail_agent_ops`) | getTaxpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients | getMember, getOrders, getReturns, **searchProducts** (name, colour, size, price, in stock), getPartnerRecords |
 | MCP customer OBO (`user_action`) | fileAmendment, requestPaymentPlan, requestRefund | **placeOrder** (make a purchase), **startReturn** |
 | MCP staff (`retail_agent_list_returns`) | listAllTaxpayers, getAllRefunds | listAllOrders, getAllReturns |
 | MCP manager OBO (`update_return`) | updateAssessmentStatus, updateRefund | **updateReturnStatus** |

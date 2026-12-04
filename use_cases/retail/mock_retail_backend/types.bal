@@ -1,133 +1,95 @@
 // Nordvik Studio mock backend — domain types (see use_cases/retail/DESIGN.md).
-// Every retailpayer is keyed by the email IS issues as their username, so a logged-in
-// user's lookups (retailpayer portal, agents, refund workflow) find their own data.
+// Every member is keyed by the email IS issues as their username, so a logged-in
+// user's lookups (customer portal, agents, return-refund workflow) find their own data.
+// Deliberately small: orders and returns only — no deliveries, exchanges, loyalty or date windows.
 
-// A retail agent or payroll provider (B2B partner org) the retailpayer has authorised.
-public type AgentAuthorisation record {|
-    string partner;          // B2B org: "Ledgerline Accountants" | "PayBridge Payroll"
-    string 'service;         // "RETAIL_AGENT" (files returns) | "PAYROLL" (submits withholding)
-    string status;           // "REQUESTED" | "ACTIVE" | "REVOKED"
-    string since;            // yyyy-mm-dd
-|};
-
-public type Retailpayer record {|
+public type Member record {|
     string username;
-    string tin;              // retailpayer identification number: "CT" + 9 digits
+    string memberId;         // "NV" + 8 digits
     string fullName;
-    string retailpayerType;     // "INDIVIDUAL" | "BUSINESS"
-    string address;
     string city;
-    string postcode;
-    string status;           // "ACTIVE" | "PENDING_REGISTRATION" | "UNDER_AUDIT"
-    // B2B: set for partner-organization users (IS child orgs "Ledgerline Accountants",
-    // "PayBridge Payroll") — their firm's own retail record; unset for individual retailpayers.
+    string country;
+    string memberSince;      // yyyy-mm-dd
+    string status;           // "ACTIVE" | "PENDING_REGISTRATION"
+    // B2B: set for partner-organization users (IS child orgs "SwiftParcel Logistics",
+    // "Baltic Fashion Franchise"); unset for customers.
     string organization?;
-    AgentAuthorisation[] authorisedAgents;
 |};
 
-// A deduction claimed on a return: a percentage of the eligible expenses comes off the retail, up to a cap.
-public type ClaimedDeduction record {|
-    string code;             // see deductionCatalog
-    decimal expensesEur;     // eligible expenses declared
-    decimal creditEur;       // what it takes off the retail (rate × expenses, capped)
-|};
-
-public type RetailReturn record {|
-    string returnId;
-    int retailYear;
-    string filedDate;
-    string filedBy;          // "SELF" or the authorised retail agent's name
-    string status;           // "FILED" | "ASSESSED" | "AMENDED" | "UNDER_REVIEW" | "CLOSED"
-    decimal grossIncomeEur;
-    decimal incomeRetailEur;    // from the income-retail bands, before deductions
-    ClaimedDeduction[] deductions;
-    decimal retailDueEur;       // incomeRetail − deductions
-    decimal retailPaidEur;      // withholding + payments made for this year
-    decimal resultEur;       // retailPaid − retailDue: > 0 refund due, < 0 still owed
-|};
-
-public type PaymentPlan record {|
-    string planId;
-    int instalments;
-    decimal monthlyEur;
-    string firstDueDate;
-    string status;           // "REQUESTED" (needs a retail officer) | "ACTIVE" | "COMPLETED"
-|};
-
-// A notice issued by the agency: the final assessment of a return, or a correction.
-public type Assessment record {|
-    string assessmentId;
-    string returnId;
-    int retailYear;
-    string kind;             // "FINAL" | "CORRECTION"
-    string issuedDate;
-    string description;
-    decimal balanceEur;      // > 0 to pay, < 0 refund due, 0 settled
-    string dueDate;
-    string status;           // "OPEN" | "OVERDUE" | "PAYMENT_PLAN" | "DISPUTED" | "REFUND_DUE" | "SETTLED"
-    PaymentPlan paymentPlan?;
-|};
-
-public type DeductionRule record {|
-    string code;
+// A product in the catalogue. Each colour is its own SKU; stock is per size.
+public type Product record {|
+    string sku;
     string name;
+    string category;         // "T-shirts" | "Shirts" | "Jeans" | "Knitwear" | "Coats & jackets" | "Shoes" | "Accessories"
+    string colour;
+    string material;
+    decimal priceEur;
+    map<int> stock;          // size → units in stock (0 = sold out in that size)
+|};
+
+public type OrderItem record {|
+    string sku;
+    string name;
+    string colour;
+    string size;
+    decimal priceEur;        // what the customer paid for it
+    string returnStatus;     // "NONE" | "RETURN_REQUESTED" | "RETURNED" | "RETURN_REJECTED"
+|};
+
+// An order — also the receipt a return refers to (the order number).
+public type Order record {|
+    string orderId;          // "NV-" + 4 digits
+    string orderDate;
+    string channel;          // "ONLINE" | "STORE"
+    string store;            // "Online" | the store, e.g. "Nordvik Stockholm Drottninggatan", "Riga (Baltic Fashion Franchise)"
+    string status;           // "PLACED" | "DELIVERED" | "COLLECTED"
+    OrderItem[] items;
+    decimal totalEur;
+|};
+
+// A return of one item of an order — the "claim" of this use case. Refunds up to the return-refund
+// workflow's autoApproveLimit (€100) are approved automatically, larger ones go to a Returns Agent.
+public type ReturnRequest record {|
+    string returnId;         // "RET-" + digits
+    string orderId;
+    string sku;
+    string itemName;
+    string reason;           // "DAMAGED" | "WRONG_ITEM" | "NOT_AS_DESCRIBED" | "CHANGED_MIND"
     string description;
-    decimal ratePercent;     // share of the eligible expenses that comes off the retail
-    decimal maxCreditEur;    // cap per return
-|};
-
-// A refund request on a return — the "claim" of this use case. Requests up to the refund
-// workflow's autoApproveLimit (€500) are approved automatically, larger ones go to a retail officer.
-public type Refund record {|
-    string refundId;
-    string returnId;
-    int retailYear;
     decimal amountEur;
-    string reason;
     string submittedDate;
-    string status;           // "PENDING" | "APPROVED" | "REJECTED" | "PAID"
+    string pickupBy;         // "SwiftParcel Logistics" (online orders) | "In store"
+    string status;           // "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED"
 |};
 
-// A refund plus its retailpayer, for the employee "all refunds" view.
-public type AgentRefund record {|
+// A return plus its customer, for the employee "all returns" view.
+public type AgentReturn record {|
     string username;
     string fullName;
-    string tin;
-    string refundId;
-    string returnId;
-    int retailYear;
-    decimal amountEur;
-    string reason;
-    string submittedDate;
-    string status;
+    string memberId;
+    *ReturnRequest;
 |};
 
-// A retailpayer with their returns and assessments, for the employee "all retailpayers" view.
-public type RetailpayerOverview record {|
-    *Retailpayer;
-    RetailReturn[] retailReturns;
-    Assessment[] assessments;
+// A customer with their orders and returns, for the employee "all orders" view.
+public type MemberOverview record {|
+    *Member;
+    Order[] orders;
+    ReturnRequest[] 'returns;
 |};
 
-public type Deadline record {|
-    string deadlineId;
-    string kind;             // "FILING" | "PAYMENT" | "NOTICE"
-    string title;
-    string appliesTo;        // "INDIVIDUAL" | "BUSINESS" | "ALL"
-    string dueDate;
-    string description;
-|};
-
-// A client as seen by the B2B partner (retail agent / payroll provider) the client authorised.
-public type PartnerClient record {|
-    string clientName;
-    string tin;
+// What a B2B partner sees: SwiftParcel Logistics the return pickups it collects,
+// Baltic Fashion Franchise the orders placed in its franchise stores.
+public type PartnerRecord record {|
+    string kind;             // "RETURN_PICKUP" | "FRANCHISE_ORDER"
+    string reference;        // return id or order id
+    string orderId;
+    string customerName;
+    string memberId;
     string city;
-    string 'service;
+    string items;            // e.g. "Wool Blend Coat (Camel, M)"
+    decimal amountEur;
     string status;
-    string since;
-    string latestReturn;     // e.g. "2025 ASSESSED" or "none"
-    decimal openBalanceEur;  // sum of the client's positive assessment balances
+    string date;
 |};
 
 // Request types
@@ -135,33 +97,23 @@ public type UsernameRequest record {|
     string username;
 |};
 
-public type AmendRequest record {|
+public type PlaceOrderRequest record {|
     string username;
-    string returnId;
-    string deductionCode;
-    decimal expensesEur;
+    string sku;
+    string size;
 |};
 
-public type PaymentPlanRequest record {|
+public type StartReturnRequest record {|
     string username;
-    string assessmentId;
-    int instalments;
-|};
-
-public type RefundSubmitRequest record {|
-    string username;
-    string returnId;
-    decimal amountEur;
+    string orderId;
+    string sku;
     string reason;
+    string description;
+    decimal? amountEur = ();  // default: the price paid for the item
 |};
 
-public type AssessmentUpdateRequest record {|
-    string assessmentId;
-    string status;
-|};
-
-public type RefundUpdateRequest record {|
-    string refundId;
+public type ReturnUpdateRequest record {|
+    string returnId;
     string status;
 |};
 

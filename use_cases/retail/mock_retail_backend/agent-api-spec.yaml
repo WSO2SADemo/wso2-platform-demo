@@ -3,7 +3,7 @@ info:
   title: Nordvik Studio Internal (Agent) API
   version: 1.0.0
   description: >-
-    Retail officer and supervisor views across all retailpayers (mock_retail_backend, port 8083). Schemas are
+    Returns Agent and Store Finance views across all customers (mock_retail_backend, port 8083). Schemas are
     the same as in customer-api-spec.yaml.
 servers:
   - url: http://retail-backend-svc.ballerina.svc.cluster.local:8083/retail/agent
@@ -12,41 +12,63 @@ paths:
     get:
       summary: Health check
       responses: {"200": {description: UP}}
-  /retailpayers:
+  /orders:
     get:
-      summary: Every retailpayer with TIN, status, authorised agents, returns and assessments
-      responses: {"200": {description: Retailpayers, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/RetailpayerOverview"}}}}}}
-  /assessment/update:
+      summary: Every customer with member id, orders (items and return status) and returns
+      responses: {"200": {description: Customers, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/MemberOverview"}}}}}}
+  /returns:
+    get:
+      summary: Every return across all customers, PENDING first
+      responses: {"200": {description: Returns, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AgentReturn"}}}}}}
+  /return/update:
     post:
-      summary: Update an assessment's status (supervisor)
+      summary: Update a return's status (Store Finance); the order line follows
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [assessmentId, status], properties: {assessmentId: {type: string}, status: {type: string, enum: [OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED]}}}}}
+        content: {application/json: {schema: {type: object, required: [returnId, status], properties: {returnId: {type: string, example: RET-1002}, status: {type: string, enum: [PENDING, APPROVED, REJECTED, REFUNDED]}}}}}
       responses: {"201": {description: Result, content: {application/json: {schema: {$ref: "#/components/schemas/Result"}}}}}
-  /refunds:
+  /products:
     get:
-      summary: Every refund request, PENDING first
-      responses: {"200": {description: Refunds, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AgentRefund"}}}}}}
-  /refund/update:
-    post:
-      summary: Update a refund request's status (supervisor)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {type: object, required: [refundId, status], properties: {refundId: {type: string}, status: {type: string, enum: [PENDING, APPROVED, REJECTED, PAID]}}}}}
-      responses: {"201": {description: Result, content: {application/json: {schema: {$ref: "#/components/schemas/Result"}}}}}
-  /deadlines:
-    get:
-      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
-      parameters: [{name: appliesTo, in: query, required: false, schema: {type: string}}]
-      responses: {"200": {description: Deadlines, content: {application/json: {schema: {type: array, items: {type: object}}}}}}
+      summary: Search the catalogue (same as the customer API)
+      parameters:
+        - {name: query, in: query, required: false, schema: {type: string}}
+        - {name: size, in: query, required: false, schema: {type: string}}
+      responses: {"200": {description: Products, content: {application/json: {schema: {type: array, items: {type: object}}}}}}
 components:
   schemas:
-    RetailpayerOverview:
+    MemberOverview:
       type: object
-      description: "customer-api-spec.yaml Retailpayer plus retailReturns (RetailReturn[]) and assessments (Assessment[])"
-    AgentRefund:
+      description: Member (see customer-api-spec.yaml) plus its orders and returns
+      properties:
+        username: {type: string}
+        memberId: {type: string}
+        fullName: {type: string}
+        city: {type: string}
+        country: {type: string}
+        memberSince: {type: string}
+        status: {type: string}
+        orders: {type: array, items: {type: object}}
+        returns: {type: array, items: {type: object}}
+    AgentReturn:
       type: object
-      properties: {username: {type: string}, fullName: {type: string}, tin: {type: string}, refundId: {type: string}, returnId: {type: string}, retailYear: {type: integer}, amountEur: {type: number}, reason: {type: string}, submittedDate: {type: string}, status: {type: string}}
+      description: ReturnRequest (see customer-api-spec.yaml) plus the customer
+      properties:
+        username: {type: string}
+        fullName: {type: string}
+        memberId: {type: string}
+        returnId: {type: string}
+        orderId: {type: string}
+        sku: {type: string}
+        itemName: {type: string}
+        reason: {type: string}
+        description: {type: string}
+        amountEur: {type: number}
+        submittedDate: {type: string}
+        pickupBy: {type: string}
+        status: {type: string}
     Result:
       type: object
-      properties: {message: {type: string}, success: {type: boolean}, errorCode: {type: string, nullable: true}}
+      properties:
+        message: {type: string}
+        success: {type: boolean}
+        errorCode: {type: string, nullable: true}
