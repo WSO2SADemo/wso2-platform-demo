@@ -3,7 +3,7 @@ import config from '../config';
 
 // "Refunds (Standard)" — durable retail refunds on retail_refund_workflow (WSO2 Integrator 5.1
 // ballerina/workflow on Temporal), via PlatformRetailRefundAPI on the Platform Gateway.
-// The Retail Officer / Revenue Finance decisions happen in the ICP task inbox; this page only
+// The Retail Officer / Store Finance decisions happen in the ICP task inbox; this page only
 // submits, uploads requested documents, and shows where the durable workflow currently is.
 
 const TERMINAL = ['PAID', 'REJECTED', 'EXPIRED'];
@@ -55,7 +55,7 @@ const NEXT_ACTOR = {
   NEEDS_DOCUMENTS: 'Waiting for you — the reviewer asked for a supporting document.',
   DOCUMENTS_SUBMITTED: 'Your document is on its way to the reviewer…',
   PENDING_DOCUMENT_REVIEW: 'Waiting for the Retail Officer to check your document (ICP task inbox).',
-  AWAITING_PAYOUT: 'Approved — waiting for Revenue Finance to release the payment (ICP task inbox).',
+  AWAITING_PAYOUT: 'Approved — waiting for Store Finance to release the payment (ICP task inbox).',
 };
 
 const money = (n) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
@@ -175,7 +175,7 @@ export default function RefundsWorkflow({ accessToken, returns }) {
         <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
           Each refund runs as a durable workflow — it survives restarts and waits for people for as long as it takes.
           Refunds up to {money(config.refundsAutoApproveLimit || 500)} on an assessed return are paid automatically; larger ones go to
-          a Retail Officer, and Revenue Finance releases the payment within {config.refundsPayoutTimeoutMinutes || 5} minutes,
+          a Retail Officer, and Store Finance releases the payment within {config.refundsPayoutTimeoutMinutes || 5} minutes,
           or the refund expires.
         </p>
       </div>

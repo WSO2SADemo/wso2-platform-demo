@@ -2,7 +2,7 @@
 // running against Temporal (temporal-frontend.temporal.svc.cluster.local:7233, task queue
 // RETAIL_REFUNDS_TASK_QUEUE). Refunds up to autoApproveLimit are paid automatically; larger ones
 // become human tasks in the ICP 2.1.0 task inbox for is740 users mapped to the ICP roles
-// RetailOfficer / RevenueFinance.
+// ReturnsAgent / StoreFinance.
 //
 //   service.bal    customer REST API (/retail_refunds/...) via the Platform Gateway
 //   functions.bal  activities + the standard `processRefund` workflow

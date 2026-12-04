@@ -22,8 +22,8 @@
 #
 # Prereqs: Ballerina 2201.14.1; scripts/deployment/16-deploy-temporal.sh (Temporal);
 #          31-create-refunds-agent-llm-proxy-in-ai-gw.sh (LLM proxy for the Refunds (Agent) flow);
-#          06-deploy-icp.sh (+ configure-icp-access-control.sh for the RetailOfficer /
-#          RevenueFinance roles the human tasks are addressed to); mock backend (01).
+#          06-deploy-icp.sh (+ configure-icp-access-control.sh for the ReturnsAgent /
+#          StoreFinance roles the human tasks are addressed to); mock backend (01).
 # Usage:   ./30-deploy-integration-retail-refund-workflow.sh
 
 set -euo pipefail
@@ -99,8 +99,8 @@ data:
     reviewTimeoutHours = 24
     documentsTimeoutMinutes = 30
     payoutTimeoutMinutes = 30
-    reviewerRole = "RetailOfficer"
-    financeRole = "RevenueFinance"
+    reviewerRole = "ReturnsAgent"
+    financeRole = "StoreFinance"
 
     backendCustomerUrl = "http://retail-backend-svc.ballerina.svc.cluster.local:8082"
     userinfoUrl = "$IS_BASE/oauth2/userinfo"

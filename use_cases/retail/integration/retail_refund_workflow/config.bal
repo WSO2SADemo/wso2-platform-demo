@@ -3,17 +3,17 @@ import ballerina/os;
 // ─── Demo timings / rules (all overridable in the config-map, no rebuild) ─────
 // Refunds up to this amount (EUR) are approved and paid automatically — no human.
 configurable decimal autoApproveLimit = 500;
-// How long the retail officer review (ICP task, role RetailOfficer) may wait.
+// How long the retail officer review (ICP task, role ReturnsAgent) may wait.
 configurable int reviewTimeoutHours = 24;
 // How long the customer has to upload documents after a reviewer asks for them.
 configurable int documentsTimeoutMinutes = 30;
-// How long revenue finance (ICP task, role RevenueFinance) has to release the refund; then EXPIRED.
+// How long revenue finance (ICP task, role StoreFinance) has to release the refund; then EXPIRED.
 configurable int payoutTimeoutMinutes = 30;
 
 // ICP role names. Human-task visibility in ICP is an exact role-name match, so these must
 // equal the roles created by scripts/wso2_component_configurations/configure-icp-access-control.sh.
-configurable string reviewerRole = "RetailOfficer";
-configurable string financeRole = "RevenueFinance";
+configurable string reviewerRole = "ReturnsAgent";
+configurable string financeRole = "StoreFinance";
 
 // ─── Downstream services ──────────────────────────────────────────────────────
 // mock_retail_backend's customer service (the retailpayer's returns, by username).

@@ -440,7 +440,7 @@ export default function CustomerDashboard() {
               )}
             </div>
 
-            {/* B2B partner users: their clients (Ledgerline Accountants / PayBridge Payroll); others: the deductions */}
+            {/* B2B partner users: their clients (SwiftParcel Logistics / Baltic Fashion Franchise); others: the deductions */}
             {clients ? (
               <div className="card" style={{ background: '#1e3a5f', color: 'white' }}>
                 <h3 style={{ margin: '0 0 1rem', color: '#e8c95a' }}>{retailpayer?.organization} · clients</h3>

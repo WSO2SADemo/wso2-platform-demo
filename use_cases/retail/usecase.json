@@ -2,7 +2,7 @@
   "id": "retail",
   "displayName": "Nordvik Studio",
   "industry": "retail",
-  "description": "Retailpayer/employee portals, retailpayer + internal AI agents (OBO, MCP, RAG), guardrail lab, durable retail refunds (auto-approve ≤ €500, else ICP retail officer review → revenue finance), B2B partner orgs (retail agent, payroll provider) and wallet (VC) login, on APIM AIO, the Platform Gateway and the AI Gateway with WSO2 IS 7.4.0.",
+  "description": "Customer/employee portals, customer + internal AI agents (OBO, MCP, RAG), guardrail lab, durable return refunds (auto-approve ≤ €100, else ICP Returns Agent review → Store Finance), B2B partner orgs (logistics partner, franchise stores) and wallet (VC) login, on APIM AIO, the Platform Gateway and the AI Gateway with WSO2 IS 7.4.0.",
   "_doc": "Read by scripts/usecase/{teardown,deploy,switch,status}-usecase.sh. Lists what this use case OWNS on each product (removed by teardown, recreated by deploy.steps). Everything not listed belongs to the shared platform and is never touched. See scripts/usecase/README.md.",
   "scaffold": {
     "_doc": "scripts/usecase/new-usecase.py <new-id> --from retail: what to rename when this pack is copied into a new industry. brand/brandDisplay/short/typos are this pack's own spellings; external = files this use case owns outside its directory (copied INTO the new pack at the mapped path, with ../.. depth fixed); exclude = globs (relative to the pack) not copied; review = domain words reported per file afterwards (rewrite them by hand).",
@@ -24,7 +24,22 @@
       "branding/hero-prompt.json"
     ],
     "review": [
-      "TODO: this industry's domain words, reported when this pack is the source of another"
+      "retail",
+      "order",
+      "return",
+      "member",
+      "sku",
+      "catalogue",
+      "product",
+      "franchise",
+      "pickup",
+      "Nordvik",
+      "SwiftParcel",
+      "swiftparcel",
+      "Baltic Fashion",
+      "balticfashion",
+      "ReturnsAgent",
+      "StoreFinance"
     ]
   },
   "hosts": [
@@ -54,8 +69,8 @@
       "organisation_retail_agent_role",
       "organisation_retail_internal_agent_role",
       "organisation_retail_guardrail_agent_role",
-      "ledgerline_role",
-      "paybridge_role"
+      "swiftparcel_role",
+      "balticfashion_role"
     ],
     "agents": [
       "Retail Agent",
@@ -84,8 +99,8 @@
       "retail_agent_ops"
     ],
     "organizations": [
-      "Ledgerline Accountants",
-      "PayBridge Payroll"
+      "SwiftParcel Logistics",
+      "Baltic Fashion Franchise"
     ],
     "orgSwitchApp": "RetailB2BProvisioner",
     "credentialsKeys": {
@@ -117,8 +132,8 @@
         "nvk_manager"
       ],
       "organizations": [
-        "ledgerline",
-        "payBridge"
+        "swiftParcel",
+        "balticFashion"
       ]
     }
   },
@@ -246,16 +261,16 @@
     "project": "retail",
     "accessControl": [
       {
-        "role": "RetailOfficer",
-        "group": "Retail Officers",
+        "role": "ReturnsAgent",
+        "group": "Returns Agents",
         "ssoGroup": "nvk_employee",
-        "description": "Retail refund workflow human tasks"
+        "description": "Return-refund workflow human tasks"
       },
       {
-        "role": "RevenueFinance",
-        "group": "Revenue Finance",
+        "role": "StoreFinance",
+        "group": "Store Finance",
         "ssoGroup": "nvk_manager",
-        "description": "Retail refund workflow human tasks"
+        "description": "Return-refund workflow human tasks"
       }
     ],
     "_doc": "Only torn down when ICP is running (icp-deployment is scaled to 0 since 2026-11-11); cached ids/secrets in credentials.json ICP.* are kept so redeploys reuse them. accessControl: ICP roles (exact names the workflows' human tasks declare), the ICP groups that hold them in the project, and the is740 groups mapped to them at SSO login — created by configure-icp-access-control.sh, removed by teardown."
@@ -282,10 +297,10 @@
       "nvk_",
       "nvk.demo.choreolabs.com",
       "nordvikstudio",
-      "ledgerline_role",
-      "paybridge_role",
-      "ledgerline",
-      "paybridge"
+      "swiftparcel_role",
+      "balticfashion_role",
+      "swiftparcel",
+      "balticfashion"
     ],
     "keep": [
       "issuer(*)-user *",

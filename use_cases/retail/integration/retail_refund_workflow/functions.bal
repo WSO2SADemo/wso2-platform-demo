@@ -117,13 +117,13 @@ function mockPayout(string refundId, decimal amount) returns string {
 //
 //  validate return → assess
 //      ├─ ≤ autoApproveLimit (€500) ── approved automatically ─► pay ─► PAID   (no human)
-//      └─ above the limit → retail officer review [RetailOfficer]
+//      └─ above the limit → retail officer review [ReturnsAgent]
 //            ├─ REJECT ─────────────────────────────────────────────► REJECTED
 //            ├─ NEED_DOCUMENTS → customer uploads (data event `documents`,
 //            │      timeout → EXPIRED) → document review
-//            │      [RetailOfficer]: APPROVE_REFUND / REJECT_REFUND
+//            │      [ReturnsAgent]: APPROVE_REFUND / REJECT_REFUND
 //            └─ APPROVE
-//        → release refund [RevenueFinance, timeout → EXPIRED] → pay → PAID
+//        → release refund [StoreFinance, timeout → EXPIRED] → pay → PAID
 // ════════════════════════════════════════════════════════════════════════════
 
 final workflow:AutoRetry & readonly AUTO_RETRY = {maxRetries: 5, retryDelay: 2, retryBackoff: 2};
@@ -177,12 +177,12 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
     }
     string reviewerNote = review.comment ?: "";
     if review.action == REJECT {
-        return finish(ctx, id, REJECTED, "Rejected by retail officer review. " + reviewerNote, "RetailOfficer");
+        return finish(ctx, id, REJECTED, "Rejected by retail officer review. " + reviewerNote, "ReturnsAgent");
     }
     if review.action == NEED_DOCUMENTS {
         // 4. Customer uploads documents (data event), then a second review
         () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": NEEDS_DOCUMENTS,
-                "message": "Retail officer review requested documents: " + reviewerNote, "actor": "RetailOfficer"},
+                "message": "Retail officer review requested documents: " + reviewerNote, "actor": "ReturnsAgent"},
                 retryPolicy = AUTO_RETRY);
         [DocumentSubmission]|error uploaded = ctx->await([events.documents],
                 timeout = {minutes: refund.documentsTimeoutMinutes});
@@ -210,12 +210,12 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
         }
         if docReview.action == REJECT_REFUND {
             return finish(ctx, id, REJECTED, "Rejected after document review. " + (docReview.comment ?: ""),
-                    "RetailOfficer");
+                    "ReturnsAgent");
         }
         reviewerNote = docReview.comment ?: reviewerNote;
     }
     () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": AWAITING_PAYOUT,
-            "message": "Approved by retail officer review. " + reviewerNote, "actor": "RetailOfficer"}, retryPolicy = AUTO_RETRY);
+            "message": "Approved by retail officer review. " + reviewerNote, "actor": "ReturnsAgent"}, retryPolicy = AUTO_RETRY);
 
     // 5. Revenue finance releases the refund — or nobody does and it expires
     PayoutDecision|workflow:HumanTaskError payout = ctx->awaitHumanTask("ReleaseRefund", taskInput,
@@ -227,11 +227,11 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
         return finishOnTaskError(ctx, id, payout, "refund release");
     }
     if !payout.release {
-        return finish(ctx, id, REJECTED, "Refund declined by revenue finance. " + (payout.comment ?: ""), "RevenueFinance");
+        return finish(ctx, id, REJECTED, "Refund declined by revenue finance. " + (payout.comment ?: ""), "StoreFinance");
     }
     string reference = check ctx->callActivity(processRefundPayment, {"refundId": id, "amount": refund.amount},
             retryPolicy = AUTO_RETRY);
-    return finish(ctx, id, PAID, string `Refunded €${refund.amount} (reference ${reference})`, "RevenueFinance");
+    return finish(ctx, id, PAID, string `Refunded €${refund.amount} (reference ${reference})`, "StoreFinance");
 }
 
 function finish(workflow:Context ctx, string refundId, RefundStatus status, string message, string actor)

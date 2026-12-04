@@ -4,15 +4,15 @@
   "apimSharedScopes": [
     [
       "user_action",
-      "Retailpayer actions"
+      "Customer actions"
     ],
     [
       "update_return",
-      "Update assessment or refund status"
+      "Update a return status"
     ],
     [
       "list_returns",
-      "List retailpayers, assessments and refunds"
+      "List all orders and returns"
     ],
     [
       "retail_agent_ops",
@@ -27,7 +27,7 @@
       "scopes": [
         [
           "retail_agent_list_returns",
-          "Retail agent: list all retailpayers and refunds"
+          "Retail agent: list all orders and returns"
         ]
       ]
     }
@@ -92,12 +92,12 @@
     {
       "key": "retail_customer_agent",
       "displayName": "Retail Agent",
-      "description": "Retailpayer-facing Nordvik Studio agent (retail_customer_agent) — retailpayer record, returns, assessments, deductions, refunds, deadlines; OBO-delegated return amendments, payment plans and refund requests"
+      "description": "Customer-facing Nordvik Studio agent (retail_customer_agent) — member record, orders, returns, catalogue search; OBO-delegated purchases and returns"
     },
     {
       "key": "retail_internal_agent",
       "displayName": "Internal retail agent",
-      "description": "Retail officer/supervisor Nordvik Studio agent (retail_internal_agent) — all retailpayers and refunds; assessment/refund updates via supervisor OBO"
+      "description": "Returns Agent / Store Finance Nordvik Studio agent (retail_internal_agent) — all orders and returns; return status updates via Store Finance OBO"
     },
     {
       "key": "retail_guardrail_agent",
@@ -363,23 +363,23 @@
     },
     "page": {
       "displayName": "Nordvik Studio",
-      "siteTitle": "Nordvik Studio · Retailpayer Portal",
+      "siteTitle": "Nordvik Studio · Customer Portal",
       "font": "Inter",
-      "tagline": "Your returns, assessments and refunds &mdash; all in one place.",
-      "heroAlt": "Filing a retail return at a home desk",
-      "heroTitle": "Your retailes, simply done",
-      "heroText": "Check your return, claim a missed deduction or set up a payment plan &mdash; anytime.",
+      "tagline": "Your orders and returns &mdash; all in one place.",
+      "heroAlt": "Shopping for clothes on a phone in a bright boutique",
+      "heroTitle": "Your style, simply sorted",
+      "heroText": "Check your orders, shop new pieces or return an item &mdash; anytime.",
       "registerTitle": "New to the portal?",
-      "registerText": "Set up your <b>retailpayer account</b> in minutes.",
+      "registerText": "Become a <b>Nordvik member</b> in minutes.",
       "registerButton": "Create my account",
       "supportTitle": "Need a hand?",
-      "supportText": "Our retailpayer helpdesk is here to help with <b>your return or your refund</b>.",
+      "supportText": "Our customer care team is here to help with <b>your order or your return</b>.",
       "supportEmail": "support@support.demo.choreolabs.com",
       "supportButton": "Contact support",
       "org": {
         "displayName": "{name}",
         "siteTitle": "{name} · Nordvik Partner Portal",
-        "tagline": "{name} partner access &mdash; the returns and payroll filings of your Nordvik clients in one place.",
+        "tagline": "{name} partner access &mdash; your Nordvik orders and returns in one place.",
         "registerText": "Sign in with your <b>{name}</b> account."
       }
     },
@@ -499,14 +499,14 @@
       ]
     },
     {
-      "name": "ledgerline_role",
+      "name": "swiftparcel_role",
       "app": "RetailB2BPortalApp",
-      "_doc": "B2B partner role of Ledgerline Accountants (registered retail-agent firm): shared into that org, assigned to org users"
+      "_doc": "B2B partner role of SwiftParcel Logistics (collects Nordvik's return parcels): shared into that org, assigned to org users"
     },
     {
-      "name": "paybridge_role",
+      "name": "balticfashion_role",
       "app": "RetailB2BPortalApp",
-      "_doc": "B2B partner role of PayBridge Payroll (payroll provider): shared into that org, assigned to org users"
+      "_doc": "B2B partner role of Baltic Fashion Franchise (runs Nordvik franchise stores in Riga and Tallinn): shared into that org, assigned to org users"
     }
   ],
   "retiredRoles": [],
@@ -516,48 +516,48 @@
     "provisionerApp": "RetailB2BProvisioner",
     "organizations": [
       {
-        "key": "ledgerline",
-        "name": "Ledgerline Accountants",
-        "description": "Registered retail-agent firm — files the returns of the Nordvik retailpayers who authorise it",
+        "key": "swiftParcel",
+        "name": "SwiftParcel Logistics",
+        "description": "Logistics partner — collects the return parcels of Nordvik's online orders",
         "users": [
-          "ana@ledgerline.demo.choreolabs.com",
-          "luis@ledgerline.demo.choreolabs.com"
+          "ana@swiftparcel.demo.choreolabs.com",
+          "luis@swiftparcel.demo.choreolabs.com"
         ],
         "palette": {
-          "primary": "#0f766e",
-          "accent": "#f59e0b",
-          "light": "#ccfbf1",
-          "tint": "#f0fdfa"
+          "primary": "#c2410c",
+          "accent": "#0ea5e9",
+          "light": "#ffedd5",
+          "tint": "#fff7ed"
         },
         "sharedRoles": [
-          "ledgerline_role"
+          "swiftparcel_role"
         ],
         "roleUsers": {
-          "ledgerline_role": [
-            "ana@ledgerline.demo.choreolabs.com"
+          "swiftparcel_role": [
+            "ana@swiftparcel.demo.choreolabs.com"
           ]
         }
       },
       {
-        "key": "payBridge",
-        "name": "PayBridge Payroll",
-        "description": "Payroll provider — submits the income retail withheld from the salaries of its employer clients' staff",
+        "key": "balticFashion",
+        "name": "Baltic Fashion Franchise",
+        "description": "Franchise partner — runs the Nordvik stores in Riga and Tallinn and sees their customers' orders",
         "users": [
-          "carmen@paybridge.demo.choreolabs.com",
-          "diego@paybridge.demo.choreolabs.com"
+          "carmen@balticfashion.demo.choreolabs.com",
+          "diego@balticfashion.demo.choreolabs.com"
         ],
         "palette": {
-          "primary": "#4338ca",
-          "accent": "#22d3ee",
-          "light": "#e0e7ff",
-          "tint": "#eef2ff"
+          "primary": "#1e3a8a",
+          "accent": "#facc15",
+          "light": "#dbeafe",
+          "tint": "#eff6ff"
         },
         "sharedRoles": [
-          "paybridge_role"
+          "balticfashion_role"
         ],
         "roleUsers": {
-          "paybridge_role": [
-            "carmen@paybridge.demo.choreolabs.com"
+          "balticfashion_role": [
+            "carmen@balticfashion.demo.choreolabs.com"
           ]
         }
       }

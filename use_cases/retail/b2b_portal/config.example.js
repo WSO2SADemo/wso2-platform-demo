@@ -11,9 +11,9 @@ window.B2B_CONFIG = {
   // fidp=OrganizationSSO parameter ("Domain cannot be identified").
   orgFidp: false,
   orgs: [   // one row per identity.json b2b.organizations entry (colour = palette.primary, blurb = description)
-    { key: "ledgerline", name: "Ledgerline Accountants", id: "<IdentityServer740.organizations.ledgerline.orgId>",
-      blurb: "Registered retail-agent firm — files the returns of the Nordvik retailpayers who authorise it.", color: "#0f766e", user: "ana@ledgerline.demo.choreolabs.com" },
-    { key: "payBridge", name: "PayBridge Payroll", id: "<IdentityServer740.organizations.payBridge.orgId>",
-      blurb: "Payroll provider — submits the income retail withheld from the salaries of its employer clients' staff.", color: "#4338ca", user: "carmen@paybridge.demo.choreolabs.com" },
+    { key: "swiftParcel", name: "SwiftParcel Logistics", id: "<IdentityServer740.organizations.swiftParcel.orgId>",
+      blurb: "Logistics partner — collects the return parcels of Nordvik's online orders.", color: "#c2410c", user: "ana@swiftparcel.demo.choreolabs.com" },
+    { key: "balticFashion", name: "Baltic Fashion Franchise", id: "<IdentityServer740.organizations.balticFashion.orgId>",
+      blurb: "Franchise partner — runs the Nordvik stores in Riga and Tallinn and sees their customers' orders.", color: "#1e3a8a", user: "carmen@balticfashion.demo.choreolabs.com" },
   ],
 };

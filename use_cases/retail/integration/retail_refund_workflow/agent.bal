@@ -10,9 +10,9 @@ import ballerinax/ai.openai;
 //  of hand-wired steps, the model plans with these capabilities:
 //    activities  validateReturn, notifyCustomer,
 //                payRefundAutomatically (no human; refused above autoApproveLimit),
-//                payRefund (gated: RevenueFinance must approve each payment in ICP,
+//                payRefund (gated: StoreFinance must approve each payment in ICP,
 //                within payoutTimeoutMinutes; refused without a supporting document)
-//    human task  RetailOfficerReview (RetailOfficer, ICP task inbox) — the agent escalates
+//    human task  ReturnsAgentReview (ReturnsAgent, ICP task inbox) — the agent escalates
 //    event       chat (duplex) — the customer answers the agent's questions
 //  LLM: OpenAI via the AI Gateway proxy retail-refunds-agent-llmproxy (script 31).
 // ════════════════════════════════════════════════════════════════════════════
@@ -46,7 +46,7 @@ function payRefundAutomatically(string refundId, decimal amount) returns string|
     // Deterministic safeguards — the model decides the path, but money never moves without these.
     if amount > autoApproveLimit {
         return error(string `PAYMENT REFUSED: €${amount} is above the automatic refund limit of €${autoApproveLimit}. `
-            + "Ask for a supporting document, escalate with the RetailOfficerReview task, then call payRefund.");
+            + "Ask for a supporting document, escalate with the ReturnsAgentReview task, then call payRefund.");
     }
     var row = check refundRow(refundId);
     ReturnCheck ret = check validateReturnNow(row.username, row.return_id, amount);
@@ -56,8 +56,8 @@ function payRefundAutomatically(string refundId, decimal amount) returns string|
     return mockPayout(refundId, amount);
 }
 
-# Pays an approved refund above the automatic limit. Every call needs a Revenue Finance approval
-# first (it waits until someone in the RevenueFinance role approves it in the ICP inbox; if nobody
+# Pays an approved refund above the automatic limit. Every call needs a Store Finance approval
+# first (it waits until someone in the StoreFinance role approves it in the ICP inbox; if nobody
 # does in time, the call fails with a timeout). The payment is REFUSED unless the customer has
 # uploaded a supporting document and the return supports the amount — if refused, do the missing step
 # (ask for the document) and call payRefund again.
@@ -130,12 +130,12 @@ expenses, not the refund). Names and dates are NOT checked:
   NEEDS_DOCUMENTS. Never wait for a document silently, and never say "we will proceed" and then wait.
 
 STAGE 5 — Retail officer review. Call notifyCustomer with status ESCALATED and a short reason, then call the
-RetailOfficerReview human task with a clear 2-3 line summary (return, retail year, amount, type, what the document shows).
+ReturnsAgentReview human task with a clear 2-3 line summary (return, retail year, amount, type, what the document shows).
 If the officer's approve is false: call notifyCustomer with status REJECTED including their comment, then
 endConversation. Otherwise go to stage 6.
 
 STAGE 6 — Pay. Call notifyCustomer with status AWAITING_PAYOUT, then call payRefund with the refundId and amount
-(it waits for a Revenue Finance approval).
+(it waits for a Store Finance approval).
 - Paid: call notifyCustomer with status PAID including the payment reference.
 - Finance rejected: call notifyCustomer with status REJECTED and why.
 - Timed out: call notifyCustomer with status EXPIRED ("The refund was not released in time").
@@ -147,7 +147,7 @@ calling tools and the conversation stays open for the reply.
 
 CHAT AT ANY TIME: if the retailpayer asks something while you are waiting (for an officer, Finance, or a document),
 answer briefly with notifyCustomer using the refund's current status, then continue waiting. Refunds are released by
-Revenue Finance after approval, usually within minutes in this demo. Never invent return details, amounts or
+Store Finance after approval, usually within minutes in this demo. Never invent return details, amounts or
 references, never give retail advice beyond this refund, and always use the refundId from the input.`
     },
     model: refundsModel,
@@ -176,7 +176,7 @@ references, never give retail advice beyond this refund, and always use the refu
         awaitSupportingDocument: {request: string}
     },
     humanTasks: {
-        RetailOfficerReview: {
+        ReturnsAgentReview: {
             userRoles: reviewerRole,
             resultType: AgentReviewDecision,
             title: "Refund escalated by the AI agent",

@@ -5,7 +5,7 @@ import config from '../config';
 // `refundsAgent`, a durable AI agent (ballerina/workflow DurableAgent, LLM via the AI Gateway proxy
 // retail-refunds-agent-llmproxy). The agent decides the steps: it may ask how much your expenses were
 // (answer in the chat), pays refunds up to the automatic limit itself, and for larger ones asks for a
-// document, escalates to a Retail Officer (ICP) and pays only after a Revenue Finance approval in ICP.
+// document, escalates to a Retail Officer (ICP) and pays only after a Store Finance approval in ICP.
 
 const TERMINAL = ['PAID', 'REJECTED', 'EXPIRED'];
 const STATUS = {
@@ -26,7 +26,7 @@ const WAITING_ON = {
   NEEDS_INFO: 'The agent is waiting for your answer — reply below.',
   NEEDS_DOCUMENTS: 'The agent needs a supporting document (receipts, payment proof or bank statement) — upload it below.',
   ESCALATED: 'The agent sent your refund to a Retail Officer (ICP task inbox).',
-  AWAITING_PAYOUT: 'Approved — paying now (above the automatic limit, Revenue Finance approves the payment in ICP).',
+  AWAITING_PAYOUT: 'Approved — paying now (above the automatic limit, Store Finance approves the payment in ICP).',
 };
 const money = (n) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
 const REFUND_TYPES = {
@@ -181,7 +181,7 @@ export default function RefundsAgent({ accessToken, returns }) {
         <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
           A durable AI agent handles your refund: it checks the return, asks how much your expenses were if that is missing, pays refunds up to
           {' '}{money(config.refundsAutoApproveLimit || 500)} straight away, and for larger ones asks for the receipts, escalates to a Retail Officer
-          and pays once Revenue Finance signs off. It keeps its place through restarts and waits.
+          and pays once Store Finance signs off. It keeps its place through restarts and waits.
         </p>
       </div>
 

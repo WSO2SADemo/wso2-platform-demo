@@ -236,7 +236,7 @@ to look at them.
 Refunds **above €500** are reviewed by a **Retail Officer**:
 1. The retail officer checks the request and may ask you for a document (see the table above). Upload it in the
    Retailpayer Portal; if it does not arrive in time, the request expires and you can submit a new one.
-2. After approval, **Revenue Finance** releases the payment. If the payment is not released in time, the
+2. After approval, **Store Finance** releases the payment. If the payment is not released in time, the
    request expires and you can submit it again.
 
 The refund can also be handled by the **refunds assistant** in the portal: it asks for anything missing (for
@@ -317,13 +317,13 @@ to 02:00** for planned maintenance. Deadlines are not affected.
 ## 12. Retail Agents and Payroll Providers
 
 ### 12.1 Registered retail agents
-A registered retail agent (for example **Ledgerline Accountants**) can file and amend returns for you. You
+A registered retail agent (for example **SwiftParcel Logistics**) can file and amend returns for you. You
 authorise the agent in the Retailpayer Portal; the authorisation is **REQUESTED** until the agent accepts it and
 then **ACTIVE**. You can revoke it at any time (**REVOKED**). An agent filing for you has until 31 October to
 file the previous year's return. You remain responsible for what is filed in your name.
 
 ### 12.2 Payroll providers
-Employers often use a payroll provider (for example **PayBridge Payroll**) to calculate salaries, withhold
+Employers often use a payroll provider (for example **Baltic Fashion Franchise**) to calculate salaries, withhold
 income retail and pay it to the agency by the 15th of the following month. The withholding appears in your
 return as retail paid. If you have two jobs and one does not withhold enough, the difference is collected
 through your assessment.
@@ -380,4 +380,4 @@ tools (lists of all retailpayers, status changes) are not available to it.
 - **Payment plan** — a balance paid in 2–12 monthly instalments.
 - **Retail agent** — a registered firm authorised to file returns for you.
 - **Retail Officer** — reviews refunds above €500, audits and disputes.
-- **Revenue Finance** — releases approved refund payments.
+- **Store Finance** — releases approved refund payments.
