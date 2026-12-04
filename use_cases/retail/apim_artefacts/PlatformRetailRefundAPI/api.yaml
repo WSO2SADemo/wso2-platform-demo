@@ -3,9 +3,9 @@ version: v4.6.0
 data:
   name: PlatformRetailRefundAPI
   description: |
-    Retailpayer refund API backed by retail_refund_workflow — durable refunds (WSO2 Integrator 5.1
-    ballerina/workflow on Temporal): up to €500 paid automatically, above that human tasks in the ICP
-    task inbox (RetailOfficer, then RevenueFinance). Deployed to the API Platform Gateway only. Backend:
+    Return-refund API backed by retail_refund_workflow — durable refunds (WSO2 Integrator 5.1
+    ballerina/workflow on Temporal): up to €100 paid automatically, above that human tasks in the ICP
+    task inbox (ReturnsAgent, then StoreFinance). Deployed to the API Platform Gateway only. Backend:
     retail-refund-w.ballerina.svc.cluster.local:9090. Secured with the gateway-native `jwt-auth`
     policy using the customer's own is740 access token (the integration resolves the user from
     it). See scripts/02.3-deploy-apis-to-platform-gw.sh and

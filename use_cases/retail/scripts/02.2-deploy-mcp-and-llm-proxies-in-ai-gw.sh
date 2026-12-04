@@ -122,12 +122,12 @@ set -e
 #     not the same physical route. Secured with mcp-auth (issuer WSO2IS740)
 #     FIRST, then mcp-authz with a per-tool scope, read from
 #     api_portal/mcp-tool-scopes.json (DESIGN.md table): the read tools ->
-#     retail_agent_ops (the agents' own role); fileAmendment /
-#     requestPaymentPlan / requestRefund -> user_action (only a retailpayer holds it,
-#     so the agent gets it only via OBO consent); listAllRetailpayers /
-#     getAllRefunds -> retail_agent_list_assessments (internal agent only —
+#     retail_agent_ops (the agents' own role); placeOrder /
+#     startReturn -> user_action (only a customer holds it,
+#     so the agent gets it only via OBO consent); listAllOrders /
+#     getAllReturns -> retail_agent_list_returns (internal agent only —
 #     the customer agent's role lacks it, so its calls are 403'd here);
-#     updateAssessmentStatus / updateRefund -> update_assessment (managers, via
+#     updateReturnStatus -> update_return (Store Finance managers, via
 #     the internal agent's OBO). Roles/scopes: identity.json +
 #     scripts/wso2_component_configurations/setup-is-identity-resources.sh.
 #
@@ -460,7 +460,7 @@ log "Phase 5: Ensuring MCP proxy '${MCP_PROXY_ID}' exists and is deployed"
 # capabilities.tools is set explicitly — confirmed live that POST /mcp-proxies does NOT auto-discover
 # capabilities from upstream.main.url the way the AI Workspace UI's "Create MCP Proxy" wizard does; a plain
 # POST leaves capabilities empty, and an MCP client can't see any tools until it is set.
-# Single source for the 14 tools (also used by 02.1 and the API Portal, script 27):
+# Single source for the 10 tools (also used by 02.1 and the API Portal, script 27):
 #   api_portal/customer-employee-mcp-tools.json — the backend MCP server's tools/list (+ property descriptions)
 #   api_portal/mcp-tool-scopes.json            — tool -> scope for mcp-authz (DESIGN.md table)
 MCP_TOOLS_FILE="$SCRIPT_DIR/../api_portal/customer-employee-mcp-tools.json"

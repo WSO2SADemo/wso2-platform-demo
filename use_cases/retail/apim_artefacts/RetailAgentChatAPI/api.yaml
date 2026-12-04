@@ -4,9 +4,9 @@ data:
   name: RetailAgentChatAPI
   description: |
     AI-powered Nordvik Studio customer agent backed by an LLM, WSO2 MCP tools, and a Pinecone vector knowledge base. The agent can:
-    - **MCP tools** — read a retailpayer's record (TIN, authorised retail agents), returns and how their retail was calculated, assessment notices, refund requests, the deductions catalogue, deadlines and B2B partner clients via the Nordvik Studio MCP server; with the retailpayer's OBO consent, amend a return with a missed deduction, set up a payment plan or request a refund
-    - **RAG (vector DB)** — answer questions about income-retail bands, deductions, deadlines, penalties, payment plans and the refund policy from the Nordvik Studio Retailpayer Guide stored in Pinecone
-    - **Generic LLM** — answer general retail questions using the Mistral model directly
+    - **MCP tools** — read a customer's member record, orders (the receipts) and returns, search the catalogue, and the B2B partner records via the Nordvik Studio MCP server; with the customer's OBO consent, buy a product (placeOrder) or start a return (startReturn)
+    - **RAG (vector DB)** — answer questions about returns and refunds, damaged items, sizes and fabric care from the Nordvik Studio Customer Care Guide stored in Pinecone
+    - **Generic LLM** — answer general fashion questions using the Mistral model directly
 
     Use `sessionId` to maintain conversation history across multiple turns.
   context: /retailagentchatapi

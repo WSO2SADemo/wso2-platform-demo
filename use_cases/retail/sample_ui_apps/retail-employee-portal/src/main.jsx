@@ -29,7 +29,7 @@ const render = (curityLoginError) => ReactDOM.createRoot(document.getElementById
             {/* Login via RetailPortalApp — see the customer portal's
                 main.jsx for the full rationale (dedicated public/PKCE-only
                 app shared by both portals, no clientSecret needed).
-                list_assessments (nvk_employee_role) and update_assessment
+                list_returns (nvk_employee_role) and update_return
                 (nvk_manager_role) MUST be requested explicitly — same
                 900910 "Scope validation failed" issue as the customer
                 portal otherwise. Requesting both regardless of which role
@@ -41,7 +41,7 @@ const render = (curityLoginError) => ReactDOM.createRoot(document.getElementById
             <AsgardeoProvider
                 clientId={config.isClientId}
                 baseUrl={config.isBaseUrl}
-                scopes="openid profile email list_assessments update_assessment"
+                scopes="openid profile email list_returns update_return"
                 enablePKCE={true}
                 syncSession={true}
                 >

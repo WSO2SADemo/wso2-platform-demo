@@ -56,7 +56,7 @@ const mcpServerUrl = 'https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:1844
 // so its access tokens call the same PlatformRetailInternalAPI as IS tokens.
 // Public client + PKCE (no secret). The redirect is a dedicated /curity-callback
 // path that main.jsx handles BEFORE <AsgardeoProvider> mounts, so the Asgardeo SDK
-// never sees (and tries to redeem) Curity's ?code=. update_assessment is only granted
+// never sees (and tries to redeem) Curity's ?code=. update_return is only granted
 // to Curity users whose SCIM role is "manager" (Curity token procedure).
 // ─── API bases per gateway (toggle in the sidebar, see gateway.js) ─────────
 // platform: Platform* APIs (scripts/02.3-...sh, jwt-auth). classic: the APIM 4.7 classic-gateway twins
@@ -84,7 +84,7 @@ const curity = {
   // scripts/06-deploy-sample-ui-apps.sh writes VITE_CURITY_ENABLED from credentials.json Curity.portalLogin.enabled.
   enabled: import.meta.env.VITE_CURITY_ENABLED === 'true',
   redirectPath: '/curity-callback',
-  scopes: 'openid profile email list_assessments update_assessment',
+  scopes: 'openid profile email list_returns update_return',
   // API called in Curity mode: the same internal API as IS mode, on the gateway the toggle selects.
   // Platform GW: Curity is a jwt-auth key manager. Classic GW: Curity is an APIM key manager
   // (features/curity/apim-km) and portal-login maps this client to a Dev Portal app subscribed to

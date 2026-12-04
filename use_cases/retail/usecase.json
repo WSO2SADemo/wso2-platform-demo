@@ -79,8 +79,8 @@
     ],
     "apimSharedScopes": [
       "user_action",
-      "update_assessment",
-      "list_assessments",
+      "update_return",
+      "list_returns",
       "retail_agent_ops"
     ],
     "organizations": [
@@ -153,8 +153,8 @@
     ],
     "sharedScopes": [
       "user_action",
-      "update_assessment",
-      "list_assessments",
+      "update_return",
+      "list_returns",
       "retail_agent_ops"
     ]
   },

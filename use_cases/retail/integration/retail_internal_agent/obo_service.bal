@@ -8,10 +8,10 @@
 // Tools and the token each uses:
 //   getRetailpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients
 //                                   — the agent's own token, retail_agent_ops
-//   listAllRetailpayers, getAllRefunds  — the agent's own token, retail_agent_list_assessments (only this agent's role)
+//   listAllRetailpayers, getAllRefunds  — the agent's own token, retail_agent_list_returns (only this agent's role)
 //   updateAssessmentStatus, updateRefund
 //                                   — OBO delegated token of a supervisor (nvk_manager_internal_obo_role,
-//                                     update_assessment); an employee's consent yields no such scope and the
+//                                     update_return); an employee's consent yields no such scope and the
 //                                     agent refuses (obo_flow.bal checks the granted scopes)
 // The retailpayer actions (fileAmendment, requestPaymentPlan, requestRefund) are not offered: there is no
 // user_action OBO role on RetailInternalAgentServiceApp.
@@ -113,14 +113,14 @@ isolated class AiRetailOboMcpToolkit {
                 if !permittedTools.hasKey(toolName) {
                     continue;
                 }
-                // listAllRetailpayers/getAllRefunds need retail_agent_list_assessments,
+                // listAllRetailpayers/getAllRefunds need retail_agent_list_returns,
                 // not retail_agent_ops — a dedicated scope (organisation_
                 // retail_internal_agent_role only, NOT the customer agent's
                 // role) so these "list every retailpayer's X" operations are
                 // independently grantable. Must match the AI Gateway's mcp-authz
                 // (api_portal/mcp-tool-scopes.json, scripts/02.2-...sh).
                 string toolScope = toolName == "listAllRetailpayers" || toolName == "getAllRefunds"
-                    ? "retail_agent_list_assessments" : "retail_agent_ops";
+                    ? "retail_agent_list_returns" : "retail_agent_ops";
                 ai:AgentIdAuthConfig|ai:Scopes toolAuth;
                 if agentIdAuth is ai:AgentIdAuthConfig {
                     ai:AgentIdAuthConfig scoped = agentIdAuth.clone();
@@ -147,7 +147,7 @@ isolated class AiRetailOboMcpToolkit {
 
     public isolated function getTools() returns ai:ToolConfig[] => self.tools;
 
-    // Supervisor actions (update_assessment): the OBO delegated token; without one, callWithOboToken sets
+    // Supervisor actions (update_return): the OBO delegated token; without one, callWithOboToken sets
     // oboConsentRequired and obo_chat returns a consent URL.
     @ai:AgentTool
     public isolated function updateAssessmentStatus(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {

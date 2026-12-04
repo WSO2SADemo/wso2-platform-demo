@@ -1,15 +1,15 @@
 openapi: 3.0.0
 info:
   title: Platform Retail Customer API
-  description: Nordvik Studio customer API — a retailpayer's own record, returns and amendments, assessments and payment plans, deductions, refunds, partner clients and deadlines (Platform Gateway)
+  description: Nordvik Studio customer API — a customer's own member record, orders (the receipts) and returns, catalogue search, purchases, and the B2B partner records (Platform Gateway)
   version: 1.0.0
 servers:
 - description: Local development server
   url: http://localhost:8082
 paths:
-  "/retail/customer/assessments":
+  "/retail/customer/member":
     post:
-      summary: The retailpayer's assessment notices, newest first
+      summary: Member record (member id, name, city, status; organization for B2B partner users)
       requestBody:
         required: true
         content:
@@ -24,17 +24,17 @@ paths:
                   example: sam@gmail.com
       responses:
         '201':
-          description: Assessments
+          description: Member or error
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  "$ref": "#/components/schemas/Assessment"
-      operationId: getAssessments
-  "/retail/customer/assessments/plan":
+                oneOf:
+                - "$ref": "#/components/schemas/Member"
+                - "$ref": "#/components/schemas/Error"
+      operationId: getMember
+  "/retail/customer/orders":
     post:
-      summary: Set up a payment plan (2 to 12 monthly instalments) for an OPEN or OVERDUE assessment
+      summary: The customer's orders, newest first, with each item's return status
       requestBody:
         required: true
         content:
@@ -43,150 +43,106 @@ paths:
               type: object
               required:
               - username
-              - assessmentId
-              - instalments
               properties:
                 username:
                   type: string
-                assessmentId:
-                  type: string
-                  example: AS-2024-0877
-                instalments:
-                  type: integer
-                  minimum: 2
-                  maximum: 12
+                  example: sam@gmail.com
       responses:
         '201':
-          description: Result
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Order"
+      operationId: getOrders
+  "/retail/customer/orders/place":
+    post:
+      summary: Buy one product (SKU + size) — an ONLINE order paid with the card on file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              - sku
+              - size
+              properties:
+                username:
+                  type: string
+                sku:
+                  type: string
+                  example: SH-LIN-WHT
+                size:
+                  type: string
+                  example: M
+      responses:
+        '201':
+          description: Result (id = the new order number)
           content:
             application/json:
               schema:
                 oneOf:
                 - "$ref": "#/components/schemas/Success"
                 - "$ref": "#/components/schemas/Error"
-      operationId: requestPaymentPlan
-  "/retail/customer/deadlines":
+      operationId: placeOrder
+  "/retail/customer/partner/records":
+    post:
+      summary: 'B2B: SwiftParcel Logistics'' return pickups, or Baltic Fashion Franchise''s store orders'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - username
+              properties:
+                username:
+                  type: string
+                  example: sam@gmail.com
+      responses:
+        '201':
+          description: Partner records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PartnerRecord"
+      operationId: getPartnerRecords
+  "/retail/customer/products":
     get:
-      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
+      summary: Search the catalogue (query matches name, category, colour or material; size keeps products in stock in that size)
       parameters:
-      - name: appliesTo
+      - name: query
         in: query
         required: false
         schema:
           type: string
-          enum:
-          - INDIVIDUAL
-          - BUSINESS
-          - ALL
+          example: linen shirt white
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: string
+          example: M
       responses:
         '200':
-          description: Deadlines
+          description: Products
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  "$ref": "#/components/schemas/Deadline"
-      operationId: getDeadlines
-  "/retail/customer/deductions":
-    get:
-      summary: Deductions catalogue (rate of the eligible expenses and cap per return)
-      responses:
-        '200':
-          description: Deductions
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  "$ref": "#/components/schemas/DeductionRule"
-      operationId: listDeductions
-  "/retail/customer/partner/clients":
-    post:
-      summary: 'B2B: the clients who authorised the caller''s partner organization'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - username
-              properties:
-                username:
-                  type: string
-                  example: sam@gmail.com
-      responses:
-        '201':
-          description: Clients
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  "$ref": "#/components/schemas/PartnerClient"
-      operationId: getPartnerClients
-  "/retail/customer/refunds":
-    post:
-      summary: The retailpayer's refund requests
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - username
-              properties:
-                username:
-                  type: string
-                  example: sam@gmail.com
-      responses:
-        '201':
-          description: Refunds
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  "$ref": "#/components/schemas/Refund"
-      operationId: getRefunds
-  "/retail/customer/refunds/submit":
-    post:
-      summary: Request a refund on a return (PENDING; the refund workflow decides)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - username
-              - returnId
-              - amountEur
-              - reason
-              properties:
-                username:
-                  type: string
-                returnId:
-                  type: string
-                amountEur:
-                  type: number
-                reason:
-                  type: string
-      responses:
-        '201':
-          description: Result (id = the new refund id)
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - "$ref": "#/components/schemas/Success"
-                - "$ref": "#/components/schemas/Error"
-      operationId: requestRefund
+                  "$ref": "#/components/schemas/Product"
+      operationId: searchProducts
   "/retail/customer/returns":
     post:
-      summary: The retailpayer's income retail returns, newest retail year first
+      summary: The customer's returns, newest first
       requestBody:
         required: true
         content:
@@ -207,11 +163,12 @@ paths:
               schema:
                 type: array
                 items:
-                  "$ref": "#/components/schemas/RetailReturn"
+                  "$ref": "#/components/schemas/ReturnRequest"
       operationId: getReturns
-  "/retail/customer/returns/amend":
+  "/retail/customer/returns/start":
     post:
-      summary: Add a missed deduction to a return (reports how much less retail is due and the refund that can be requested)
+      summary: Start a return of one item of the customer's own order (PENDING; the return-refund workflow decides)
+      description: 'Checks that the order (receipt) is the customer''s, the item is on it and not returned already, and the amount is > 0 and at most the price paid (default: the price paid). No date window.'
       requestBody:
         required: true
         content:
@@ -220,233 +177,158 @@ paths:
               type: object
               required:
               - username
-              - returnId
-              - deductionCode
-              - expensesEur
+              - orderId
+              - sku
+              - reason
+              - description
               properties:
                 username:
                   type: string
-                returnId:
+                orderId:
                   type: string
-                  example: TR-2025-1001
-                deductionCode:
+                  example: NV-1042
+                sku:
                   type: string
-                  example: MEDICAL
-                expensesEur:
+                  example: TS-ORG-BLK
+                reason:
+                  type: string
+                  enum:
+                  - DAMAGED
+                  - WRONG_ITEM
+                  - NOT_AS_DESCRIBED
+                  - CHANGED_MIND
+                description:
+                  type: string
+                amountEur:
                   type: number
-                  example: 2000
+                  nullable: true
       responses:
         '201':
-          description: Result
+          description: Result (id = the new return id)
           content:
             application/json:
               schema:
                 oneOf:
                 - "$ref": "#/components/schemas/Success"
                 - "$ref": "#/components/schemas/Error"
-      operationId: fileAmendment
-  "/retail/customer/retailpayer":
-    post:
-      summary: Retailpayer record (TIN, address, status, authorised retail agents and payroll providers)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - username
-              properties:
-                username:
-                  type: string
-                  example: sam@gmail.com
-      responses:
-        '201':
-          description: Retailpayer or error
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - "$ref": "#/components/schemas/Retailpayer"
-                - "$ref": "#/components/schemas/Error"
-      operationId: getRetailpayer
+      operationId: startReturn
 components:
   schemas:
-    AgentAuthorisation:
-      type: object
-      properties:
-        partner:
-          type: string
-        service:
-          type: string
-          enum:
-          - RETAIL_AGENT
-          - PAYROLL
-        status:
-          type: string
-          enum:
-          - REQUESTED
-          - ACTIVE
-          - REVOKED
-        since:
-          type: string
-    Retailpayer:
+    Member:
       type: object
       properties:
         username:
           type: string
-        tin:
+        memberId:
           type: string
-          example: CT418205736
+          example: NV40218573
         fullName:
-          type: string
-        retailpayerType:
-          type: string
-          enum:
-          - INDIVIDUAL
-          - BUSINESS
-        address:
           type: string
         city:
           type: string
-        postcode:
+        country:
+          type: string
+        memberSince:
           type: string
         status:
           type: string
           enum:
           - ACTIVE
           - PENDING_REGISTRATION
-          - UNDER_AUDIT
         organization:
           type: string
-          description: B2B partner organization (unset for individual retailpayers)
-        authorisedAgents:
-          type: array
-          items:
-            "$ref": "#/components/schemas/AgentAuthorisation"
-    ClaimedDeduction:
+    Product:
       type: object
       properties:
-        code:
-          type: string
-        expensesEur:
-          type: number
-        creditEur:
-          type: number
-    RetailReturn:
-      type: object
-      properties:
-        returnId:
-          type: string
-          example: TR-2025-1001
-        retailYear:
-          type: integer
-        filedDate:
-          type: string
-        filedBy:
-          type: string
-          description: SELF or the authorised retail agent
-        status:
-          type: string
-          enum:
-          - FILED
-          - ASSESSED
-          - AMENDED
-          - UNDER_REVIEW
-          - CLOSED
-        grossIncomeEur:
-          type: number
-        incomeRetailEur:
-          type: number
-        deductions:
-          type: array
-          items:
-            "$ref": "#/components/schemas/ClaimedDeduction"
-        retailDueEur:
-          type: number
-        retailPaidEur:
-          type: number
-        resultEur:
-          type: number
-          description: 'retailPaid - retailDue: positive = refund due, negative = still owed'
-    PaymentPlan:
-      type: object
-      properties:
-        planId:
-          type: string
-        instalments:
-          type: integer
-        monthlyEur:
-          type: number
-        firstDueDate:
-          type: string
-        status:
-          type: string
-          enum:
-          - REQUESTED
-          - ACTIVE
-          - COMPLETED
-    Assessment:
-      type: object
-      properties:
-        assessmentId:
-          type: string
-        returnId:
-          type: string
-        retailYear:
-          type: integer
-        kind:
-          type: string
-          enum:
-          - FINAL
-          - CORRECTION
-        issuedDate:
-          type: string
-        description:
-          type: string
-        balanceEur:
-          type: number
-          description: positive = to pay, negative = refund due, 0 = settled
-        dueDate:
-          type: string
-        status:
-          type: string
-          enum:
-          - OPEN
-          - OVERDUE
-          - PAYMENT_PLAN
-          - DISPUTED
-          - REFUND_DUE
-          - SETTLED
-        paymentPlan:
-          "$ref": "#/components/schemas/PaymentPlan"
-    DeductionRule:
-      type: object
-      properties:
-        code:
+        sku:
           type: string
         name:
           type: string
-        description:
+        category:
           type: string
-        ratePercent:
+        colour:
+          type: string
+        material:
+          type: string
+        priceEur:
           type: number
-        maxCreditEur:
-          type: number
-    Refund:
+        stock:
+          type: object
+          additionalProperties:
+            type: integer
+          description: size → units in stock
+    OrderItem:
       type: object
       properties:
-        refundId:
+        sku:
           type: string
+        name:
+          type: string
+        colour:
+          type: string
+        size:
+          type: string
+        priceEur:
+          type: number
+        returnStatus:
+          type: string
+          enum:
+          - NONE
+          - RETURN_REQUESTED
+          - RETURNED
+          - RETURN_REJECTED
+    Order:
+      type: object
+      properties:
+        orderId:
+          type: string
+          example: NV-1042
+        orderDate:
+          type: string
+        channel:
+          type: string
+          enum:
+          - ONLINE
+          - STORE
+        store:
+          type: string
+        status:
+          type: string
+          enum:
+          - PLACED
+          - DELIVERED
+          - COLLECTED
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/OrderItem"
+        totalEur:
+          type: number
+    ReturnRequest:
+      type: object
+      properties:
         returnId:
           type: string
-        retailYear:
-          type: integer
-        amountEur:
-          type: number
+        orderId:
+          type: string
+        sku:
+          type: string
+        itemName:
+          type: string
         reason:
           type: string
+          enum:
+          - DAMAGED
+          - WRONG_ITEM
+          - NOT_AS_DESCRIBED
+          - CHANGED_MIND
+        description:
+          type: string
+        amountEur:
+          type: number
         submittedDate:
+          type: string
+        pickupBy:
           type: string
         status:
           type: string
@@ -454,48 +336,32 @@ components:
           - PENDING
           - APPROVED
           - REJECTED
-          - PAID
-    PartnerClient:
+          - REFUNDED
+    PartnerRecord:
       type: object
       properties:
-        clientName:
-          type: string
-        tin:
-          type: string
-        city:
-          type: string
-        service:
-          type: string
-        status:
-          type: string
-        since:
-          type: string
-        latestReturn:
-          type: string
-        openBalanceEur:
-          type: number
-    Deadline:
-      type: object
-      properties:
-        deadlineId:
-          type: string
         kind:
           type: string
           enum:
-          - FILING
-          - PAYMENT
-          - NOTICE
-        title:
+          - RETURN_PICKUP
+          - FRANCHISE_ORDER
+        reference:
           type: string
-        appliesTo:
+        orderId:
           type: string
-          enum:
-          - INDIVIDUAL
-          - BUSINESS
-          - ALL
-        dueDate:
+        customerName:
           type: string
-        description:
+        memberId:
+          type: string
+        city:
+          type: string
+        items:
+          type: string
+        amountEur:
+          type: number
+        status:
+          type: string
+        date:
           type: string
     Success:
       type: object
@@ -519,6 +385,6 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: The retailpayer's access token (retailpayer portal login), scope user_action.
+      description: The customer's access token (customer portal login), scope user_action.
 security:
 - BearerAuth: []

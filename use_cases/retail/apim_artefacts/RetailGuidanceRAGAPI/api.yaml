@@ -4,10 +4,10 @@ data:
   name: RetailGuidanceRAGAPI
   description: |
     Direct RAG (Retrieval-Augmented Generation) query service over the
-    Nordvik Studio Retailpayer Guide — answers questions about income-retail
-    bands, deductions, filing and amendment deadlines, penalties, payment
-    plans, authorised retail agents and the refund policy straight from the
-    Pinecone-backed vector knowledge base, with no chat/session state.
+    Nordvik Studio Customer Care Guide — answers questions about how returns
+    and refunds work, damaged or faulty items, the size guide, fabric care,
+    the garment-collecting programme and the wallet identity check straight
+    from the Pinecone-backed vector knowledge base, with no chat/session state.
 
     Backed by retail_internal_agent's retail_guidance_rag_service.bal,
     which wraps the exact same aiVectorknowledgebase/mistralModelprovider

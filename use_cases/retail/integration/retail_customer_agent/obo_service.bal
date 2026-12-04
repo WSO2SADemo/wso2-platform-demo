@@ -4,7 +4,7 @@
 // the agent's own token (retail_agent_ops). The retailpayer actions (fileAmendment, requestPaymentPlan,
 // requestRefund) need user_action, which only a retailpayer holds: they use the OBO delegated token
 // (user-consented) instead of the agent's own token. listAllRetailpayers is offered on purpose: it needs
-// retail_agent_list_assessments, which this agent's role lacks, so the AI Gateway refuses it (403) — the
+// retail_agent_list_returns, which this agent's role lacks, so the AI Gateway refuses it (403) — the
 // demo of the gateway enforcing per-tool scopes.
 //
 // Endpoints:

@@ -119,7 +119,7 @@ llm retail-semantic-guard-proxy     "Retail Semantic Guard LLM Proxy"   "OpenAI 
 # ─── ai-gw: MCP proxy ────────────────────────────────────────────────────────
 log "Publishing ai-gw MCP proxy"
 publish mcp-servers "$(meta_json customer-employee-mcp-server "CustomerEmployeeMcpServer" "v1.0.0" \
-  "Nordvik Studio retailpayer & employee MCP server (retailpayers, returns, assessments, deductions, refunds, deadlines)" MCP \
+  "Nordvik Studio customer & employee MCP server (members, orders, returns, catalogue search, purchases)" MCP \
   "${AI_GW}/retail/customer-employee-mcp-server/mcp" '["retail","ai-gw","mcp"]')" \
   "$USECASE_DIR/api_portal/customer-employee-mcp-tools.json"
 

@@ -189,7 +189,7 @@ function generateOBOAuthUrl(string sessionId) returns string|error {
         createdAt: <decimal>time:utcNow()[0]
     };
 
-    // Scopes: openid + user_action (fileAmendment/requestPaymentPlan/requestRefund) + update_assessment
+    // Scopes: openid + user_action (fileAmendment/requestPaymentPlan/requestRefund) + update_return
     // (nvk_manager_obo_role; kept for parity, this agent has no update tool) — the customer/employee/manager model's
     // scopes (scripts/asgardeo-authz-model.md), requested on the DELEGATING
     // USER's consent, not the agent's own. Previously requested the
@@ -199,7 +199,7 @@ function generateOBOAuthUrl(string sessionId) returns string|error {
     // the write tools 403'd at the gateway regardless of
     // consent. requested_actor tells IS this is an agent-on-behalf-of-user
     // request.
-    string authUrl = string `${oboIsBaseUrl}/oauth2/authorize?response_type=code&client_id=${agentAppClientId}&redirect_uri=${oboCallbackUrl}&scope=openid%20user_action%20update_assessment&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256&requested_actor=${agentID}&prompt=login`;
+    string authUrl = string `${oboIsBaseUrl}/oauth2/authorize?response_type=code&client_id=${agentAppClientId}&redirect_uri=${oboCallbackUrl}&scope=openid%20user_action%20update_return&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256&requested_actor=${agentID}&prompt=login`;
     log:printInfo(string `Retail OBO: consent URL generated for session ${sessionId}`);
     return authUrl;
 }
@@ -242,7 +242,7 @@ function exchangeOBOToken(string code, string state) returns error? {
     // otherwise "authorize" successfully and only fail later with 403 on the write tool.
     string grantedScopes = tokenMap.hasKey("scope") ? tokenMap["scope"].toString() : "";
     string[] granted = re ` `.split(grantedScopes);
-    boolean hasPrivilegedScope = ["user_action", "update_assessment"].some(sc => granted.indexOf(sc) !is ());
+    boolean hasPrivilegedScope = ["user_action", "update_return"].some(sc => granted.indexOf(sc) !is ());
     if !hasPrivilegedScope {
         _ = pendingOBOAuths.remove(state);
         return error(string `User ${userSub ?: "unknown"} is not permitted to delegate this action to the agent (granted scopes: "${grantedScopes}"). Sign in as a user with the required role.`);

@@ -113,7 +113,7 @@ function acquireAgentToken() returns string|error {
     // obo_flow.bal's acquireAgentToken() for why it can't be
     // oboCallbackUrl.
     string clientCredentials = (agentAppClientId + ":" + agentAppClientSecret).toBytes().toBase64();
-    // retail_agent_list_assessments (NOT just retail_agent_ops) —
+    // retail_agent_list_returns (NOT just retail_agent_ops) —
     // organisation_retail_internal_agent_role grants both, but Asgardeo
     // only puts a scope in the issued token if it was actually requested
     // here; omitting it left every listAllRetailpayers/getAllRefunds call
@@ -121,7 +121,7 @@ function acquireAgentToken() returns string|error {
     // 2026-09-09, same "role grants it but the token never asked for it"
     // pattern documented repeatedly elsewhere in this use case — see
     // README.md's Step 8/asgardeo-authz-model.md history).
-    string authBody = string `response_type=code&client_id=${agentAppClientId}&scope=openid%20retail_agent_ops%20retail_agent_list_assessments&redirect_uri=${redirectUri}&response_mode=direct&code_challenge=${agentCodeChallenge}&code_challenge_method=S256`;
+    string authBody = string `response_type=code&client_id=${agentAppClientId}&scope=openid%20retail_agent_ops%20retail_agent_list_returns&redirect_uri=${redirectUri}&response_mode=direct&code_challenge=${agentCodeChallenge}&code_challenge_method=S256`;
     http:Request authReq = new;
     authReq.setTextPayload(authBody, contentType = "application/x-www-form-urlencoded");
     authReq.setHeader("Authorization", string `Basic ${clientCredentials}`);
@@ -167,9 +167,9 @@ function acquireAgentToken() returns string|error {
 }
 
 // ── Internal OBO Authorization URL ──────────────────────────────────────────
-// Only requests update_assessment (+ openid) — the internal flow has no
+// Only requests update_return (+ openid) — the internal flow has no
 // retailpayer-scope OBO role (nvk_manager_internal_obo_role grants
-// update_assessment only), so the retailpayer actions/user_action are intentionally never
+// update_return only), so the retailpayer actions/user_action are intentionally never
 // reachable through this flow.
 
 function generateOBOAuthUrl(string sessionId) returns string|error {
@@ -183,7 +183,7 @@ function generateOBOAuthUrl(string sessionId) returns string|error {
         createdAt: <decimal>time:utcNow()[0]
     };
 
-    string authUrl = string `${oboIsBaseUrl}/oauth2/authorize?response_type=code&client_id=${agentAppClientId}&redirect_uri=${oboCallbackUrl}&scope=openid%20update_assessment&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256&requested_actor=${agentID}&prompt=login`;
+    string authUrl = string `${oboIsBaseUrl}/oauth2/authorize?response_type=code&client_id=${agentAppClientId}&redirect_uri=${oboCallbackUrl}&scope=openid%20update_return&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256&requested_actor=${agentID}&prompt=login`;
     log:printInfo(string `Retail Internal OBO: consent URL generated for session ${sessionId}`);
     return authUrl;
 }
@@ -225,7 +225,7 @@ function exchangeOBOToken(string code, string state) returns error? {
     // otherwise "authorize" successfully and only fail later with 403 on the write tool.
     string grantedScopes = tokenMap.hasKey("scope") ? tokenMap["scope"].toString() : "";
     string[] granted = re ` `.split(grantedScopes);
-    boolean hasPrivilegedScope = ["update_assessment"].some(sc => granted.indexOf(sc) !is ());
+    boolean hasPrivilegedScope = ["update_return"].some(sc => granted.indexOf(sc) !is ());
     if !hasPrivilegedScope {
         _ = pendingOBOAuths.remove(state);
         return error(string `User ${userSub ?: "unknown"} is not permitted to delegate this action to the agent (granted scopes: "${grantedScopes}"). Sign in as a user with the required role.`);

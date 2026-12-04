@@ -3,10 +3,11 @@ info:
   title: Retail Refund API
   version: 1.0.0
   description: |
-    Durable retail refunds for Nordvik Studio retailpayers. "Standard" refunds run the rules-based processRefund
-    workflow: return check → refunds up to €500 are approved and paid automatically (no human) → above that,
-    retail officer review (ICP, role RetailOfficer; may ask the retailpayer for a document such as receipts) →
-    refund release (ICP, role RevenueFinance; expires if nobody releases it in time). "AI" refunds are handled
+    Durable return refunds for Nordvik Studio customers. "Standard" refunds run the rules-based processRefund
+    workflow: receipt check (own order, item on it, not returned yet, amount ≤ price paid) → refunds up to €100
+    are approved and paid automatically (no human) → above that, Returns Agent review (ICP, role ReturnsAgent;
+    may ask the customer for a document such as a photo of the damage) → refund release (ICP, role StoreFinance;
+    expires if nobody releases it in time). "AI" refunds are handled
     by the durable refunds agent (same limit and roles).
 components:
   securitySchemes:
@@ -18,12 +19,13 @@ components:
   schemas:
     NewRefund:
       type: object
-      required: [returnId, refundType, amount, reason]
+      required: [orderId, sku, refundType, amount, reason]
       properties:
-        returnId: {type: string, example: TR-2025-1001}
-        refundType: {type: string, enum: [MISSED_DEDUCTION, OVERPAYMENT, DUPLICATE_PAYMENT, OTHER], example: MISSED_DEDUCTION}
-        amount: {type: number, description: 'EUR, at most the retail paid for that year', example: 300}
-        reason: {type: string, example: 'I forgot EUR 2,000 of medical expenses on my 2025 return'}
+        orderId: {type: string, description: The order number = the receipt, example: NV-1057}
+        sku: {type: string, description: The item on that order, example: CT-WOL-CML}
+        refundType: {type: string, description: The return reason, enum: [DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED, CHANGED_MIND], example: DAMAGED}
+        amount: {type: number, description: 'EUR, at most the price paid for the item', example: 249}
+        reason: {type: string, example: 'The wool coat arrived with a torn seam'}
     DocumentUpload:
       type: object
       required: [fileName, content]
@@ -67,7 +69,7 @@ paths:
       x-throttling-tier: Unlimited
   /retail_refunds/refunds/{refundId}/documents:
     post:
-      summary: Upload the document the retail officer (or the agent) asked for
+      summary: Upload the document the Returns Agent (or the agent) asked for
       parameters:
       - {name: refundId, in: path, required: true, schema: {type: string}}
       requestBody:

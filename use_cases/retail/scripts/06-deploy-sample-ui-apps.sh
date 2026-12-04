@@ -297,7 +297,7 @@ fi
 echo ""
 echo "  NOTE: login only requests 'openid profile email' right now. Since"
 echo "  both portals share RetailPortalApp — already authorized for"
-echo "  user_action / list_assessments / update_assessment / retail_agent_ops —"
+echo "  user_action / list_returns / update_return / retail_agent_ops —"
 echo "  expanding the 'scopes' prop in each portal's main.jsx to include"
 echo "  those would let a logged-in user's token actually authorize calls"
 echo "  to the real retail APIs. Not done here since it wasn't asked"

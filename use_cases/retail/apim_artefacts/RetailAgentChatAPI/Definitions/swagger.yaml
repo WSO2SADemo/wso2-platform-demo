@@ -20,8 +20,8 @@ components:
       properties:
         message:
           description: The agent's natural-language response.
-          example: Assessment AS-2024-0877 is a correction of your 2024 return — €4,000 of rental income was not
-            declared, retailed at 30%. It is due on 15 December 2026; I can set up a payment plan if you like.
+          example: Your order NV-1042 (21 Nov) has the Organic Cotton T-shirt (Black, M) for €39 and the Slim Jeans
+            (Indigo, 32) for €59. Would you like to return one of them?
           type: string
       required:
       - message
@@ -82,9 +82,9 @@ info:
     name: WSO2 Demo Team
   description: |
     AI-powered Nordvik Studio customer agent backed by an LLM, WSO2 MCP tools, and a Pinecone vector knowledge base. The agent can:
-    - **MCP tools** — read a retailpayer's record (TIN, authorised retail agents), returns and how their retail was calculated, assessment notices, refund requests, the deductions catalogue, deadlines and B2B partner clients via the Nordvik Studio MCP server; with the retailpayer's OBO consent, amend a return with a missed deduction, set up a payment plan or request a refund
-    - **RAG (vector DB)** — answer questions about income-retail bands, deductions, deadlines, penalties, payment plans and the refund policy from the Nordvik Studio Retailpayer Guide stored in Pinecone
-    - **Generic LLM** — answer general retail questions using the Mistral model directly
+    - **MCP tools** — read a customer's member record, orders (the receipts) and returns, search the catalogue, and the B2B partner records via the Nordvik Studio MCP server; with the customer's OBO consent, buy a product (placeOrder) or start a return (startReturn)
+    - **RAG (vector DB)** — answer questions about returns and refunds, damaged items, sizes and fabric care from the Nordvik Studio Customer Care Guide stored in Pinecone
+    - **Generic LLM** — answer general fashion questions using the Mistral model directly
 
     Use `sessionId` to maintain conversation history across multiple turns.
   title: RetailAgentChatAPI
@@ -95,9 +95,9 @@ paths:
     post:
       description: |
         Sends a natural-language message to the retail agent. The agent selects the appropriate tool(s) automatically:
-        - **MCP** — triggered when the query is about the retailpayer's own data (e.g. "why do I owe €1,200 for 2024?")
-        - **RAG** — triggered for questions about deductions, deadlines or refund rules (e.g. "can I deduct my home office?")
-        - **LLM only** — triggered for general retail questions that need no live data or document lookup (e.g. "what is the difference between a deduction and an exemption?")
+        - **MCP** — triggered when the query is about the customer's own orders or returns, or the catalogue (e.g. "what did I order last month?")
+        - **RAG** — triggered for questions about the return policy, sizes or fabric care (e.g. "how do I wash a wool coat?")
+        - **LLM only** — triggered for general fashion questions that need no live data or document lookup (e.g. "what goes well with indigo jeans?")
 
         Requires an access token issued by WSO2 IS.
       operationId: chat
@@ -106,34 +106,34 @@ paths:
           application/json:
             examples:
               llm_generic:
-                summary: LLM only — general retail question
+                summary: LLM only — general fashion question
                 value:
-                  message: What is the difference between a retail deduction and a retail exemption?
+                  message: What colours go well with indigo jeans?
                   sessionId: session-006
               mcp_get_refunds:
-                summary: MCP — get refund requests for a user
+                summary: MCP — get the orders of a user
                 value:
-                  message: Show me my refund requests. Is any still pending?
+                  message: Show me my returns. Is any still pending?
                   sessionId: session-002
               mcp_get_returns:
-                summary: MCP — get the returns of a user
+                summary: MCP — get the orders of a user
                 value:
-                  message: How was the retail on my 2025 return calculated?
+                  message: What did I order last month?
                   sessionId: session-001
-              mcp_file_amendment:
-                summary: MCP — amend a return with a missed deduction (OBO consent)
+              mcp_start_return:
+                summary: MCP — start a return (OBO consent)
                 value:
-                  message: I forgot €2,000 of medical expenses on my 2025 return — please add them.
+                  message: The t-shirt from order NV-1042 is the wrong colour — please return it.
                   sessionId: session-003
               rag_refund_policy:
                 summary: RAG — refund policy
                 value:
-                  message: How do I claim a missed deduction, and when is a refund paid automatically?
+                  message: How do returns work, and when is a refund paid automatically?
                   sessionId: session-005
-              rag_deductions:
-                summary: RAG — deductions
+              rag_fabric_care:
+                summary: RAG — fabric care
                 value:
-                  message: How much of my home-office costs can I deduct?
+                  message: How do I wash a wool coat?
                   sessionId: session-004
             schema:
               $ref: '#/components/schemas/ChatReqMessage'
@@ -143,9 +143,8 @@ paths:
           content:
             application/json:
               example:
-                message: Assessment AS-2024-0877 corrects your 2024 return — €4,000 of rental income was not declared,
-                  retailed at 30%, so €1,200 is due on 15 December 2026. I can split it into monthly instalments
-                  with a payment plan if you like.
+                message: Last month you placed order NV-1042 (Organic Cotton T-shirt, Black, M, €39 and Slim Jeans,
+                  Indigo, 32, €59) and NV-1057 (Wool Blend Coat, Camel, M, €249). Both are delivered.
               schema:
                 $ref: '#/components/schemas/ChatRespMessage'
           description: Agent response message
@@ -196,7 +195,7 @@ paths:
   /retail_agent/privilege_chat:
     post:
       description: |
-        Same as `/retail_agent/chat` but uses the **privileged agent identity** (`privilegedAgentID` / `privilegedAgentSecret`). This agent has access to both the customer MCP toolkit and the agent MCP toolkit, enabling administrative operations such as: - Listing **all** retailpayers and refund requests - Updating an assessment status (`OPEN`, `OVERDUE`, `PAYMENT_PLAN`, `DISPUTED`, `REFUND_DUE`, `SETTLED`) or a refund status
+        Same as `/retail_agent/chat` but uses the **privileged agent identity** (`privilegedAgentID` / `privilegedAgentSecret`). This agent has access to both the customer MCP toolkit and the agent MCP toolkit, enabling administrative operations such as: - Listing **all** customers' orders and returns - Updating a return status (`PENDING`, `APPROVED`, `REJECTED`, `REFUNDED`)
 
         Requires an access token with `privilege` scope.
       operationId: privilegeChat
@@ -204,20 +203,20 @@ paths:
         content:
           application/json:
             examples:
-              list_all_retailpayers:
-                summary: MCP — list all retailpayers (agent-level)
+              list_all_returns:
+                summary: MCP — list all returns (agent-level)
                 value:
-                  message: Which retailpayers have an OVERDUE or DISPUTED assessment?
+                  message: Which returns are still pending, and for how much?
                   sessionId: priv-session-001
-              rag_penalties:
-                summary: RAG — late-filing penalties
+              rag_damaged_items:
+                summary: RAG — damaged items
                 value:
-                  message: What is the penalty for filing a return late?
+                  message: What does a customer need to send for a damaged item?
                   sessionId: priv-session-003
-              update_assessment_status:
-                summary: MCP — update an assessment status
+              update_return_status:
+                summary: MCP — update a return status
                 value:
-                  message: Mark Jonas Weber's assessment AS-2025-0902 as SETTLED.
+                  message: Mark Pam Williams' return RET-1002 as REFUNDED.
                   sessionId: priv-session-002
             schema:
               $ref: '#/components/schemas/ChatReqMessage'
@@ -227,7 +226,7 @@ paths:
           content:
             application/json:
               example:
-                message: Assessment AS-2025-0902 (Jonas Weber, 2025) has been updated to SETTLED.
+                message: Return RET-1002 (Pam Williams, Leather Ankle Boots, €159) updated to REFUNDED.
               schema:
                 $ref: '#/components/schemas/ChatRespMessage'
           description: Privileged agent response message
@@ -278,7 +277,7 @@ paths:
   /retail_obo/obo_chat:
     post:
       description: |
-        OBO-aware chat endpoint. Read-only queries (getRetailpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients) are handled immediately using the agent's own token. If fileAmendment, requestPaymentPlan or requestRefund is required and no delegated OBO token exists for the session, a `consent_url` is returned instead of a direct answer. The client must open the consent URL in a popup, wait for the user to approve, then resend the original message with the same `sessionId` to complete the flow.
+        OBO-aware chat endpoint. Read-only queries (getMember, getOrders, getReturns, searchProducts, getPartnerRecords) are handled immediately using the agent's own token. If placeOrder or startReturn is required and no delegated OBO token exists for the session, a `consent_url` is returned instead of a direct answer. The client must open the consent URL in a popup, wait for the user to approve, then resend the original message with the same `sessionId` to complete the flow.
       operationId: oboChat
       requestBody:
         content:

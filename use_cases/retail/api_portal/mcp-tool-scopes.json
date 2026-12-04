@@ -1,17 +1,13 @@
 {
-  "_doc": "MCP tool -> the scope the gateways require (AI Gateway mcp-authz in 02.2, APIM AIO RetailMcp in 02.1). Tool schemas: customer-employee-mcp-tools.json (= the backend MCP server tools/list, with property descriptions added). APIM AIO has no retail_agent_list_assessments shared scope (IS keeps it in mcp://retail-mcp), so 02.1 maps those tools to retail_agent_ops there.",
-  "getRetailpayer": "retail_agent_ops",
+  "_doc": "MCP tool -> the scope the gateways require (AI Gateway mcp-authz in 02.2, APIM AIO RetailMcp in 02.1). Tool schemas: customer-employee-mcp-tools.json (= the backend MCP server tools/list, with property descriptions added). APIM AIO has no retail_agent_list_returns shared scope (IS keeps it in mcp://retail-mcp), so 02.1 maps those tools to retail_agent_ops there.",
+  "getMember": "retail_agent_ops",
+  "getOrders": "retail_agent_ops",
   "getReturns": "retail_agent_ops",
-  "getAssessments": "retail_agent_ops",
-  "getRefunds": "retail_agent_ops",
-  "listDeductions": "retail_agent_ops",
-  "getDeadlines": "retail_agent_ops",
-  "getPartnerClients": "retail_agent_ops",
-  "fileAmendment": "user_action",
-  "requestPaymentPlan": "user_action",
-  "requestRefund": "user_action",
-  "listAllRetailpayers": "retail_agent_list_assessments",
-  "getAllRefunds": "retail_agent_list_assessments",
-  "updateAssessmentStatus": "update_assessment",
-  "updateRefund": "update_assessment"
+  "searchProducts": "retail_agent_ops",
+  "getPartnerRecords": "retail_agent_ops",
+  "placeOrder": "user_action",
+  "startReturn": "user_action",
+  "listAllOrders": "retail_agent_list_returns",
+  "getAllReturns": "retail_agent_list_returns",
+  "updateReturnStatus": "update_return"
 }

@@ -132,7 +132,7 @@ paths:
                 value:
                   message: Which retailpayers have an OVERDUE or DISPUTED assessment?
                   sessionId: priv-session-001
-              update_assessment_status:
+              update_return_status:
                 summary: MCP — update an assessment status
                 value:
                   message: Mark Jonas Weber's assessment AS-2025-0902 as SETTLED.

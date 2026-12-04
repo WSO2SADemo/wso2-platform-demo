@@ -1,66 +1,52 @@
 openapi: 3.0.0
 info:
   title: Retail Internal API
-  description: Nordvik Studio internal API for retail officers and supervisors — all retailpayers with returns and assessments, refunds, assessment and refund status updates, deadlines
+  description: Nordvik Studio internal API for Returns Agents and Store Finance — every customer with orders and returns, all returns, return status updates, catalogue search
   version: 1.0.0
 servers:
 - description: Local development server
   url: http://localhost:8083
 paths:
-  "/retail/agent/assessment/update":
-    post:
-      summary: Update an assessment's status (supervisor)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - assessmentId
-              - status
-              properties:
-                assessmentId:
-                  type: string
-                status:
-                  type: string
-                  enum:
-                  - OPEN
-                  - OVERDUE
-                  - PAYMENT_PLAN
-                  - DISPUTED
-                  - REFUND_DUE
-                  - SETTLED
+  "/retail/agent/orders":
+    get:
+      summary: Every customer with member id, orders (items and return status) and returns
       responses:
-        '201':
-          description: Result
+        '200':
+          description: Customers
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/Result"
-      operationId: updateAssessmentStatus
-  "/retail/agent/deadlines":
+                type: array
+                items:
+                  "$ref": "#/components/schemas/MemberOverview"
+      operationId: listAllOrders
+  "/retail/agent/products":
     get:
-      summary: Filing and payment deadlines and service notices (optionally for INDIVIDUAL or BUSINESS)
+      summary: Search the catalogue (same as the customer API)
       parameters:
-      - name: appliesTo
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
         in: query
         required: false
         schema:
           type: string
       responses:
         '200':
-          description: Deadlines
+          description: Products
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  "$ref": "#/components/schemas/Deadline"
-      operationId: getDeadlines
-  "/retail/agent/refund/update":
+                  type: object
+      operationId: searchProducts
+  "/retail/agent/return/update":
     post:
-      summary: Update a refund request's status (supervisor)
+      summary: Update a return's status (Store Finance); the order line follows
       requestBody:
         required: true
         content:
@@ -68,18 +54,19 @@ paths:
             schema:
               type: object
               required:
-              - refundId
+              - returnId
               - status
               properties:
-                refundId:
+                returnId:
                   type: string
+                  example: RET-1002
                 status:
                   type: string
                   enum:
                   - PENDING
                   - APPROVED
                   - REJECTED
-                  - PAID
+                  - REFUNDED
       responses:
         '201':
           description: Result
@@ -87,237 +74,75 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Result"
-      operationId: updateRefund
-  "/retail/agent/refunds":
+      operationId: updateReturnStatus
+  "/retail/agent/returns":
     get:
-      summary: Every refund request, PENDING first
+      summary: Every return across all customers, PENDING first
       responses:
         '200':
-          description: Refunds
+          description: Returns
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  "$ref": "#/components/schemas/AgentRefund"
-      operationId: getAllRefunds
-  "/retail/agent/retailpayers":
-    get:
-      summary: Every retailpayer with TIN, status, authorised agents, returns and assessments
-      responses:
-        '200':
-          description: Retailpayers
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  "$ref": "#/components/schemas/RetailpayerOverview"
-      operationId: listAllRetailpayers
+                  "$ref": "#/components/schemas/AgentReturn"
+      operationId: getAllReturns
 components:
   schemas:
-    AgentAuthorisation:
+    MemberOverview:
       type: object
+      description: Member (see customer-api-spec.yaml) plus its orders and returns
       properties:
-        partner:
+        username:
           type: string
-        service:
+        memberId:
           type: string
-          enum:
-          - RETAIL_AGENT
-          - PAYROLL
+        fullName:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        memberSince:
+          type: string
         status:
           type: string
-          enum:
-          - REQUESTED
-          - ACTIVE
-          - REVOKED
-        since:
-          type: string
-    ClaimedDeduction:
-      type: object
-      properties:
-        code:
-          type: string
-        expensesEur:
-          type: number
-        creditEur:
-          type: number
-    RetailReturn:
-      type: object
-      properties:
-        returnId:
-          type: string
-          example: TR-2025-1001
-        retailYear:
-          type: integer
-        filedDate:
-          type: string
-        filedBy:
-          type: string
-          description: SELF or the authorised retail agent
-        status:
-          type: string
-          enum:
-          - FILED
-          - ASSESSED
-          - AMENDED
-          - UNDER_REVIEW
-          - CLOSED
-        grossIncomeEur:
-          type: number
-        incomeRetailEur:
-          type: number
-        deductions:
+        orders:
           type: array
           items:
-            "$ref": "#/components/schemas/ClaimedDeduction"
-        retailDueEur:
-          type: number
-        retailPaidEur:
-          type: number
-        resultEur:
-          type: number
-          description: 'retailPaid - retailDue: positive = refund due, negative = still owed'
-    PaymentPlan:
+            type: object
+        returns:
+          type: array
+          items:
+            type: object
+    AgentReturn:
       type: object
-      properties:
-        planId:
-          type: string
-        instalments:
-          type: integer
-        monthlyEur:
-          type: number
-        firstDueDate:
-          type: string
-        status:
-          type: string
-          enum:
-          - REQUESTED
-          - ACTIVE
-          - COMPLETED
-    Assessment:
-      type: object
-      properties:
-        assessmentId:
-          type: string
-        returnId:
-          type: string
-        retailYear:
-          type: integer
-        kind:
-          type: string
-          enum:
-          - FINAL
-          - CORRECTION
-        issuedDate:
-          type: string
-        description:
-          type: string
-        balanceEur:
-          type: number
-          description: positive = to pay, negative = refund due, 0 = settled
-        dueDate:
-          type: string
-        status:
-          type: string
-          enum:
-          - OPEN
-          - OVERDUE
-          - PAYMENT_PLAN
-          - DISPUTED
-          - REFUND_DUE
-          - SETTLED
-        paymentPlan:
-          "$ref": "#/components/schemas/PaymentPlan"
-    Deadline:
-      type: object
-      properties:
-        deadlineId:
-          type: string
-        kind:
-          type: string
-          enum:
-          - FILING
-          - PAYMENT
-          - NOTICE
-        title:
-          type: string
-        appliesTo:
-          type: string
-          enum:
-          - INDIVIDUAL
-          - BUSINESS
-          - ALL
-        dueDate:
-          type: string
-        description:
-          type: string
-    RetailpayerOverview:
-      allOf:
-      - type: object
-        properties:
-          username:
-            type: string
-          tin:
-            type: string
-            example: CT418205736
-          fullName:
-            type: string
-          retailpayerType:
-            type: string
-            enum:
-            - INDIVIDUAL
-            - BUSINESS
-          address:
-            type: string
-          city:
-            type: string
-          postcode:
-            type: string
-          status:
-            type: string
-            enum:
-            - ACTIVE
-            - PENDING_REGISTRATION
-            - UNDER_AUDIT
-          organization:
-            type: string
-            description: B2B partner organization (unset for individual retailpayers)
-          authorisedAgents:
-            type: array
-            items:
-              "$ref": "#/components/schemas/AgentAuthorisation"
-      - type: object
-        properties:
-          retailReturns:
-            type: array
-            items:
-              "$ref": "#/components/schemas/RetailReturn"
-          assessments:
-            type: array
-            items:
-              "$ref": "#/components/schemas/Assessment"
-    AgentRefund:
-      type: object
+      description: ReturnRequest (see customer-api-spec.yaml) plus the customer
       properties:
         username:
           type: string
         fullName:
           type: string
-        tin:
-          type: string
-        refundId:
+        memberId:
           type: string
         returnId:
           type: string
-        retailYear:
-          type: integer
-        amountEur:
-          type: number
+        orderId:
+          type: string
+        sku:
+          type: string
+        itemName:
+          type: string
         reason:
           type: string
+        description:
+          type: string
+        amountEur:
+          type: number
         submittedDate:
+          type: string
+        pickupBy:
           type: string
         status:
           type: string

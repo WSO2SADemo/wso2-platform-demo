@@ -2,7 +2,7 @@ type: api
 version: v4.6.0
 data:
   name: RetailCustomerAPI
-  description: Nordvik Studio customer API (retailpayer record, returns and amendments, assessments and payment plans, deductions, refunds, partner clients, deadlines)
+  description: Nordvik Studio customer API (member record, orders, returns, catalogue search and purchases, B2B partner records)
   context: /retailcustomerapi
   version: 1.0.0
   provider: admin

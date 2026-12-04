@@ -91,15 +91,15 @@ export default function EmployeeDashboard({ curitySession }) {
         sessionStorage.setItem('retail_username', resolvedUsername);
         setUsername(resolvedUsername);
         setAccessToken(token);
-        // Current model's scopes (scripts/04-...sh): list_assessments (employee
-        // tier) and update_assessment (manager tier) — NOT "ordinary"/
+        // Current model's scopes (scripts/04-...sh): list_returns (employee
+        // tier) and update_return (manager tier) — NOT "ordinary"/
         // "privileged", which were the old, retired two-tier model's scope
         // names and never actually granted by this tenant anymore. Left as
         // "ordinary"/"privileged" this dashboard 403'd Access Denied for
         // every real employee/manager login, silently, since the scope
         // check itself never threw — it just always evaluated false.
-        const hasManagerAccess = scopeArray.some(s => s === "update_assessment");
-        const hasEmployeeAccess = scopeArray.some(s => s === "list_assessments");
+        const hasManagerAccess = scopeArray.some(s => s === "update_return");
+        const hasEmployeeAccess = scopeArray.some(s => s === "list_returns");
         setHasOrdinaryAccess(hasEmployeeAccess || hasManagerAccess);
         setHasPrivilegedAccess(hasManagerAccess);
 
@@ -115,7 +115,7 @@ export default function EmployeeDashboard({ curitySession }) {
 
   // Curity mode calls DemoRetailInternalAPI and lets the GATEWAY decide (the
   // retailpayer list is always requested, whatever the token's scopes), so a user
-  // without list_assessments sees the gateway's rejection rather than a portal-side block.
+  // without list_returns sees the gateway's rejection rather than a portal-side block.
   const apiBase = isCurity ? config.curity.apiBase : config.agentApiBase;
   const tokenScopes = () => (parseJwt(accessToken)?.scope || "").split(" ").filter(Boolean);
 
@@ -175,7 +175,7 @@ export default function EmployeeDashboard({ curitySession }) {
     retailpayerStatus: t.status, city: t.city,
   })));
 
-  // --- 3. STATUS UPDATE LOGIC (assessments and refunds — both need update_assessment) ---
+  // --- 3. STATUS UPDATE LOGIC (assessments and refunds — both need update_return) ---
   const initiateUpdate = (kind, row) => {
     setResultTitle("");
     setResultDetail("");
@@ -225,7 +225,7 @@ export default function EmployeeDashboard({ curitySession }) {
       console.error("Status update error:", error);
       setShowUpdateModal(false);
       setResultIsError(true);
-      // platform-gw's jwt-auth rejects a token without update_assessment with an
+      // platform-gw's jwt-auth rejects a token without update_return with an
       // ImmediateResponse 401 that skips the cors policy, so the browser
       // never sees that 401 — fetch just throws a TypeError, same as a real
       // network failure. Tell the two apart by the token's own scopes; the
@@ -241,7 +241,7 @@ export default function EmployeeDashboard({ curitySession }) {
         const granted = (parseJwt(accessToken)?.scope || "").split(" ").filter(Boolean);
         setResultTitle("Access denied, login as manager");
         setResultMessage(`Updating a ${t.kind} status requires the supervisor (manager) role.`);
-        setResultDetail(`Gateway: 401 Unauthorized — token scopes [${granted.join(", ")}] do not include required scope "update_assessment".`);
+        setResultDetail(`Gateway: 401 Unauthorized — token scopes [${granted.join(", ")}] do not include required scope "update_return".`);
       } else {
         setResultMessage("Network error: Could not reach the gateway.");
       }
@@ -405,7 +405,7 @@ export default function EmployeeDashboard({ curitySession }) {
                 <h2 style={{ color: '#9f1239', margin: 0 }}>Retailpayer list denied by the gateway</h2>
                 <p style={{ color: '#64748b', marginTop: '10px' }}>{listError}</p>
                 <p style={{ color: '#64748b', marginTop: '6px', fontSize: '0.85rem' }}>
-                  GET /retail/agent/retailpayers requires scope <code>list_assessments</code>. Token scopes: [{tokenScopes().join(", ")}]
+                  GET /retail/agent/retailpayers requires scope <code>list_returns</code>. Token scopes: [{tokenScopes().join(", ")}]
                 </p>
               </div>
             ) : (hasOrdinaryAccess || isCurity) ? (
@@ -570,13 +570,13 @@ export default function EmployeeDashboard({ curitySession }) {
 
       {/* AI Chat Agent (OBO — delegated assessment/refund status updates). Needed
           here specifically for managers: nvk_manager_obo_role grants
-          update_assessment to the same RetailAgentServiceApp audience the
+          update_return to the same RetailAgentServiceApp audience the
           OBO exchange issues its token under (see
           scripts/asgardeo-authz-model.md) — but that's meaningless if
           there's no UI in this portal to ever trigger the consent flow.
           Rendered unconditionally (not gated on hasPrivilegedAccess) to
           match the customer portal's pattern; a non-manager employee can
-          open it, but consenting won't grant update_assessment since they
+          open it, but consenting won't grant update_return since they
           aren't in nvk_manager group — same as the customer portal
           showing this to every signed-in user regardless of role. */}
       {/* Hidden for Curity logins: the OBO flow is an IS token exchange + IS consent. */}

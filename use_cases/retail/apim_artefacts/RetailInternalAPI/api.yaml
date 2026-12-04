@@ -2,7 +2,7 @@ type: api
 version: v4.6.0
 data:
   name: RetailInternalAPI
-  description: Nordvik Studio internal API for retail officers and supervisors (retailpayers, returns, assessments, refunds, deadlines)
+  description: Nordvik Studio internal API for Returns Agents and Store Finance (all orders and returns, return status updates, catalogue)
   context: /retailinternalapi
   version: 1.0.0
   provider: admin

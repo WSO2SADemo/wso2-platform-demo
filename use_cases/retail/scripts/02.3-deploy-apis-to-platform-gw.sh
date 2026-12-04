@@ -21,7 +21,7 @@ set -e
 # Prerequisites:
 #   - 01-deploy-mock-backend.sh already run.
 #   - 02.1-create-publish-and-deploy-apis-and-mcp-in-aio-gw.sh already run
-#     at least once (it creates the user_action/list_assessments/update_assessment
+#     at least once (it creates the user_action/list_returns/update_return
 #     APIM Shared Scopes this script attaches — the PUT below fails
 #     clearly if they don't exist).
 #   - The Platform Gateway itself already deployed and registered in APIM
@@ -316,24 +316,20 @@ print(json.dumps(d))
 # Every operation of the swagger MUST be in its map: an unmapped target is skipped above and so gets NO
 # jwt-auth (= public), which is only right for callbacks like /retail_obo/obo_callback below.
 deploy_platform_api "PlatformRetailCustomerAPI" "{
-    '/retail/customer/retailpayer': 'user_action',
+    '/retail/customer/member': 'user_action',
+    '/retail/customer/orders': 'user_action',
+    '/retail/customer/orders/place': 'user_action',
+    '/retail/customer/products': 'user_action',
     '/retail/customer/returns': 'user_action',
-    '/retail/customer/returns/amend': 'user_action',
-    '/retail/customer/assessments': 'user_action',
-    '/retail/customer/assessments/plan': 'user_action',
-    '/retail/customer/deductions': 'user_action',
-    '/retail/customer/refunds': 'user_action',
-    '/retail/customer/refunds/submit': 'user_action',
-    '/retail/customer/partner/clients': 'user_action',
-    '/retail/customer/deadlines': 'user_action',
+    '/retail/customer/returns/start': 'user_action',
+    '/retail/customer/partner/records': 'user_action',
 }"
 
 deploy_platform_api "PlatformRetailInternalAPI" "{
-    '/retail/agent/retailpayers': 'list_assessments',
-    '/retail/agent/refunds': 'list_assessments',
-    '/retail/agent/deadlines': 'list_assessments',
-    '/retail/agent/assessment/update': 'update_assessment',
-    '/retail/agent/refund/update': 'update_assessment',
+    '/retail/agent/orders': 'list_returns',
+    '/retail/agent/returns': 'list_returns',
+    '/retail/agent/products': 'list_returns',
+    '/retail/agent/return/update': 'update_return',
 }"
 
 # RetailAgentChatAPI's operations have never required a specific scope,
@@ -397,7 +393,7 @@ deploy_platform_api "PlatformRetailAiGwRelayAPI" "{
     '/retail_ai_gw_relay/lab/{name}': None,
 }"
 
-# PlatformRetailRefundAPI — retailpayer retail refunds on the durable retail_refund_workflow
+# PlatformRetailRefundAPI — customers' return refunds on the durable retail_refund_workflow
 # (scripts/30-...sh). The customer's OWN is740 access token is required on every refund operation
 # ('' = jwt-auth, no specific scope); the integration resolves the user from it, so a customer only
 # ever sees their own refunds. /health public.
@@ -435,7 +431,7 @@ echo "  plus a cors policy + synthesized OPTIONS operation per secured path"
 echo "  (browsers need the preflight route; apictl only imports the verbs"
 echo "  in the source swagger, so OPTIONS never comes in on its own)."
 echo "  Verify: an unauthenticated request should get 401, e.g."
-echo "    curl -k https://${GW_VHOST}:8443/platformretailcustomerapi/1.0.1/retail/customer/policy -X POST -d '{}'"
+echo "    curl -k https://${GW_VHOST}:8443/platformretailcustomerapi/1.0.1/retail/customer/member -X POST -d '{}'"
 echo "    curl -k https://${GW_VHOST}:8443/platformretailagentchatapi/1.0.0/retail_obo/obo_chat -X POST -d '{}'"
 echo "  /retail_obo/obo_callback is deliberately left unauthenticated —"
 echo "  a 200 (not 401) there is correct."
@@ -443,7 +439,7 @@ echo "  Verify CORS preflight (should be 204 with access-control-* headers,"
 echo "  not 404):"
 echo "    curl -k -i -X OPTIONS -H 'Origin: https://retail-customer.demo.choreolabs.com' \\"
 echo "      -H 'Access-Control-Request-Method: POST' \\"
-echo "      https://${GW_VHOST}:8443/platformretailcustomerapi/1.0.1/retail/customer/policy"
+echo "      https://${GW_VHOST}:8443/platformretailcustomerapi/1.0.1/retail/customer/member"
 echo "  KNOWN LIMITATION: an auth-rejected request (401) does NOT carry cors"
 echo "  headers — the browser will show a generic CORS error instead of the"
 echo "  real 401 whenever a token is missing/expired/wrong-scoped. See this"

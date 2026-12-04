@@ -19,7 +19,7 @@ set -e
 #
 # Idempotent — safe to re-run:
 #   - The 4 APIM Shared Scopes this whole use case runs on (user_action/
-#     list_assessments/update_assessment/retail_agent_ops) are
+#     list_returns/update_return/retail_agent_ops) are
 #     created here if missing, first thing.
 #   - apictl import --update re-publishes all three APIs in place — since
 #     apictl WIPES operation-level scopes on every re-import (confirmed
@@ -65,7 +65,7 @@ APICTL_ENV="aio"
 APIM_URL="https://aio.demo.choreolabs.com"
 MCP_URL="http://retail-backend-svc.ballerina.svc.cluster.local:8084"
 MCP_NAME="RetailMcp"
-# the 14 tools + tool -> scope map, shared with 02.2 (AI Gateway) and 27 (API Portal)
+# the 10 tools + tool -> scope map, shared with 02.2 (AI Gateway) and 27 (API Portal)
 MCP_TOOLS_FILE="$USECASE_DIR/api_portal/customer-employee-mcp-tools.json"
 MCP_SCOPES_FILE="$USECASE_DIR/api_portal/mcp-tool-scopes.json"
 DEPLOY_ENV="Default"
@@ -83,7 +83,7 @@ echo "================================================"
 
 echo ""
 echo "--- Ensuring APIM Shared Scopes exist ---"
-# user_action/list_assessments/update_assessment/retail_agent_ops — the scope
+# user_action/list_returns/update_return/retail_agent_ops — the scope
 # model that replaced the old single "privilege" scope (retired
 # 2026-09-04/05 along with the ordinary/privilege group+role model — see
 # use_cases/retail/scripts/asgardeo-authz-model.md for the current
@@ -149,10 +149,10 @@ print('yes' if any(s['name'] == '$name' for s in d.get('list', [])) else 'no')
   fi
 }
 
-ensure_shared_scope "user_action" "Nordvik Studio retailpayer actions (customer REST API; fileAmendment/requestPaymentPlan/requestRefund MCP tools via OBO)"
-ensure_shared_scope "list_assessments" "List all retailpayers, returns, assessments and refund requests (retail officer/supervisor, internal REST API)"
-ensure_shared_scope "update_assessment" "Update an assessment or refund status (supervisor, REST and MCP)"
-ensure_shared_scope "retail_agent_ops" "Retail agents' own (non-delegated) MCP read tools (getRetailpayer/getReturns/getAssessments/...)"
+ensure_shared_scope "user_action" "Nordvik Studio customer actions (customer REST API; placeOrder/startReturn MCP tools via OBO)"
+ensure_shared_scope "list_returns" "List all customers' orders and returns (Returns Agent / Store Finance, internal REST API)"
+ensure_shared_scope "update_return" "Update a return status (Store Finance, REST and MCP)"
+ensure_shared_scope "retail_agent_ops" "Retail agents' own (non-delegated) MCP read tools (getMember/getOrders/getReturns/searchProducts/...)"
 
 echo ""
 echo "--- Configuring apictl environment '$APICTL_ENV' ---"
@@ -194,7 +194,7 @@ apictl import api -f "$ARTEFACTS_DIR/RetailGuardrailChatAPI" -e "$APICTL_ENV" --
 echo "--- Publishing RetailGuidanceRAGAPI ---"
 # Fronts retail_internal_agent's own /retailGuidanceRAG service
 # (retail_guidance_rag_service.bal) — a direct RAG query over the
-# Nordvik Studio Retailpayer Guide (bands, deductions, deadlines, refunds), no chat/session state. Same backend pod as
+# Nordvik Studio Customer Care Guide (returns, refunds, sizes, fabric care), no chat/session state. Same backend pod as
 # RetailAgentChatAPI's internal twin (internal-agent.ballerina.svc.cluster.local:9090),
 # just a different base path — additive service on the same listener.
 apictl import api -f "$ARTEFACTS_DIR/RetailGuidanceRAGAPI" -e "$APICTL_ENV" --update --preserve-provider=false --insecure
@@ -255,24 +255,20 @@ print(json.dumps(d))
 
 # Every operation of the artefact's swagger must be in its map (KeyError otherwise).
 attach_api_scopes "RetailCustomerAPI" "{
-    '/retail/customer/retailpayer': 'user_action',
+    '/retail/customer/member': 'user_action',
+    '/retail/customer/orders': 'user_action',
+    '/retail/customer/orders/place': 'user_action',
+    '/retail/customer/products': 'user_action',
     '/retail/customer/returns': 'user_action',
-    '/retail/customer/returns/amend': 'user_action',
-    '/retail/customer/assessments': 'user_action',
-    '/retail/customer/assessments/plan': 'user_action',
-    '/retail/customer/deductions': 'user_action',
-    '/retail/customer/refunds': 'user_action',
-    '/retail/customer/refunds/submit': 'user_action',
-    '/retail/customer/partner/clients': 'user_action',
-    '/retail/customer/deadlines': 'user_action',
+    '/retail/customer/returns/start': 'user_action',
+    '/retail/customer/partner/records': 'user_action',
 }"
 
 attach_api_scopes "RetailInternalAPI" "{
-    '/retail/agent/retailpayers': 'list_assessments',
-    '/retail/agent/refunds': 'list_assessments',
-    '/retail/agent/deadlines': 'list_assessments',
-    '/retail/agent/assessment/update': 'update_assessment',
-    '/retail/agent/refund/update': 'update_assessment',
+    '/retail/agent/orders': 'list_returns',
+    '/retail/agent/returns': 'list_returns',
+    '/retail/agent/products': 'list_returns',
+    '/retail/agent/return/update': 'update_return',
 }"
 
 attach_api_scopes "RetailGuidanceRAGAPI" "{
@@ -295,9 +291,9 @@ echo ""
 echo "Testing gateway routing — expect HTTP 401 (Missing Credentials), which"
 echo "confirms the API is actually routed to the backend; a 404 would mean it"
 echo "isn't."
-CUSTOMER_STATUS=$(curl -sk -o /dev/null -w "%{http_code}" -X POST "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/retailpayer" \
+CUSTOMER_STATUS=$(curl -sk -o /dev/null -w "%{http_code}" -X POST "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/member" \
   -H "Content-Type: application/json" -d '{"username":"sam@gmail.com"}')
-INTERNAL_STATUS=$(curl -sk -o /dev/null -w "%{http_code}" "${APIM_URL}/retailinternalapi/1.0.0/retail/agent/retailpayers")
+INTERNAL_STATUS=$(curl -sk -o /dev/null -w "%{http_code}" "${APIM_URL}/retailinternalapi/1.0.0/retail/agent/orders")
 RAG_STATUS=$(curl -sk -o /dev/null -w "%{http_code}" -X POST "${APIM_URL}/retailguidanceragapi/1.0.0/retailGuidanceRAG/query" \
   -H "Content-Type: text/plain" -d 'Up to what amount is a refund approved automatically?')
 echo "  RetailCustomerAPI -> HTTP $CUSTOMER_STATUS"
@@ -369,13 +365,13 @@ print(json.dumps({
 import json, os, sys
 d = json.loads(sys.argv[1])
 scope_map = {k: v for k, v in json.load(open(os.environ['MCP_SCOPES_FILE'])).items() if not k.startswith('_')}
-# retail_agent_list_assessments is NOT an APIM shared scope, on purpose: in IS it lives in the MCP resource
+# retail_agent_list_returns is NOT an APIM shared scope, on purpose: in IS it lives in the MCP resource
 # mcp://retail-mcp, and APIM's WSO2-IS-7 key manager looks shared scopes up ONLY in User-defined-oauth2-resource
 # — a shared scope missing there makes it NPE in validateScopes on every API publish (all APIs, all key
 # managers; hit 2026-09-26, insurance README: Differences from Asgardeo). IS scope names are tenant-unique, so it
 # can't be in both. On this APIM proxy those two tools fall back to retail_agent_ops (insurance's behaviour); the
-# agents use the AI Gateway proxy (02.2), which does enforce retail_agent_list_assessments.
-scope_map = {k: ('retail_agent_ops' if v == 'retail_agent_list_assessments' else v) for k, v in scope_map.items()}
+# agents use the AI Gateway proxy (02.2), which does enforce retail_agent_list_returns.
+scope_map = {k: ('retail_agent_ops' if v == 'retail_agent_list_returns' else v) for k, v in scope_map.items()}
 d['scopes'] = [{'scope': {'name': s}, 'shared': True} for s in sorted(set(scope_map.values()))]
 for op in d['operations']:
     op['scopes'] = [scope_map[op['target']]]
@@ -384,7 +380,7 @@ print(json.dumps(d))
   SCOPE_PUT_RESP=$(curl -sk -u "$AUTH" -X PUT "${APIM_URL}/api/am/publisher/v4/mcp-servers/${MCP_ID}" \
     -H "Content-Type: application/json" -d "$MCP_SCOPED" -w "\n__HTTP_STATUS__:%{http_code}")
   SCOPE_PUT_STATUS=$(echo "$SCOPE_PUT_RESP" | grep "__HTTP_STATUS__:" | cut -d: -f2)
-  [[ "$SCOPE_PUT_STATUS" == "200" ]] || fail "Failed to attach scopes to '${MCP_NAME}': HTTP ${SCOPE_PUT_STATUS} — $(echo "$SCOPE_PUT_RESP" | grep -v __HTTP_STATUS__:) (are user_action/retail_agent_ops/update_assessment already created as APIM Shared Scopes?)"
+  [[ "$SCOPE_PUT_STATUS" == "200" ]] || fail "Failed to attach scopes to '${MCP_NAME}': HTTP ${SCOPE_PUT_STATUS} — $(echo "$SCOPE_PUT_RESP" | grep -v __HTTP_STATUS__:) (are user_action/retail_agent_ops/update_return already created as APIM Shared Scopes?)"
   ok "Scopes attached"
 
   log "Creating + deploying a revision to ${DEPLOY_ENV}"

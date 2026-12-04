@@ -35,8 +35,8 @@ info:
     name: WSO2 Demo Team
   description: |
     Direct RAG (Retrieval-Augmented Generation) query service over the
-    Nordvik Studio Retailpayer Guide (income-retail bands, deductions,
-    deadlines, penalties, payment plans, retail agents, refund policy) — no chat/session state, just a
+    Nordvik Studio Customer Care Guide (returns and refunds, damaged items,
+    sizes, fabric care, garment collecting) — no chat/session state, just a
     single question in, a single generated answer out.
   title: RetailGuidanceRAGAPI
   version: 1.0.0
@@ -46,7 +46,7 @@ paths:
     post:
       description: |
         Retrieves the most relevant passages from the Nordvik Studio
-        Retailpayer Guide (Pinecone-backed vector knowledge base), augments
+        Customer Care Guide (Pinecone-backed vector knowledge base), augments
         the question with those passages, and returns an LLM-generated
         answer. Each call is independent — unlike
         `/internal_retail_obo/obo_chat`, there is no `sessionId` and no
@@ -60,14 +60,14 @@ paths:
           text/plain:
             schema:
               type: string
-            example: How much of my home-office costs can I deduct?
+            example: How do I wash a wool coat?
         required: true
       responses:
         "200":
           content:
             application/json:
-              example: 30% of the eligible home-office expenses comes off your retail,
-                up to €3,000 per return.
+              example: Wash wool coats by hand or on a wool cycle at 30 °C, or air them
+                and spot-clean; dry flat, never tumble dry.
               schema:
                 type: string
           description: Generated answer
@@ -93,7 +93,7 @@ paths:
       security:
       - BearerAuth: []
       - default: []
-      summary: Ask a direct RAG question against the Nordvik Studio Retailpayer Guide
+      summary: Ask a direct RAG question against the Nordvik Studio Customer Care Guide
       tags:
       - rag
       x-auth-type: Application & Application User

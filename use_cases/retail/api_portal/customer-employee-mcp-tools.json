@@ -1,8 +1,8 @@
 {
   "tools": [
     {
-      "name": "getRetailpayer",
-      "description": "Get a Nordvik Studio retailpayer's record for a username (email): TIN (retailpayer identification number), name, INDIVIDUAL or BUSINESS, address, status (ACTIVE, PENDING_REGISTRATION, UNDER_AUDIT), B2B organization, and the retail agents or payroll providers the retailpayer has authorised.",
+      "name": "getMember",
+      "description": "Get a Nordvik Studio member's record for a username (email): member id (NV + 8 digits), name, city, country, member since, status (ACTIVE or PENDING_REGISTRATION) and, for B2B partner users, their organization.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -11,14 +11,30 @@
         "properties": {
           "username": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getOrders",
+      "description": "Get a customer's orders, newest first. The order number is the receipt a return refers to. Each order has date, ONLINE or STORE and the store, status (PLACED, DELIVERED, COLLECTED), total, and its items: SKU, name, colour, size, price paid and return status (NONE, RETURN_REQUESTED, RETURNED, RETURN_REJECTED).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
           }
         }
       }
     },
     {
       "name": "getReturns",
-      "description": "Get a retailpayer's income retail returns, newest retail year first: return id, retail year, filed date and by whom, status (FILED, ASSESSED, AMENDED, UNDER_REVIEW, CLOSED), gross income, income retail from the bands, the deductions claimed (expenses and how much each takes off the retail), retail due, retail paid (withholding + payments) and the result (positive = refund due, negative = still owed). Use it to explain how a retail amount was calculated.",
+      "description": "Get a customer's returns: return id, order number, SKU and item, reason (DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED, CHANGED_MIND), description, refund amount in EUR, submitted date, who collects it (SwiftParcel Logistics or In store) and status (PENDING, APPROVED, REJECTED, REFUNDED).",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -27,14 +43,35 @@
         "properties": {
           "username": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
           }
         }
       }
     },
     {
-      "name": "getAssessments",
-      "description": "Get a retailpayer's assessment notices, newest first: assessment id, return id, retail year, FINAL or CORRECTION, issued date, explanation, balance in EUR (positive = to pay, negative = refund due, 0 = settled), due date, status (OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED) and any payment plan.",
+      "name": "searchProducts",
+      "description": "Search the Nordvik Studio catalogue. query matches product name, category, colour or material (every word must match, e.g. 'linen shirt white'); size (e.g. M, 32, 38) keeps only products in stock in that size. Either may be an empty string. Returns SKU, name, category, colour, material, price in EUR and stock per size. Use the SKU with placeOrder.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query",
+          "size"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words to match in product name, category, colour or material, e.g. 'linen shirt white' (empty string for all)"
+          },
+          "size": {
+            "type": "string",
+            "description": "Size, e.g. M, 32 or 38 (search: only products in stock in that size; empty string for any)"
+          }
+        }
+      }
+    },
+    {
+      "name": "getPartnerRecords",
+      "description": "For a B2B partner-organization user: SwiftParcel Logistics users get the return pickups they collect for Nordvik; Baltic Fashion Franchise users get the orders placed in their franchise stores (Riga, Tallinn). Each record: kind, reference, order number, customer name, member id, city, items, amount, status, date.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -43,162 +80,81 @@
         "properties": {
           "username": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
           }
         }
       }
     },
     {
-      "name": "getRefunds",
-      "description": "Get a retailpayer's refund requests: refund id, return id, retail year, amount in EUR, reason, submitted date and status (PENDING, APPROVED, REJECTED, PAID).",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "username"
-        ],
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
-          }
-        }
-      }
-    },
-    {
-      "name": "listDeductions",
-      "description": "List the deductions a retailpayer can claim on a return: code (MEDICAL, HOME_OFFICE, EDUCATION, DONATIONS, PENSION, CHILDCARE), name, what counts, the percentage of the eligible expenses that comes off the retail, and the cap per return.",
-      "inputSchema": {
-        "type": "object",
-        "required": [],
-        "properties": {}
-      }
-    },
-    {
-      "name": "getDeadlines",
-      "description": "Get upcoming filing and payment deadlines and service notices: id, FILING / PAYMENT / NOTICE, title, who it applies to, due date and description. Pass INDIVIDUAL or BUSINESS to filter, or an empty string for all.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "appliesTo"
-        ],
-        "properties": {
-          "appliesTo": {
-            "type": "string",
-            "description": "INDIVIDUAL or BUSINESS to filter, or an empty string for all deadlines"
-          }
-        }
-      }
-    },
-    {
-      "name": "getPartnerClients",
-      "description": "For a B2B partner-organization user (retail-agent firm Ledgerline Accountants or payroll provider PayBridge Payroll): list the clients who authorised their organization — client name, TIN, city, service (RETAIL_AGENT or PAYROLL), authorisation status and date, latest return and open balance.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "username"
-        ],
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
-          }
-        }
-      }
-    },
-    {
-      "name": "fileAmendment",
-      "description": "Amend one of the retailpayer's own returns by adding a missed deduction: return id, deduction code from listDeductions and the eligible expenses in EUR. The result says how much less retail is due and the refund amount the retailpayer can then request with requestRefund. Only returns from 2025 on that are not CLOSED or UNDER_REVIEW can be amended.",
+      "name": "placeOrder",
+      "description": "Buy one product for the customer: SKU (from searchProducts) and size. Places an ONLINE order paid with the card on file and returns the new order number. Fails if the size is sold out or does not exist.",
       "inputSchema": {
         "type": "object",
         "required": [
           "username",
-          "returnId",
-          "deductionCode",
-          "expensesEur"
+          "sku",
+          "size"
         ],
         "properties": {
           "username": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
           },
-          "returnId": {
+          "sku": {
             "type": "string",
-            "description": "Return id from getReturns, e.g. TR-2025-1001"
+            "description": "Product SKU, e.g. SH-LIN-WHT (from searchProducts or the order)"
           },
-          "deductionCode": {
+          "size": {
             "type": "string",
-            "description": "Deduction code from listDeductions: MEDICAL, HOME_OFFICE, EDUCATION, DONATIONS, PENSION or CHILDCARE"
-          },
-          "expensesEur": {
-            "type": "number",
-            "format": "double",
-            "description": "Eligible expenses in EUR (not the retail saving — the tool works that out), e.g. 2000"
+            "description": "Size, e.g. M, 32 or 38 (search: only products in stock in that size; empty string for any)"
           }
         }
       }
     },
     {
-      "name": "requestPaymentPlan",
-      "description": "Set up a payment plan for one of the retailpayer's OPEN or OVERDUE assessments with a balance to pay: assessment id and 2 to 12 monthly instalments. Up to €5,000 the plan is active at once; above it a retail officer approves it.",
+      "name": "startReturn",
+      "description": "Start a return of one item from one of the customer's own orders: order number (the receipt), SKU of the item, reason (DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED or CHANGED_MIND), a short description, and the refund amount in EUR (pass 0 for the full price paid). Checks that the order is the customer's, the item is on it and not returned already, and the amount is at most the price paid. Creates a PENDING return; Nordvik's return-refund workflow refunds up to €100 automatically and sends larger amounts to a Returns Agent.",
       "inputSchema": {
         "type": "object",
         "required": [
           "username",
-          "assessmentId",
-          "instalments"
+          "orderId",
+          "sku",
+          "reason",
+          "description",
+          "amountEur"
         ],
         "properties": {
           "username": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
+            "description": "The customer's username (the email they sign in with, e.g. sam@gmail.com)"
           },
-          "assessmentId": {
+          "orderId": {
             "type": "string",
-            "description": "Assessment id from getAssessments, e.g. AS-2024-0877"
+            "description": "Order number = the receipt, e.g. NV-1042"
           },
-          "instalments": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Number of monthly instalments, 2 to 12"
-          }
-        }
-      }
-    },
-    {
-      "name": "requestRefund",
-      "description": "Request a retail refund on one of the retailpayer's ASSESSED or AMENDED returns: return id, amount in EUR (at most the retail paid for that year) and the reason. Creates a PENDING refund request; Nordvik's refund workflow pays up to €500 automatically and sends larger amounts to a retail officer.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "username",
-          "returnId",
-          "amountEur",
-          "reason"
-        ],
-        "properties": {
-          "username": {
+          "sku": {
             "type": "string",
-            "description": "The retailpayer's username (the email they sign in with, e.g. sam@gmail.com)"
-          },
-          "returnId": {
-            "type": "string",
-            "description": "Return id from getReturns, e.g. TR-2025-1001"
-          },
-          "amountEur": {
-            "type": "number",
-            "format": "double",
-            "description": "Refund amount in EUR, at most the retail paid for that year, e.g. 300"
+            "description": "Product SKU, e.g. SH-LIN-WHT (from searchProducts or the order)"
           },
           "reason": {
             "type": "string",
-            "description": "Why the refund is due, in the retailpayer's words"
+            "description": "DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED or CHANGED_MIND"
+          },
+          "description": {
+            "type": "string",
+            "description": "Short description of the problem in the customer's words"
+          },
+          "amountEur": {
+            "type": "number",
+            "description": "Refund amount in EUR, at most the price paid; 0 = the full price paid"
           }
         }
       }
     },
     {
-      "name": "listAllRetailpayers",
-      "description": "List every Nordvik Studio retailpayer with their TIN, status, authorised agents, returns and assessments. Intended for retail officers and supervisors.",
+      "name": "listAllOrders",
+      "description": "List every Nordvik Studio customer with their member id, orders (items and return status) and returns. Intended for Returns Agents and Store Finance.",
       "inputSchema": {
         "type": "object",
         "required": [],
@@ -206,8 +162,8 @@
       }
     },
     {
-      "name": "getAllRefunds",
-      "description": "List every refund request across all retailpayers (username, name, TIN, refund id, return id, retail year, amount, reason, date, status), PENDING first. Intended for retail officers and supervisors.",
+      "name": "getAllReturns",
+      "description": "List every return across all customers (username, name, member id, return id, order number, item, reason, description, amount, date, pickup, status), PENDING first. Intended for Returns Agents and Store Finance.",
       "inputSchema": {
         "type": "object",
         "required": [],
@@ -215,43 +171,22 @@
       }
     },
     {
-      "name": "updateAssessmentStatus",
-      "description": "Update an assessment's status by assessment id: OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE or SETTLED. Supervisor (manager) action.",
+      "name": "updateReturnStatus",
+      "description": "Update a return's status by return id: PENDING, APPROVED, REJECTED or REFUNDED. The order line follows (RETURNED, or RETURN_REJECTED). Store Finance (manager) action.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "assessmentId",
+          "returnId",
           "status"
         ],
         "properties": {
-          "assessmentId": {
+          "returnId": {
             "type": "string",
-            "description": "Assessment id from getAssessments, e.g. AS-2024-0877"
+            "description": "Return id, e.g. RET-1002"
           },
           "status": {
             "type": "string",
-            "description": "The new status (see the tool description for the allowed values)"
-          }
-        }
-      }
-    },
-    {
-      "name": "updateRefund",
-      "description": "Update a refund request's status by refund id: PENDING, APPROVED, REJECTED or PAID. Supervisor (manager) action.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "refundId",
-          "status"
-        ],
-        "properties": {
-          "refundId": {
-            "type": "string",
-            "description": "Refund id from getRefunds / getAllRefunds, e.g. REF-1002"
-          },
-          "status": {
-            "type": "string",
-            "description": "The new status (see the tool description for the allowed values)"
+            "description": "PENDING, APPROVED, REJECTED or REFUNDED"
           }
         }
       }
