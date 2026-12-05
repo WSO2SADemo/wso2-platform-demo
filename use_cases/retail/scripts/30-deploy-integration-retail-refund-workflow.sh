@@ -95,7 +95,7 @@ data:
     # (re-rendered on every run — edit the script, not this file).
 
     # Demo timings / rules (see config.bal)
-    autoApproveLimit = 500
+    autoApproveLimit = 100
     reviewTimeoutHours = 24
     documentsTimeoutMinutes = 30
     payoutTimeoutMinutes = 30

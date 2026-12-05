@@ -1,4 +1,4 @@
-// retail_refund_workflow — durable retail refunds on WSO2 Integrator 5.1 (ballerina/workflow)
+// retail_refund_workflow — durable return refunds (Nordvik Studio) on WSO2 Integrator 5.1 (ballerina/workflow)
 // running against Temporal (temporal-frontend.temporal.svc.cluster.local:7233, task queue
 // RETAIL_REFUNDS_TASK_QUEUE). Refunds up to autoApproveLimit are paid automatically; larger ones
 // become human tasks in the ICP 2.1.0 task inbox for is740 users mapped to the ICP roles

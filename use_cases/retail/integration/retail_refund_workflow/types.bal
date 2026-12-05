@@ -1,11 +1,12 @@
 // ─── Workflow input / output ──────────────────────────────────────────────────
 
-# Input of the standard refund workflow. The rules are copied in at start, so a running
+# Input of the standard return-refund workflow. The rules are copied in at start, so a running
 # refund keeps the rules it was submitted under even if the config-map changes later.
 public type RefundRequest record {|
     string refundId;
     string username;
-    string returnId;
+    string orderId;
+    string sku;
     string refundType;
     decimal amount;
     string reason;
@@ -23,7 +24,7 @@ public type RefundOutcome record {|
 
 public enum RefundStatus {
     SUBMITTED,
-    RETURN_VALIDATED,
+    RECEIPT_VALIDATED,
     PENDING_REVIEW,
     NEEDS_DOCUMENTS,
     DOCUMENTS_SUBMITTED,
@@ -36,13 +37,15 @@ public enum RefundStatus {
 
 // ─── Activity results ─────────────────────────────────────────────────────────
 
-public type ReturnCheck record {|
+# The receipt check: is the order the customer's own, is the item on it, not returned already, amount ≤ price paid.
+public type ReceiptCheck record {|
     boolean valid;
-    string returnId;
-    int retailYear;
-    decimal retailPaid;
-    # What the return itself says is owed back (retailPaid − retailDue), after any amendment
-    decimal refundDue;
+    string orderId;
+    string sku;
+    string itemName;
+    # "ONLINE" (collected by SwiftParcel Logistics) or "STORE"
+    string channel;
+    decimal pricePaid;
     string reason;
 |};
 
@@ -59,10 +62,10 @@ public enum ReviewAction {
     NEED_DOCUMENTS
 }
 
-# The retail officer's first look at a refund above the auto-approve limit.
+# The Returns Agent's first look at a refund above the auto-approve limit.
 public type ReviewDecision record {|
     ReviewAction action;
-    # What to tell the retailpayer (required when asking for documents, e.g. receipts)
+    # What to tell the customer (required when asking for documents, e.g. a photo of the damage)
     string comment?;
 |};
 
@@ -71,13 +74,13 @@ public enum DocumentReviewAction {
     REJECT_REFUND
 }
 
-# The retail officer's second look, after the customer uploaded the requested documents.
+# The Returns Agent's second look, after the customer uploaded the requested documents.
 public type DocumentReviewDecision record {|
     DocumentReviewAction action;
     string comment?;
 |};
 
-# Revenue finance releases the refund payment.
+# Store Finance releases the refund payment.
 public type PayoutDecision record {|
     boolean release;
     string comment?;
@@ -95,10 +98,11 @@ public type DocumentSubmission record {|
 
 // ─── REST API payloads ────────────────────────────────────────────────────────
 
-# A refund request on one return. refundType: MISSED_DEDUCTION (a deduction left off the return),
-# OVERPAYMENT (paid more than the assessment), DUPLICATE_PAYMENT (the same payment taken twice) or OTHER.
+# A return refund for one item of one order (the order number is the receipt). refundType is the return
+# reason: DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED or CHANGED_MIND.
 public type NewRefund record {|
-    string returnId;
+    string orderId;
+    string sku;
     string refundType;
     decimal amount;
     string reason;
@@ -128,7 +132,8 @@ public type RefundDocument record {|
 public type RefundSummary record {|
     string refundId;
     string flow;
-    string returnId;
+    string orderId;
+    string sku;
     string refundType;
     decimal amount;
     string reason;
@@ -151,21 +156,24 @@ public type RefundDetail record {|
 public type AgentRefundInput record {|
     string refundId;
     string username;
-    string returnId;
+    string orderId;
+    string sku;
     string refundType;
     decimal amount;
     string reason;
     decimal autoApproveLimit;
     # Precomputed: amount <= autoApproveLimit
     boolean withinAutoApproveLimit;
-    # Precomputed from the reason: "expenses" when a missed-deduction refund gives no expense amount
+    # Precomputed from the reason: "what is wrong" when a DAMAGED / NOT_AS_DESCRIBED return doesn't say
     string[] missingDetails;
+    # Precomputed from the reason: the document a refund above the limit needs ("" = none, CHANGED_MIND)
+    string documentNeeded;
 |};
 
 # Statuses the agent may report to the customer through `notifyCustomer`.
 public type AgentRefundStatus "ASSESSING"|"NEEDS_INFO"|"NEEDS_DOCUMENTS"|"ESCALATED"|"AWAITING_PAYOUT"|"PAID"|"REJECTED"|"EXPIRED";
 
-# The retail officer's decision when the agent escalates a refund.
+# The Returns Agent's decision when the AI agent escalates a refund.
 public type AgentReviewDecision record {|
     # true = approve the refund for payment, false = reject it
     boolean approve;

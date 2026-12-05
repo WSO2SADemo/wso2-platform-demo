@@ -189,7 +189,7 @@ function generateOBOAuthUrl(string sessionId) returns string|error {
         createdAt: <decimal>time:utcNow()[0]
     };
 
-    // Scopes: openid + user_action (fileAmendment/requestPaymentPlan/requestRefund) + update_return
+    // Scopes: openid + user_action (placeOrder/startReturn) + update_return
     // (nvk_manager_obo_role; kept for parity, this agent has no update tool) — the customer/employee/manager model's
     // scopes (scripts/asgardeo-authz-model.md), requested on the DELEGATING
     // USER's consent, not the agent's own. Previously requested the

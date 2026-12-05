@@ -68,3 +68,6 @@ Agent questions to demo: "What did I order last month?", "Do you have the Linen 
 | Auto-approve limit | **€100** |
 | Human tasks (ICP roles) | ReturnsAgent (employee group) → StoreFinance (manager group) |
 | Demo data | €39 t-shirt (auto) · €249 wool coat, damaged (review) · an item already returned (rejected) · someone else's order (rejected) |
+| Double refunds | the workflow also rejects an item that already has an open or paid refund in its own DB (`otherRefundOfItem`) |
+| Agent asks | only when a DAMAGED / NOT_AS_DESCRIBED reason has fewer than four words ("what is wrong") — computed in code, like the limit |
+| Verified offline (2026-12-05) | standard flow with a throwaway MySQL + IN_MEMORY workflow + local backend: auto €39 PAID; coat → ReturnsAgent NEED_DOCUMENTS → photo → APPROVE_REFUND → StoreFinance release → PAID; rejections for already returned, Pam's order, €80 > €59 jeans, duplicate t-shirt. The AI-agent flow needs the AI Gateway LLM proxy — tested live in Phase D |

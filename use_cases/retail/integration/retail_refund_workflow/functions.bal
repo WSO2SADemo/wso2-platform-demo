@@ -9,56 +9,89 @@ import ballerina/workflow;
 
 final http:Client backendClient = check new (backendCustomerUrl);
 
-type BackendReturn record {
-    string returnId;
-    int retailYear;
-    string status;
-    decimal retailPaidEur;
-    decimal resultEur;
+type BackendItem record {
+    string sku;
+    string name;
+    decimal priceEur;
+    string returnStatus;
 };
 
-// A refund can be requested on an assessed (or amended) return, up to the retail paid that year.
-final string[] & readonly REFUNDABLE_STATUSES = ["ASSESSED", "AMENDED"];
+type BackendOrder record {
+    string orderId;
+    string channel;
+    BackendItem[] items;
+};
 
-# Looks up the return in the retail backend and checks the refund fits it.
+# Checks the receipt in the retail backend: the order is the customer's own, the item is on it, it has not
+# been returned already, and the amount is at most the price paid. No date windows (a short demo).
 #
-# + username - The retailpayer
-# + returnId - The return the refund is for
+# + refundId - This refund (another open or paid refund of the same item counts as "already returned")
+# + username - The customer
+# + orderId - The order number = the receipt
+# + sku - The item on that order
 # + amount - Requested refund (EUR)
 # + return - Validation result, or an error if the backend is unreachable (retried)
 @workflow:Activity
-function validateReturn(string username, string returnId, decimal amount) returns ReturnCheck|error =>
-    validateReturnNow(username, returnId, amount);
+function validateReceipt(string refundId, string username, string orderId, string sku, decimal amount)
+        returns ReceiptCheck|error => validateReceiptNow(refundId, username, orderId, sku, amount);
 
-// Plain function behind validateReturn, also used by the agent's payRefund safeguard.
-function validateReturnNow(string username, string returnId, decimal amount) returns ReturnCheck|error {
-    http:Response res = check backendClient->post("/retail/customer/returns", {username});
-    // The backend's `post returns` resource answers 201 (Ballerina's default for POST) with the return list,
-    // or an error object for an unknown retailpayer
+// Plain function behind validateReceipt, also used by the agent's payment safeguards.
+function validateReceiptNow(string refundId, string username, string orderId, string sku, decimal amount)
+        returns ReceiptCheck|error {
+    function (boolean, string, string, decimal, string) returns ReceiptCheck result =
+        (valid, itemName, channel, pricePaid, reason) => {valid, orderId, sku, itemName, channel, pricePaid, reason};
+    http:Response res = check backendClient->post("/retail/customer/orders", {username});
+    // The backend's `post orders` answers 201 (Ballerina's default for POST) with the order list, or an error
+    // object for an unknown customer
     if res.statusCode < 200 || res.statusCode > 299 {
-        return {valid: false, returnId, retailYear: 0, retailPaid: 0, refundDue: 0, reason: "No retailpayer record found for " + username};
+        return result(false, "", "", 0, "No Nordvik Studio member found for " + username);
     }
     json body = check res.getJsonPayload();
-    BackendReturn[]|error retailReturns = body.cloneWithType();
-    if retailReturns is error {
-        return {valid: false, returnId, retailYear: 0, retailPaid: 0, refundDue: 0, reason: "No retailpayer record found for " + username};
+    BackendOrder[]|error orders = body.cloneWithType();
+    if orders is error {
+        return result(false, "", "", 0, "No Nordvik Studio member found for " + username);
     }
-    BackendReturn[] matching = retailReturns.filter(r => r.returnId == returnId);
+    BackendOrder[] matching = orders.filter(o => o.orderId == orderId);
     if matching.length() == 0 {
-        return {valid: false, returnId, retailYear: 0, retailPaid: 0, refundDue: 0,
-                reason: string `Return ${returnId} is not a return of ${username}`};
+        return result(false, "", "", 0, string `Order ${orderId} is not an order of ${username} — not a valid receipt`);
     }
-    BackendReturn r = matching[0];
-    if REFUNDABLE_STATUSES.indexOf(r.status) is () {
-        return {valid: false, returnId, retailYear: r.retailYear, retailPaid: r.retailPaidEur, refundDue: r.resultEur,
-                reason: string `Return ${returnId} is ${r.status}; a refund needs an ASSESSED or AMENDED return`};
+    BackendOrder o = matching[0];
+    BackendItem[] items = o.items.filter(i => i.sku == sku);
+    if items.length() == 0 {
+        return result(false, "", o.channel, 0, string `Item ${sku} is not on order ${orderId}`);
     }
-    if amount > r.retailPaidEur {
-        return {valid: false, returnId, retailYear: r.retailYear, retailPaid: r.retailPaidEur, refundDue: r.resultEur,
-                reason: string `Refund €${amount} exceeds the retail paid for ${r.retailYear}, €${r.retailPaidEur}`};
+    BackendItem item = items[0];
+    if item.returnStatus != "NONE" {
+        return result(false, item.name, o.channel, item.priceEur,
+                string `${item.name} on order ${orderId} has already been returned (${item.returnStatus})`);
     }
-    return {valid: true, returnId, retailYear: r.retailYear, retailPaid: r.retailPaidEur, refundDue: r.resultEur,
-            reason: string `Return ${returnId} (${r.retailYear}, ${r.status}): retail paid €${r.retailPaidEur}, refund due per the return €${r.resultEur}`};
+    string other = check otherRefundOfItem(username, orderId, sku, refundId);
+    if other != "" {
+        return result(false, item.name, o.channel, item.priceEur,
+                string `${item.name} on order ${orderId} already has refund ${other}`);
+    }
+    if amount > item.priceEur {
+        return result(false, item.name, o.channel, item.priceEur,
+                string `Refund €${amount} is more than the €${item.priceEur} paid for ${item.name}`);
+    }
+    return result(true, item.name, o.channel, item.priceEur,
+            string `Receipt ${orderId} (${o.channel == "ONLINE" ? "online" : "store"} order): ${item.name}, paid €${item.priceEur}`);
+}
+
+// The document a refund above the limit needs, per return reason ("" = none).
+function documentFor(string refundType) returns string {
+    match refundType {
+        "DAMAGED" => {
+            return "a photo of the damage";
+        }
+        "WRONG_ITEM" => {
+            return "the packing slip";
+        }
+        "NOT_AS_DESCRIBED" => {
+            return "a photo of the item";
+        }
+    }
+    return "";
 }
 
 # Rules-based assessment: small refunds are approved automatically.
@@ -71,7 +104,7 @@ function assessRefund(decimal amount, decimal autoApproveLimit) returns Assessme
     if amount <= autoApproveLimit {
         return {autoApproved: true, reason: string `€${amount} is within the automatic refund limit of €${autoApproveLimit}`};
     }
-    return {autoApproved: false, reason: string `€${amount} exceeds the automatic refund limit of €${autoApproveLimit} — retail officer review required`};
+    return {autoApproved: false, reason: string `€${amount} exceeds the automatic refund limit of €${autoApproveLimit} — Returns Agent review required`};
 }
 
 # Records a status change for the portal's refund list and timeline.
@@ -113,11 +146,11 @@ function mockPayout(string refundId, decimal amount) returns string {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  The standard (rules-based) refund workflow
+//  The standard (rules-based) return-refund workflow
 //
-//  validate return → assess
-//      ├─ ≤ autoApproveLimit (€500) ── approved automatically ─► pay ─► PAID   (no human)
-//      └─ above the limit → retail officer review [ReturnsAgent]
+//  validate receipt → assess
+//      ├─ ≤ autoApproveLimit (€100) ── approved automatically ─► pay ─► PAID   (no human)
+//      └─ above the limit → Returns Agent review [ReturnsAgent]
 //            ├─ REJECT ─────────────────────────────────────────────► REJECTED
 //            ├─ NEED_DOCUMENTS → customer uploads (data event `documents`,
 //            │      timeout → EXPIRED) → document review
@@ -128,7 +161,7 @@ function mockPayout(string refundId, decimal amount) returns string {
 
 final workflow:AutoRetry & readonly AUTO_RETRY = {maxRetries: 5, retryDelay: 2, retryBackoff: 2};
 
-# Standard retail refund: rules-based, with retail officer review and finance human tasks in ICP above the limit.
+# Standard return refund: rules-based, with Returns Agent review and Store Finance human tasks in ICP above the limit.
 #
 # + ctx - Workflow context
 # + refund - The submitted refund request
@@ -139,18 +172,20 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
         record {| future<DocumentSubmission> documents; |} events) returns RefundOutcome|error {
     string id = refund.refundId;
 
-    // 1. Return
-    ReturnCheck ret = check ctx->callActivity(validateReturn,
-            {"username": refund.username, "returnId": refund.returnId, "amount": refund.amount}, retryPolicy = AUTO_RETRY);
-    if !ret.valid {
-        return finish(ctx, id, REJECTED, ret.reason, "system");
+    // 1. Receipt
+    ReceiptCheck receipt = check ctx->callActivity(validateReceipt, {"refundId": id, "username": refund.username,
+            "orderId": refund.orderId, "sku": refund.sku, "amount": refund.amount}, retryPolicy = AUTO_RETRY);
+    if !receipt.valid {
+        return finish(ctx, id, REJECTED, receipt.reason, "system");
     }
-    () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": RETURN_VALIDATED,
-            "message": ret.reason, "actor": "system"}, retryPolicy = AUTO_RETRY);
+    () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": RECEIPT_VALIDATED,
+            "message": receipt.reason, "actor": "system"}, retryPolicy = AUTO_RETRY);
 
+    string documentNeeded = documentFor(refund.refundType);
     map<json> taskInput = {
-        refundId: id, retailpayer: refund.username, returnId: refund.returnId, retailYear: ret.retailYear, retailPaid: ret.retailPaid,
-        refundDuePerReturn: ret.refundDue, refundType: refund.refundType, amount: refund.amount, reason: refund.reason
+        refundId: id, customer: refund.username, orderId: refund.orderId, sku: refund.sku, item: receipt.itemName,
+        channel: receipt.channel, pricePaid: receipt.pricePaid, returnReason: refund.refundType, amount: refund.amount,
+        description: refund.reason, documentToAskFor: documentNeeded == "" ? "none (change of mind)" : documentNeeded
     };
 
     // 2. Assessment — within the limit the refund is approved and paid with no human involved
@@ -164,25 +199,25 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
         return finish(ctx, id, PAID, string `Refunded €${refund.amount} automatically (reference ${autoRef})`, "system");
     }
 
-    // 3. Retail officer review (ICP task inbox)
+    // 3. Returns Agent review (ICP task inbox)
     () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": PENDING_REVIEW,
             "message": assessment.reason, "actor": "system"}, retryPolicy = AUTO_RETRY);
     ReviewDecision|workflow:HumanTaskError review = ctx->awaitHumanTask("ReviewRefund", taskInput,
             userRoles = reviewerRole,
-            title = string `Review refund ${id} — €${refund.amount} on return ${refund.returnId}`,
-            description = string `${refund.username} (${refund.refundType}): ${refund.reason}. Approve, reject, or ask the retailpayer for documents (e.g. receipts).`,
+            title = string `Review return refund ${id} — €${refund.amount} for ${receipt.itemName} (${refund.orderId})`,
+            description = string `${refund.username} (${refund.refundType}): ${refund.reason}. Approve, reject, or ask the customer for ${documentNeeded == "" ? "a document" : documentNeeded}.`,
             timeout = {hours: refund.reviewTimeoutHours});
     if review is workflow:HumanTaskError {
-        return finishOnTaskError(ctx, id, review, "retail officer review");
+        return finishOnTaskError(ctx, id, review, "Returns Agent review");
     }
     string reviewerNote = review.comment ?: "";
     if review.action == REJECT {
-        return finish(ctx, id, REJECTED, "Rejected by retail officer review. " + reviewerNote, "ReturnsAgent");
+        return finish(ctx, id, REJECTED, "Rejected by the Returns Agent. " + reviewerNote, "ReturnsAgent");
     }
     if review.action == NEED_DOCUMENTS {
         // 4. Customer uploads documents (data event), then a second review
         () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": NEEDS_DOCUMENTS,
-                "message": "Retail officer review requested documents: " + reviewerNote, "actor": "ReturnsAgent"},
+                "message": "The Returns Agent asked for a document: " + reviewerNote, "actor": "ReturnsAgent"},
                 retryPolicy = AUTO_RETRY);
         [DocumentSubmission]|error uploaded = ctx->await([events.documents],
                 timeout = {minutes: refund.documentsTimeoutMinutes});
@@ -215,19 +250,19 @@ function processRefund(workflow:Context ctx, RefundRequest refund,
         reviewerNote = docReview.comment ?: reviewerNote;
     }
     () _ = check ctx->callActivity(recordStatus, {"refundId": id, "status": AWAITING_PAYOUT,
-            "message": "Approved by retail officer review. " + reviewerNote, "actor": "ReturnsAgent"}, retryPolicy = AUTO_RETRY);
+            "message": "Approved by the Returns Agent. " + reviewerNote, "actor": "ReturnsAgent"}, retryPolicy = AUTO_RETRY);
 
-    // 5. Revenue finance releases the refund — or nobody does and it expires
+    // 5. Store Finance releases the refund — or nobody does and it expires
     PayoutDecision|workflow:HumanTaskError payout = ctx->awaitHumanTask("ReleaseRefund", taskInput,
             userRoles = financeRole,
             title = string `Release refund €${refund.amount} for ${id}`,
-            description = string `Approved by retail officer review. Release within ${refund.payoutTimeoutMinutes} minutes or the refund expires.`,
+            description = string `${receipt.itemName} (${refund.orderId}), approved by the Returns Agent. Release within ${refund.payoutTimeoutMinutes} minutes or the refund expires.`,
             timeout = {minutes: refund.payoutTimeoutMinutes});
     if payout is workflow:HumanTaskError {
         return finishOnTaskError(ctx, id, payout, "refund release");
     }
     if !payout.release {
-        return finish(ctx, id, REJECTED, "Refund declined by revenue finance. " + (payout.comment ?: ""), "StoreFinance");
+        return finish(ctx, id, REJECTED, "Refund declined by Store Finance. " + (payout.comment ?: ""), "StoreFinance");
     }
     string reference = check ctx->callActivity(processRefundPayment, {"refundId": id, "amount": refund.amount},
             retryPolicy = AUTO_RETRY);

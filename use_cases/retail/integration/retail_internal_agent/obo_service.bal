@@ -1,4 +1,4 @@
-// retail_internal_agent — Internal (retail officer / supervisor) OBO Chat Service
+// retail_internal_agent — Internal (Returns Agent / Store Finance) OBO Chat Service
 // Parallel to the customer agent, with its own agent identity (agentID/agentSecret), its own service app
 // (agentAppClientId/Secret via obo_flow.bal) and its own LLM proxy connection (openaiModelprovider,
 // connections.bal). Shares the retail MCP server (retailMcpServerURL, per-tool scopes in
@@ -6,15 +6,14 @@
 // (getRetailInfoFromVectorDB, agents.bal).
 //
 // Tools and the token each uses:
-//   getRetailpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients
+//   getMember, getOrders, getReturns, searchProducts, getPartnerRecords
 //                                   — the agent's own token, retail_agent_ops
-//   listAllRetailpayers, getAllRefunds  — the agent's own token, retail_agent_list_returns (only this agent's role)
-//   updateAssessmentStatus, updateRefund
-//                                   — OBO delegated token of a supervisor (nvk_manager_internal_obo_role,
+//   listAllOrders, getAllReturns    — the agent's own token, retail_agent_list_returns (only this agent's role)
+//   updateReturnStatus              — OBO delegated token of Store Finance (nvk_manager_internal_obo_role,
 //                                     update_return); an employee's consent yields no such scope and the
 //                                     agent refuses (obo_flow.bal checks the granted scopes)
-// The retailpayer actions (fileAmendment, requestPaymentPlan, requestRefund) are not offered: there is no
-// user_action OBO role on RetailInternalAgentServiceApp.
+// The customer actions (placeOrder, startReturn) are not offered: there is no user_action OBO role on
+// RetailInternalAgentServiceApp.
 //
 // Endpoints:
 //   POST /internal_retail_obo/obo_chat     — OBO-aware chat; returns consent_url on first call
@@ -80,17 +79,14 @@ isolated class AiRetailOboMcpToolkit {
     public isolated function init(string serverUrl, mcp:Implementation info = {name: "MCP", version: "1.0.0"},
             *ai:StreamableHttpClientTransportConfig config) returns ai:Error? {
         final map<ai:FunctionTool> permittedTools = {
-            "getRetailpayer": self.getRetailpayer,
+            "getMember": self.getMember,
+            "getOrders": self.getOrders,
             "getReturns": self.getReturns,
-            "getAssessments": self.getAssessments,
-            "getRefunds": self.getRefunds,
-            "listDeductions": self.listDeductions,
-            "getDeadlines": self.getDeadlines,
-            "getPartnerClients": self.getPartnerClients,
-            "listAllRetailpayers": self.listAllRetailpayers,
-            "getAllRefunds": self.getAllRefunds,
-            "updateAssessmentStatus": self.updateAssessmentStatus,
-            "updateRefund": self.updateRefund
+            "searchProducts": self.searchProducts,
+            "getPartnerRecords": self.getPartnerRecords,
+            "listAllOrders": self.listAllOrders,
+            "getAllReturns": self.getAllReturns,
+            "updateReturnStatus": self.updateReturnStatus
         };
         do {
             ai:StreamableHttpClientTransportConfig {auth, ...configs} = config;
@@ -113,13 +109,13 @@ isolated class AiRetailOboMcpToolkit {
                 if !permittedTools.hasKey(toolName) {
                     continue;
                 }
-                // listAllRetailpayers/getAllRefunds need retail_agent_list_returns,
+                // listAllOrders/getAllReturns need retail_agent_list_returns,
                 // not retail_agent_ops — a dedicated scope (organisation_
                 // retail_internal_agent_role only, NOT the customer agent's
-                // role) so these "list every retailpayer's X" operations are
+                // role) so these "list every customer's X" operations are
                 // independently grantable. Must match the AI Gateway's mcp-authz
                 // (api_portal/mcp-tool-scopes.json, scripts/02.2-...sh).
-                string toolScope = toolName == "listAllRetailpayers" || toolName == "getAllRefunds"
+                string toolScope = toolName == "listAllOrders" || toolName == "getAllReturns"
                     ? "retail_agent_list_returns" : "retail_agent_ops";
                 ai:AgentIdAuthConfig|ai:Scopes toolAuth;
                 if agentIdAuth is ai:AgentIdAuthConfig {
@@ -147,21 +143,21 @@ isolated class AiRetailOboMcpToolkit {
 
     public isolated function getTools() returns ai:ToolConfig[] => self.tools;
 
-    // Supervisor actions (update_return): the OBO delegated token; without one, callWithOboToken sets
+    // Store Finance action (update_return): the OBO delegated token; without one, callWithOboToken sets
     // oboConsentRequired and obo_chat returns a consent URL.
     @ai:AgentTool
-    public isolated function updateAssessmentStatus(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.callWithOboToken(params);
-    }
-
-    @ai:AgentTool
-    public isolated function updateRefund(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function updateReturnStatus(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.callWithOboToken(params);
     }
 
     // Read tools: the agent's own token (scope per tool, set in init()).
     @ai:AgentTool
-    public isolated function getRetailpayer(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function getMember(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
+    }
+
+    @ai:AgentTool
+    public isolated function getOrders(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
@@ -171,37 +167,22 @@ isolated class AiRetailOboMcpToolkit {
     }
 
     @ai:AgentTool
-    public isolated function getAssessments(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function searchProducts(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
     @ai:AgentTool
-    public isolated function getRefunds(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function getPartnerRecords(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
     @ai:AgentTool
-    public isolated function listDeductions(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function listAllOrders(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
     @ai:AgentTool
-    public isolated function getDeadlines(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function getPartnerClients(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function listAllRetailpayers(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function getAllRefunds(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function getAllReturns(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
@@ -277,20 +258,20 @@ service /internal_retail_obo on retail_agentListener {
 
         self.obo_retail_agent = check new (
             systemPrompt = {
-                role: string `You are the internal assistant of Nordvik Studio's retail officers and supervisors. You look up retailpayers' records (TIN), returns, assessments, refund requests and deadlines, and carry out assessment and refund status updates for supervisors. Always use the available tools — never invent data, and never refuse or explain inability.`,
-                instructions: string `The "[Logged in user: ...]" prefix only tells you which staff member is asking — do not look up that user's own retail record unless the request is about them.
-Retailpayer tools (getRetailpayer, getReturns, getAssessments, getRefunds, getPartnerClients) take a retailpayer's username (email or id such as jonas_weber). When asked about a TIN, an assessment id, a refund id or a retailpayer by name, call listAllRetailpayers or getAllRefunds first and find the matching entry yourself — never pass a TIN, id or name as the username.
-listAllRetailpayers returns every retailpayer with TIN, status (ACTIVE, PENDING_REGISTRATION, UNDER_AUDIT), authorised agents, returns and assessments (status OPEN, OVERDUE, PAYMENT_PLAN, DISPUTED, REFUND_DUE, SETTLED); getAllRefunds returns every refund request, PENDING first.
-To change an assessment status call updateAssessmentStatus (assessmentId, status); to change a refund status call updateRefund (refundId, status: PENDING, APPROVED, REJECTED or PAID) — call them immediately when asked. If a tool returns an error or authorization message, do not explain or retry — return the tool result text exactly as given; the system handles authorization automatically.
-Before approving a refund (status APPROVED), always check it against its return: (1) from getAllRefunds take the refund's username, returnId and amountEur; (2) call getReturns with that username and find the return — note its resultEur (retail paid minus retail due: what is owed back) and its status; (3) from the refunds you already have, sum the other APPROVED or PAID refunds on the same return. If the refund plus that sum exceeds resultEur, do NOT call updateRefund — tell the user the refund exceeds what is owed back on that return, give resultEur and the already-refunded total, and say a human decision is needed. Otherwise approve it. Refunds of up to €500 are paid automatically by the refund workflow; larger ones normally go through retail officer review in ICP.
-For retail bands, deductions, penalties, amendment rules and the refund policy, use getRetailInfoFromVectorDB. Use getDeadlines (INDIVIDUAL, BUSINESS or "") for filing and payment deadlines and listDeductions for deduction rates and caps.
+                role: string `You are the internal assistant of Nordvik Studio's Returns Agents and Store Finance. You look up customers' member records, orders and returns, check stock in the catalogue, and carry out return status updates for Store Finance. Always use the available tools — never invent data, and never refuse or explain inability.`,
+                instructions: string `The "[Logged in user: ...]" prefix only tells you which staff member is asking — do not look up that user's own orders unless the request is about them.
+Customer tools (getMember, getOrders, getReturns, getPartnerRecords) take a customer's username (email or id such as jonas_weber). When asked about a member id (NV + 8 digits), an order number (NV-1042), a return id (RET-1002) or a customer by name, call listAllOrders or getAllReturns first and find the matching entry yourself — never pass an id or name as the username.
+listAllOrders returns every customer with member id, city and orders (items with size, price paid and returnStatus NONE, RETURN_REQUESTED, RETURNED or RETURN_REJECTED); getAllReturns returns every return (reason DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED or CHANGED_MIND; status PENDING, APPROVED, REJECTED or REFUNDED), PENDING first, with who picks it up (SwiftParcel Logistics for online orders, a store for store orders).
+To change a return status call updateReturnStatus (returnId, status: PENDING, APPROVED, REJECTED or REFUNDED) — call it immediately when asked. If a tool returns an error or authorization message, do not explain or retry — return the tool result text exactly as given; the system handles authorization automatically.
+Before approving or refunding a return (status APPROVED or REFUNDED), always check it against its receipt: (1) from getAllReturns take the return's username, orderId, sku, amountEur and status; (2) call getOrders with that username and find the order and the item — note the price paid (priceEur). If the return is already REJECTED or REFUNDED, or amountEur is more than the price paid, do NOT call updateReturnStatus — say why and that a human decision is needed. Otherwise update it. Refunds of up to €100 are paid automatically by the return-refund workflow; larger ones go through Returns Agent review and Store Finance release in ICP.
+For the return policy, damaged items, documents asked per reason, the size guide and fabric care, use getRetailInfoFromVectorDB. Use searchProducts for stock and prices.
 Amounts are in euros. Never call the same tool with the same arguments twice in one request; reuse results you already have from this conversation.`
             },
             credential = {id: agentID, secret: agentSecret},
             model = openaiModelprovider,
             tools = [oboMcpToolkit, getRetailInfoFromVectorDB],
-            // Default is tools.length() + 1 = 3, too low for the refund-approval check's
-            // getAllRefunds -> getReturns -> updateRefund chain (insurance hit "Maximum iteration
+            // Default is tools.length() + 1 = 3, too low for the return-approval check's
+            // getAllReturns -> getOrders -> updateReturnStatus chain (insurance hit "Maximum iteration
             // limit exceeded" on its equivalent; 7 still ran out with redundant lookups).
             maxIter = 15,
             // Default store size is 10 messages; a tool-heavy turn overflows it and trimming
@@ -350,7 +331,7 @@ ${message}`;
                 sessionsAwaitingConsent[sessionId] = true;
                 log:printInfo(string `Retail Internal OBO Service: consent required for session ${sessionId}`);
                 return {
-                    message: "I need your authorization as a supervisor to update assessments and refunds on your behalf. Please click the authorization link, then resend your request.",
+                    message: "I need your authorization as Store Finance to update returns on your behalf. Please click the authorization link, then resend your request.",
                     consent_url: consentUrl,
                     session_id: sessionId,
                     agent_token: currentAgentToken

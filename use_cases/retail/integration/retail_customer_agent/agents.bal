@@ -4,10 +4,10 @@ import ballerina/http;
 import ballerina/lang.regexp;
 import ballerina/uuid;
 
-# Answers questions from Nordvik Studio's Retailpayer Guide (Pinecone RAG): income-retail bands, deductions and
-# what counts for each, filing and amendment deadlines, late-filing penalties and interest, payment plans,
-# authorised retail agents and payroll withholding, and the refund policy.
-# + query - the retailpayer's question in plain language
+# Answers questions from the Nordvik Studio Customer Care Guide (Pinecone RAG): how returns and refunds work
+# (the order number is the receipt, automatic refunds up to €100, review above it, documents asked per reason),
+# damaged or faulty items, the size guide, fabric care, sustainability and garment collecting.
+# + query - the customer's question in plain language
 # + return - the answer, grounded in those documents
 @ai:AgentTool
 @display {label: "", iconPath: ""}
@@ -27,7 +27,7 @@ isolated function getRetailInfoFromVectorDB(string query) returns string|error {
 // construction, so caching wouldn't help anyway. Only requests the
 // "openid" scope — enough to pass this gateway's mcp-auth (issuer +
 // signature check, no scope requirement on tools/list); per-tool scope
-// elevation (e.g. the OBO delegated token for fileAmendment) happens
+// elevation (e.g. the OBO delegated token for startReturn) happens
 // separately, per-call.
 
 isolated function generateMcpDiscoveryCodeVerifier() returns string {

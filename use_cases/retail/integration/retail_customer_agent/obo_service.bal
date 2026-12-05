@@ -1,9 +1,9 @@
-// retail_customer_agent — OBO Chat Service (Nordvik Studio retailpayer assistant)
+// retail_customer_agent — OBO Chat Service (Nordvik Studio customer assistant)
 // Mounted on the same listener as the main retail_agent service.
-// Read tools (getRetailpayer, getReturns, getAssessments, getRefunds, listDeductions, getDeadlines, getPartnerClients) use
-// the agent's own token (retail_agent_ops). The retailpayer actions (fileAmendment, requestPaymentPlan,
-// requestRefund) need user_action, which only a retailpayer holds: they use the OBO delegated token
-// (user-consented) instead of the agent's own token. listAllRetailpayers is offered on purpose: it needs
+// Read tools (getMember, getOrders, getReturns, searchProducts, getPartnerRecords) use the agent's own token
+// (retail_agent_ops). The customer actions (placeOrder, startReturn) need user_action, which only a customer
+// holds: they use the OBO delegated token (user-consented) instead of the agent's own token. listAllOrders is
+// offered on purpose: it needs
 // retail_agent_list_returns, which this agent's role lacks, so the AI Gateway refuses it (403) — the
 // demo of the gateway enforcing per-tool scopes.
 //
@@ -29,17 +29,14 @@ isolated class AiRetailOboMcpToolkit {
     public isolated function init(string serverUrl, mcp:Implementation info = {name: "MCP", version: "1.0.0"},
             *ai:StreamableHttpClientTransportConfig config) returns ai:Error? {
         final map<ai:FunctionTool> permittedTools = {
-            "getRetailpayer": self.getRetailpayer,
+            "getMember": self.getMember,
+            "getOrders": self.getOrders,
             "getReturns": self.getReturns,
-            "getAssessments": self.getAssessments,
-            "getRefunds": self.getRefunds,
-            "listDeductions": self.listDeductions,
-            "getDeadlines": self.getDeadlines,
-            "getPartnerClients": self.getPartnerClients,
-            "listAllRetailpayers": self.listAllRetailpayers,
-            "fileAmendment": self.fileAmendment,
-            "requestPaymentPlan": self.requestPaymentPlan,
-            "requestRefund": self.requestRefund
+            "searchProducts": self.searchProducts,
+            "getPartnerRecords": self.getPartnerRecords,
+            "listAllOrders": self.listAllOrders,
+            "placeOrder": self.placeOrder,
+            "startReturn": self.startReturn
         };
         do {
             ai:StreamableHttpClientTransportConfig {auth, ...configs} = config;
@@ -121,23 +118,23 @@ isolated class AiRetailOboMcpToolkit {
     // oboConsentRequired, which obo_chat turns into a consent URL — consent is only asked for when one of
     // these tools is actually needed, never for read-only questions.
     @ai:AgentTool
-    public isolated function fileAmendment(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function placeOrder(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.callWithOboToken(params);
     }
 
     @ai:AgentTool
-    public isolated function requestPaymentPlan(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function startReturn(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.callWithOboToken(params);
     }
 
+    // Read tools: the agent's own token (retail_agent_ops; listAllOrders is refused by the gateway).
     @ai:AgentTool
-    public isolated function requestRefund(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.callWithOboToken(params);
+    public isolated function getMember(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
-    // Read tools: the agent's own token (retail_agent_ops; listAllRetailpayers is refused by the gateway).
     @ai:AgentTool
-    public isolated function getRetailpayer(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function getOrders(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
@@ -147,32 +144,17 @@ isolated class AiRetailOboMcpToolkit {
     }
 
     @ai:AgentTool
-    public isolated function getAssessments(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function searchProducts(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
     @ai:AgentTool
-    public isolated function getRefunds(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function getPartnerRecords(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
     @ai:AgentTool
-    public isolated function listDeductions(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function getDeadlines(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function getPartnerClients(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
-    }
-
-    @ai:AgentTool
-    public isolated function listAllRetailpayers(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
+    public isolated function listAllOrders(ai:Context ctx, mcp:CallToolParams params) returns mcp:CallToolResult|error {
         return self.mcpClient->callTool(params, headers = {"Authorization": string `Bearer ${check ctx.getAccessToken(params.name)}`});
     }
 
@@ -260,15 +242,16 @@ service /retail_obo on retail_agentListener {
 
         self.obo_retail_agent = check new (
             systemPrompt = {
-                role: string `You are the retailpayer assistant of Nordvik Studio, the national retail agency. You help signed-in retailpayers with their retail record, returns (how their retail was calculated), assessment notices, deductions, refunds, payment plans and deadlines. Always use the available tools to answer — never invent retail data, and never refuse or explain inability.`,
-                instructions: string `Every user message starts with "[Logged in user: <email>]". Use exactly that email as the username argument of every tool, and never look up or act for another retailpayer.
-Use getReturns to find the retailpayer's returns; use the return id from there (normally the latest assessed retail year, e.g. TR-2025-1001) instead of asking for it, and ask only if it is unclear which year is meant.
-Questions about an amount owed or "why do I owe…": call getAssessments (and getReturns for the calculation) and explain the assessment's description, balance and due date in plain words.
-When the retailpayer says they forgot or missed a deduction, call fileAmendment with the deduction code (from listDeductions: MEDICAL, HOME_OFFICE, EDUCATION, DONATIONS, PENSION, CHILDCARE) and the eligible expenses they mention — pass the expenses, not the retail saving; the tool works out the saving. When they ask for a payment plan or a refund, call requestPaymentPlan or requestRefund immediately. If the tool returns an authorization message or error, do not explain or retry — return the tool result text exactly as given; the system handles authorization automatically.
-After fileAmendment reports a refund the retailpayer can request, offer to request a refund of exactly that amount on that return. Refunds of up to €500 are paid automatically; larger ones are reviewed by a retail officer, who may ask for receipts.
-Use listDeductions for deduction rates and caps, getDeadlines for filing and payment deadlines (INDIVIDUAL or BUSINESS), getRefunds for refund status, getRetailpayer for the TIN and authorised retail agents, and getPartnerClients for partner (B2B) users asking about their clients.
-For retail bands, what counts as a deduction, penalties, amendment rules and the refund policy, use getRetailInfoFromVectorDB.
-Amounts are in euros. Never give advice on avoiding retail beyond the deductions in the rules.`
+                role: string `You are the customer assistant of Nordvik Studio, a Scandinavian fashion brand. You help signed-in customers with their member account, their orders (the receipts), returns and refunds, and with finding and buying clothes from the catalogue. Always use the available tools to answer — never invent order, product or return data, and never refuse or explain inability.`,
+                instructions: string `Every user message starts with "[Logged in user: <email>]". Use exactly that email as the username argument of every tool, and never look up or act for another customer.
+Orders: use getOrders for "what did I order", order contents, sizes and prices paid. The order number (NV- + 4 digits, e.g. NV-1042) is the receipt; customers often say just "order 1042" — add the NV- prefix yourself.
+Returns: when the customer wants to return an item, find it with getOrders (match the item by name or colour on the order they mention), then call startReturn immediately with the orderId, the item's sku, a reason (DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED or CHANGED_MIND — pick the one that fits their words, e.g. "wrong colour" or "wrong size" = WRONG_ITEM, "torn", "broken" or "stained" = DAMAGED, "not like the picture" = NOT_AS_DESCRIBED, "don't like it" = CHANGED_MIND), a short description in their words, and amountEur 0 (= the full price paid). Ask only if it is unclear which item is meant. Use getReturns for return status.
+Shopping: use searchProducts (words from the product name, category or colour, plus a size when given) to check what is in stock and the price. When the customer asks to buy, call placeOrder immediately with the sku and size; if the size is not clear, ask for it first.
+If placeOrder or startReturn returns an authorization message or error, do not explain or retry — return the tool result text exactly as given; the system handles authorization automatically. If the backend refuses a return (not your order, item already returned, amount too high), explain the reason in plain words.
+After a return is started: refunds of up to €100 are paid automatically to the original payment; larger ones are checked by a Returns Agent (who may ask for a photo of the damage or the packing slip) and released by Store Finance. Online orders are collected by SwiftParcel Logistics; store orders go back to any Nordvik store.
+Use getMember for the member id and account details, and getPartnerRecords for partner (B2B) users asking about the pickups or franchise orders of their organisation.
+For the return policy, damaged items, the size guide, fabric care and sustainability, use getRetailInfoFromVectorDB.
+Prices are in euros. Keep answers short and friendly.`
             },
             credential = {id: agentID, secret: agentSecret},
             model = openaiModelprovider,
@@ -338,7 +321,7 @@ ${message}`;
                 sessionsAwaitingConsent[sessionId] = true;
                 log:printInfo(string `Retail OBO Service: consent required for session ${sessionId} — a customer action was requested`);
                 return {
-                    message: "I need your authorization to act on your Nordvik Studio account on your behalf (return amendments, payment plans, refunds). Please click the authorization link, then resend your request.",
+                    message: "I need your authorization to act on your Nordvik Studio account on your behalf (placing orders and starting returns). Please click the authorization link, then resend your request.",
                     consent_url: consentUrl,
                     session_id: sessionId,
                     agent_token: currentAgentToken

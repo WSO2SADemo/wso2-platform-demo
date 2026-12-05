@@ -42,7 +42,7 @@ map<CachedOBOToken> sessionOBOTokens = {};
 // the tool again — obo_chat uses this to tell it authorization is now granted.
 map<boolean> sessionsAwaitingConsent = {};
 boolean oboEnabled = false;
-// currentOBOToken: set in obo_chat before agent.run(); read by updateAssessmentStatus/updateRefund via lock.
+// currentOBOToken: set in obo_chat before agent.run(); read by updateReturnStatus via lock.
 isolated string? currentOBOToken = ();
 // oboConsentRequired: set true (via lock) when no OBO token is present.
 isolated boolean oboConsentRequired = false;
@@ -116,7 +116,7 @@ function acquireAgentToken() returns string|error {
     // retail_agent_list_returns (NOT just retail_agent_ops) —
     // organisation_retail_internal_agent_role grants both, but Asgardeo
     // only puts a scope in the issued token if it was actually requested
-    // here; omitting it left every listAllRetailpayers/getAllRefunds call
+    // here; omitting it left every listAllOrders/getAllReturns call
     // failing even though the role binding was correct (found live
     // 2026-09-09, same "role grants it but the token never asked for it"
     // pattern documented repeatedly elsewhere in this use case — see
@@ -168,8 +168,8 @@ function acquireAgentToken() returns string|error {
 
 // ── Internal OBO Authorization URL ──────────────────────────────────────────
 // Only requests update_return (+ openid) — the internal flow has no
-// retailpayer-scope OBO role (nvk_manager_internal_obo_role grants
-// update_return only), so the retailpayer actions/user_action are intentionally never
+// customer-scope OBO role (nvk_manager_internal_obo_role grants
+// update_return only), so the customer actions/user_action are intentionally never
 // reachable through this flow.
 
 function generateOBOAuthUrl(string sessionId) returns string|error {

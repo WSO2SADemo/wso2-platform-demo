@@ -6,7 +6,7 @@ import ballerina/time;
 import ballerina/uuid;
 import ballerina/workflow;
 
-// Customer-facing refunds API — exposed through the Platform Gateway (jwt-auth), which has
+// Customer-facing return-refunds API — exposed through the Platform Gateway (jwt-auth), which has
 // already validated the customer's access token. jwt-auth (v1.3) removes `Authorization` and
 // forwards the token as `x-forwarded-authorization` (full "Bearer ..." value) — read that first,
 // then `Authorization` (direct in-cluster calls). The caller is resolved from that token:
@@ -28,7 +28,7 @@ service /retail_refunds on refundsListener {
 
     resource function get health() returns json => {"status": "UP", "service": "retail_refund_workflow"};
 
-    # Submits a refund request to the standard (rules-based) workflow.
+    # Submits a return refund to the standard (rules-based) workflow.
     resource function post refunds/standard(@http:Header {name: "Authorization"} string? authorization,
             @http:Header {name: "x-forwarded-authorization"} string? fwdAuthorization,
             @http:Header {name: "x-demo-user"} string? demoUser, @http:Payload NewRefund refund)
@@ -44,7 +44,7 @@ service /retail_refunds on refundsListener {
         string refundId = newRefundId();
         check insertRefund(refundId, username, "STANDARD", refund);
         RefundRequest input = {
-            refundId, username, returnId: refund.returnId, refundType: refund.refundType, amount: refund.amount,
+            refundId, username, orderId: refund.orderId, sku: refund.sku, refundType: refund.refundType, amount: refund.amount,
             reason: refund.reason, autoApproveLimit, reviewTimeoutHours, documentsTimeoutMinutes, payoutTimeoutMinutes
         };
         // Workflow id = refund id, so data events and ICP entries line up with the portal's refund
@@ -53,7 +53,7 @@ service /retail_refunds on refundsListener {
         return <http:Created>{body: {refundId, status: SUBMITTED}};
     }
 
-    # Lists the caller's refund requests (newest first).
+    # Lists the caller's return refunds (newest first).
     resource function get refunds(@http:Header {name: "Authorization"} string? authorization,
             @http:Header {name: "x-forwarded-authorization"} string? fwdAuthorization,
             @http:Header {name: "x-demo-user"} string? demoUser) returns RefundSummary[]|http:Unauthorized|error {
@@ -77,7 +77,7 @@ service /retail_refunds on refundsListener {
         return detail ?: <http:NotFound>{body: {message: "No such refund"}};
     }
 
-    # Uploads the documents the reviewer (or the agent) asked for — delivered to the waiting workflow.
+    # Uploads the photo or packing slip the Returns Agent (or the AI agent) asked for — delivered to the waiting workflow.
     resource function post refunds/[string refundId]/documents(@http:Header {name: "Authorization"} string? authorization,
             @http:Header {name: "x-forwarded-authorization"} string? fwdAuthorization,
             @http:Header {name: "x-demo-user"} string? demoUser, @http:Payload DocumentUpload upload)
@@ -102,14 +102,14 @@ service /retail_refunds on refundsListener {
         if detail.flow == "AI" {
             // Agent flow: store the file here and hand the agent a readable summary (it can't read base64)
             check insertDocument(refundId, doc);
-            check sendToAgent(refundId, username, detail, "awaitSupportingDocument", documentSummary(doc, detail.amount, detail.reason + " " + string:'join(" ", ...from RefundMessage m in detail.messages where m.role == "customer" select m.text)));
+            check sendToAgent(refundId, username, detail, "awaitSupportingDocument", documentSummary(doc, detail.orderId, detail.amount));
             return <http:Accepted>{body: {refundId, message: "Document sent to the refunds agent"}};
         }
         check workflow:sendData(processRefund, refundId, "documents", doc);
         return <http:Accepted>{body: {refundId, message: "Documents sent to the refund workflow"}};
     }
 
-    # Submits a refund request to the durable AI agent (refundsAgent).
+    # Submits a return refund to the durable AI agent (refundsAgent).
     resource function post refunds/ai(@http:Header {name: "Authorization"} string? authorization,
             @http:Header {name: "x-forwarded-authorization"} string? fwdAuthorization,
             @http:Header {name: "x-demo-user"} string? demoUser, @http:Payload NewRefund refund)
@@ -128,12 +128,12 @@ service /retail_refunds on refundsListener {
         // a 300 USD claim "for exceeding" a 1000 USD limit) — the agent gets the answer as a fact.
         boolean withinAutoApproveLimit = refund.amount <= autoApproveLimit;
         // Completeness is also checked in code — left to the model it asked about details already given.
-        string[] missingDetails = findMissingDetails(refund.refundType, refund.reason, refund.amount);
-        AgentRefundInput input = {refundId, username, returnId: refund.returnId, refundType: refund.refundType,
+        string[] missingDetails = findMissingDetails(refund.refundType, refund.reason);
+        AgentRefundInput input = {refundId, username, orderId: refund.orderId, sku: refund.sku, refundType: refund.refundType,
                                   amount: refund.amount, reason: refund.reason, autoApproveLimit, withinAutoApproveLimit,
-                                  missingDetails};
-        string query = agentQuery(string `New ${refund.refundType} refund request ${refundId} from ${username}`, refund.returnId,
-                refund.amount, refund.reason, withinAutoApproveLimit, missingDetails);
+                                  missingDetails, documentNeeded: documentFor(refund.refundType)};
+        string query = agentQuery(string `New ${refund.refundType} return refund ${refundId} from ${username}`, refund.orderId,
+                refund.sku, refund.amount, refund.reason, withinAutoApproveLimit, missingDetails);
         // Agent instance id = refund id, like the standard flow
         _ = check refundsAgent.runWithId(refundId, query, input);
         log:printInfo("refunds agent started", refundId = refundId, username = username);
@@ -169,11 +169,12 @@ service /retail_refunds on refundsListener {
     }
 }
 
-final string[] & readonly REFUND_TYPES = ["MISSED_DEDUCTION", "OVERPAYMENT", "DUPLICATE_PAYMENT", "OTHER"];
+// The return reasons (refundType).
+final string[] & readonly REFUND_TYPES = ["DAMAGED", "WRONG_ITEM", "NOT_AS_DESCRIBED", "CHANGED_MIND"];
 
 function validateNewRefund(NewRefund r) returns string? {
-    if r.returnId.trim() == "" || r.amount <= 0d {
-        return "returnId and a positive amount are required";
+    if r.orderId.trim() == "" || r.sku.trim() == "" || r.amount <= 0d {
+        return "orderId, sku and a positive amount are required";
     }
     if REFUND_TYPES.indexOf(r.refundType) is () {
         return "refundType must be one of " + string:'join(", ", ...REFUND_TYPES);
@@ -188,9 +189,9 @@ function newRefundId() returns string {
 }
 
 // The facts the agent is told up front (amounts in EUR, limit decided in code).
-function agentQuery(string opening, string returnId, decimal amount, string reason, boolean withinAutoApproveLimit,
-        string[] missingDetails) returns string {
-    return string `${opening} on return ${returnId} for €${amount}: ${reason}. `
+function agentQuery(string opening, string orderId, string sku, decimal amount, string reason,
+        boolean withinAutoApproveLimit, string[] missingDetails) returns string {
+    return string `${opening} for item ${sku} on order ${orderId}, €${amount}: ${reason}. `
         + (withinAutoApproveLimit ? string `The amount is WITHIN the automatic refund limit of €${autoApproveLimit}.`
                                   : string `The amount EXCEEDS the automatic refund limit of €${autoApproveLimit}.`)
         + (missingDetails.length() == 0 ? " Nothing is missing from the request."
@@ -240,18 +241,20 @@ function resolveUser(string? authorization, string? demoUser) returns string|htt
     return resolved;
 }
 
-// Very small completeness check for the agent flow: a missed-deduction refund needs the eligible expenses
-// behind it — a euro amount in the reason other than the requested refund itself (e.g. "€2,000 of medical
-// expenses" for a €300 refund). The reviewer checks the receipts against that amount.
-function findMissingDetails(string refundType, string reason, decimal amount) returns string[] {
-    if refundType == "MISSED_DEDUCTION" && moneyAmounts(reason).filter(v => v != amount).length() == 0 {
-        return ["expenses"];
+// Very small completeness check for the agent flow: a DAMAGED or NOT_AS_DESCRIBED return should say what is
+// wrong — a reason of fewer than four words ("damaged", "not as shown") makes the agent ask once.
+final string:RegExp WORDS = re `\s+`;
+
+function findMissingDetails(string refundType, string reason) returns string[] {
+    if (refundType == "DAMAGED" || refundType == "NOT_AS_DESCRIBED")
+            && WORDS.split(reason.trim()).filter(w => w != "").length() < 4 {
+        return ["what is wrong"];
     }
     return [];
 }
 
 // What the agent sees of an uploaded document: name, note and (for text files) the content.
-function documentSummary(DocumentSubmission d, decimal requestedAmount, string requestText) returns string {
+function documentSummary(DocumentSubmission d, string orderId, decimal requestedAmount) returns string {
     string body = "(binary file — content not readable as text)";
     if d.contentType.startsWith("text/") || d.fileName.toLowerAscii().endsWith(".txt") {
         byte[]|error raw = array:fromBase64(d.content);
@@ -262,10 +265,12 @@ function documentSummary(DocumentSubmission d, decimal requestedAmount, string r
             }
         }
     }
-    return string `Supporting document uploaded by the retailpayer.
+    boolean isText = !body.startsWith("(binary file");
+    return string `Document uploaded by the customer.
 File: ${d.fileName} (${d.contentType})
-Retailpayer note: ${d.note == "" ? "(none)" : d.note}
-${amountCheck(body, requestedAmount, requestText)}
+Customer note: ${d.note == "" ? "(none)" : d.note}
+${isText ? orderCheck(body, orderId) : "ORDER CHECK (computed by the system): not applicable (image)."}
+${isText ? amountCheck(body, requestedAmount) : "AMOUNT CHECK (computed by the system): not applicable (image)."}
 Content:
 ${body}`;
 }
@@ -290,15 +295,16 @@ function sendToAgent(string refundId, string username, RefundDetail detail, stri
     string fullReason = detail.reason
         + (customerSaid.length() > 0 ? " — customer added: " + string:'join("; ", ...customerSaid) : "");
     boolean withinAutoApproveLimit = detail.amount <= autoApproveLimit;
-    string[] missingDetails = findMissingDetails(detail.refundType, fullReason, detail.amount);
-    AgentRefundInput input = {refundId, username, returnId: detail.returnId, refundType: detail.refundType,
-        amount: detail.amount, reason: fullReason, autoApproveLimit, withinAutoApproveLimit, missingDetails};
+    string[] missingDetails = findMissingDetails(detail.refundType, fullReason);
+    AgentRefundInput input = {refundId, username, orderId: detail.orderId, sku: detail.sku, refundType: detail.refundType,
+        amount: detail.amount, reason: fullReason, autoApproveLimit, withinAutoApproveLimit, missingDetails,
+        documentNeeded: documentFor(detail.refundType)};
     string query = string `CONTINUING refund ${refundId} (your previous run ended before the refund was finished). `
         + "Start again from STAGE 1 and go through every stage in order. "
-        + agentQuery(string `Refund ${detail.refundType}`, detail.returnId, detail.amount, fullReason, withinAutoApproveLimit,
-                missingDetails)
+        + agentQuery(string `Return refund ${detail.refundType}`, detail.orderId, detail.sku, detail.amount, fullReason,
+                withinAutoApproveLimit, missingDetails)
         + (eventName == "awaitSupportingDocument"
-            ? " The customer has ALREADY uploaded this supporting document — use it for stage 4 instead of asking again:\n" + payload
+            ? " The customer has ALREADY uploaded this document — use it for stage 4 instead of asking again:\n" + payload
             : "");
     check updateStatus(refundId, "ASSESSING", "Resuming your refund with the refunds agent.", "system");
     _ = check refundsAgent.runWithId(refundId, query, input);
@@ -341,13 +347,18 @@ function moneyAmounts(string text) returns decimal[] {
     return found;
 }
 
-// The amount comparison is done in code (in the insurance pack gpt-4o-mini read "$4,500.00" as not matching
-// 4500.0) and given to the agent as a fact it is told to trust. A receipt for a missed deduction shows the
-// EXPENSES (e.g. €8,000 of home-office costs), not the refund (€2,400), so the amounts the retailpayer named in
-// the request count as a match too.
-function amountCheck(string text, decimal requestedAmount, string requestText = "") returns string {
+// The comparisons are done in code (in the insurance pack gpt-4o-mini read "$4,500.00" as not matching 4500.0)
+// and given to the agent as facts it is told to trust. A packing slip shows the order number and the item's price.
+function orderCheck(string text, string orderId) returns string {
+    string digits = orderId.startsWith("NV-") ? orderId.substring(3) : orderId;
+    if text.includes(orderId) || text.includes("NV" + digits) || text.includes("#" + digits) {
+        return string `ORDER CHECK (computed by the system): the document mentions order ${orderId} — MATCHES.`;
+    }
+    return string `ORDER CHECK (computed by the system): order ${orderId} is NOT mentioned in the document.`;
+}
+
+function amountCheck(string text, decimal requestedAmount) returns string {
     decimal[] found = moneyAmounts(text);
-    decimal[] stated = moneyAmounts(requestText).filter(v => v != requestedAmount);
     string requested = requestedAmount.toString();
     if found.length() == 0 {
         return string `AMOUNT CHECK (computed by the system): no euro amount found in the document (requested ${requested}).`;
@@ -355,10 +366,6 @@ function amountCheck(string text, decimal requestedAmount, string requestText = 
     if found.some(v => v == requestedAmount) {
         return string `AMOUNT CHECK (computed by the system): the document shows ${requested} — MATCHES the requested refund.`;
     }
-    decimal[] expenses = found.filter(v => stated.indexOf(v) !is ());
-    if expenses.length() > 0 {
-        return string `AMOUNT CHECK (computed by the system): the document shows ${expenses[0].toString()} — MATCHES the expenses stated in the request (refund requested ${requested}).`;
-    }
     string shown = string:'join(", ", ...found.map(v => v.toString()));
-    return string `AMOUNT CHECK (computed by the system): the document shows ${shown} — does NOT match the requested ${requested} or the expenses stated in the request.`;
+    return string `AMOUNT CHECK (computed by the system): the document shows ${shown} — does NOT match the requested ${requested}.`;
 }

@@ -14,7 +14,8 @@ function initSchema() returns error? {
         refund_id VARCHAR(64) PRIMARY KEY,
         username VARCHAR(255) NOT NULL,
         flow VARCHAR(16) NOT NULL,
-        return_id VARCHAR(64) NOT NULL,
+        order_id VARCHAR(64) NOT NULL,
+        sku VARCHAR(64) NOT NULL,
         refund_type VARCHAR(64) NOT NULL,
         amount DECIMAL(12,2) NOT NULL,
         reason TEXT,
@@ -65,8 +66,8 @@ function listMessages(string refundId) returns RefundMessage[]|error {
 }
 
 function insertRefund(string refundId, string username, string flow, NewRefund r) returns error? {
-    _ = check refundsDb->execute(`INSERT INTO refunds (refund_id, username, flow, return_id, refund_type, amount,
-        reason, status, status_message) VALUES (${refundId}, ${username}, ${flow}, ${r.returnId}, ${r.refundType},
+    _ = check refundsDb->execute(`INSERT INTO refunds (refund_id, username, flow, order_id, sku, refund_type, amount,
+        reason, status, status_message) VALUES (${refundId}, ${username}, ${flow}, ${r.orderId}, ${r.sku}, ${r.refundType},
         ${r.amount}, ${r.reason}, ${SUBMITTED}, 'Refund requested')`);
     _ = check refundsDb->execute(`INSERT INTO refund_events (refund_id, status, message, actor)
         VALUES (${refundId}, ${SUBMITTED}, 'Refund requested', ${username})`);
@@ -89,7 +90,8 @@ function insertDocument(string refundId, DocumentSubmission d) returns error? {
 type RefundRow record {|
     string refund_id;
     string flow;
-    string return_id;
+    string order_id;
+    string sku;
     string refund_type;
     decimal amount;
     string? reason;
@@ -100,20 +102,20 @@ type RefundRow record {|
 |};
 
 function toSummary(RefundRow r) returns RefundSummary => {
-    refundId: r.refund_id, flow: r.flow, returnId: r.return_id, refundType: r.refund_type, amount: r.amount,
+    refundId: r.refund_id, flow: r.flow, orderId: r.order_id, sku: r.sku, refundType: r.refund_type, amount: r.amount,
     reason: r.reason ?: "", status: r.status, statusMessage: r.status_message ?: "",
     createdAt: r.created_at, updatedAt: r.updated_at
 };
 
 function listRefunds(string username) returns RefundSummary[]|error {
-    stream<RefundRow, sql:Error?> rows = refundsDb->query(`SELECT refund_id, flow, return_id, refund_type, amount, reason, status, status_message,
+    stream<RefundRow, sql:Error?> rows = refundsDb->query(`SELECT refund_id, flow, order_id, sku, refund_type, amount, reason, status, status_message,
         DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at, DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%sZ') AS updated_at
         FROM refunds WHERE username = ${username} ORDER BY created_at DESC`);
     return from RefundRow r in rows select toSummary(r);
 }
 
 function getRefund(string refundId, string username) returns RefundDetail|error? {
-    RefundRow|sql:Error row = refundsDb->queryRow(`SELECT refund_id, flow, return_id, refund_type, amount, reason, status, status_message,
+    RefundRow|sql:Error row = refundsDb->queryRow(`SELECT refund_id, flow, order_id, sku, refund_type, amount, reason, status, status_message,
         DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at, DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%sZ') AS updated_at
         FROM refunds WHERE refund_id = ${refundId} AND username = ${username}`);
     if row is sql:NoRowsError {
@@ -138,6 +140,16 @@ function hasDocument(string refundId) returns boolean|error {
     return n > 0;
 }
 
-function refundRow(string refundId) returns record {|string username; string return_id;|}|error {
-    return refundsDb->queryRow(`SELECT username, return_id FROM refunds WHERE refund_id = ${refundId}`);
+function refundRow(string refundId) returns record {|string username; string order_id; string sku; string refund_type;|}|error {
+    return refundsDb->queryRow(`SELECT username, order_id, sku, refund_type FROM refunds WHERE refund_id = ${refundId}`);
+}
+
+// Another refund of the same item that is still open or already paid (REJECTED / EXPIRED ones don't count) —
+// the workflow's own guard against refunding one item twice. Empty string = none.
+function otherRefundOfItem(string username, string orderId, string sku, string exceptRefundId) returns string|error {
+    stream<record {|string refund_id;|}, sql:Error?> rows = refundsDb->query(`SELECT refund_id FROM refunds
+        WHERE username = ${username} AND order_id = ${orderId} AND sku = ${sku} AND refund_id <> ${exceptRefundId}
+        AND status NOT IN ('REJECTED', 'EXPIRED') ORDER BY created_at LIMIT 1`);
+    record {|string refund_id;|}[] found = check from var r in rows select r;
+    return found.length() > 0 ? found[0].refund_id : "";
 }
