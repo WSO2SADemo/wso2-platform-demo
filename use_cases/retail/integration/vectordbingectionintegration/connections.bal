@@ -11,7 +11,7 @@ final pinecone:VectorStore pineconeVectorstore = check new (string `${pineconeUR
 final pinecone:VectorStore pineconeOpenAiVectorstore = check new (string `${pineconeOpenAiProviderURL}`, string `${pineconeKey}`,
     config = {namespace: pineconeNamespace});
 final ai:VectorKnowledgeBase aiVectorknowledgebase = new (pineconeOpenAiVectorstore, openaiEmbeddingprovider);
-final ai:TextDataLoader aiTextdataloader = check new ("./resources/NordvikStudio-Retailpayer-Guide.md");
+final ai:TextDataLoader aiTextdataloader = check new ("./resources/NordvikStudio-Customer-Care-Guide.md");
 final openai:EmbeddingProvider openaiEmbeddingprovider = check new (string `${openAIKey}`, "text-embedding-3-small");
 
 // [COMMENTED-OUT] WSO2 embedding provider and its VectorKnowledgeBase

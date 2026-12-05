@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 33-load-rag-documents-into-pinecone.sh
 #
-# Loads the retail RAG document (Nordvik Studio Retailpayer Guide) into Pinecone, in the namespace
+# Loads the retail RAG document (Nordvik Studio Customer Care Guide) into Pinecone, in the namespace
 # `retail` of the shared index (credentials.json pinecone.url). Every pack uses the same index with its
 # own namespace (insurance = the default namespace ""), so the agents' getRetailInfoFromVectorDB never
 # retrieves another industry's text. The namespace must match `pineconeNamespace` in
@@ -12,7 +12,7 @@
 #
 #   1. describe_index_stats → vectors already in the namespace? skip (unless --force)
 #   2. --force: delete all vectors in the namespace first (other namespaces are untouched)
-#   3. bal run with enableIngestion=true → embeds resources/NordvikStudio-Retailpayer-Guide.md
+#   3. bal run with enableIngestion=true → embeds resources/NordvikStudio-Customer-Care-Guide.md
 #      (OpenAI text-embedding-3-small, 1536 dims — the index must be 1536/cosine)
 #   4. waits until the namespace shows vectors
 #
@@ -68,7 +68,7 @@ if [[ "$COUNT" -gt 0 ]]; then
   ok "namespace emptied"
 fi
 
-log "Step 3: embedding resources/NordvikStudio-Retailpayer-Guide.md (bal run)"
+log "Step 3: embedding resources/NordvikStudio-Customer-Care-Guide.md (bal run)"
 # The package also starts its /retailGuidanceRAG HTTP service, so after a SUCCESSFUL upload the program
 # keeps running (on an error main() fails and it exits). Run it in the background and stop it once the log
 # says done.
