@@ -33,10 +33,10 @@ const usd = (v) => `$${v.toFixed(6)}`;
 // Four distinct long-answer prompts (~$0.0005 each), picked by hand. Resending the SAME one within
 // 60 s is a semantic-cache hit on this proxy: fast, $0, never counted against the budget.
 const PRESETS = [
-  { label: '🏠 Home-office deduction guide', prompt: 'Write a detailed, step-by-step guide for an employee who works from home: which home-office costs count, how to work out the share of rent and energy, equipment and internet, what happens if the employer reimburses part of it, which receipts to keep, and common mistakes.' },
-  { label: '👪 Family deductions guide', prompt: 'Write a detailed guide to the deductions a family with two young children can claim: childcare, education, medical expenses and pension contributions, with rates, caps and a worked yearly example.' },
-  { label: '🧮 Reading a retail assessment', prompt: 'Write a detailed explanation of every line on an income retail assessment: gross income, the retail bands, deductions, retail due, retail withheld and paid, the balance, due date and what to do if you disagree, with a worked example.' },
-  { label: '📅 Year-end retail checklist', prompt: 'Write a detailed year-end checklist for a self-employed person: records to keep, deductions to check, estimated payments, filing and payment deadlines, penalties for late filing and how a payment plan works.' },
+  { label: '🧥 Capsule wardrobe guide', prompt: 'Write a detailed, step-by-step guide to building a Scandinavian capsule wardrobe of 20 pieces for autumn and winter: which basics to buy, colours that combine, fabrics that last, how many tops, trousers, knits and coats, and common mistakes.' },
+  { label: '🧶 Fabric care guide', prompt: 'Write a detailed care guide for wool, merino, denim, organic cotton, linen and leather: washing temperatures, drying, ironing, storage, removing stains and pilling, with a worked weekly routine.' },
+  { label: '📏 Size and fit guide', prompt: 'Write a detailed explanation of how to measure yourself for clothes and shoes: chest, waist, hips, inside leg and foot length, how sizes differ between brands and countries, and how to choose between two sizes, with a worked example.' },
+  { label: '♻️ Sustainable shopping checklist', prompt: 'Write a detailed checklist for shopping clothes more sustainably: materials to prefer, certifications, cost per wear, repairing, second hand, garment collecting and recycling, and how to read a care label.' },
 ];
 
 // A cache hit's body carries the ORIGINAL call's usage, and the gateway's x-cache-status header does

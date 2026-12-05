@@ -11,8 +11,8 @@ const MAX_BYTES = 500;
 
 const PRESETS = [
   { label: '🚫 Too Short (<20 bytes)', prompt: 'Hi' },
-  { label: '✅ Valid Length', prompt: 'I forgot €2,000 of medical expenses on my 2025 return TR-2025-1001. How do I add them and request a refund?' },
-  { label: '🚫 Too Long (>500 bytes)', prompt: 'I am writing about my 2025 income retail return TR-2025-1001, which I filed in April claiming only my private pension contributions. I have since realised that I also paid about 2,000 euros of dentist and physiotherapy bills that my insurer did not reimburse, and that I worked from home three days a week in a spare room set up as an office, with roughly 8,000 euros of costs that my employer did not pay. I also think one of my instalments was taken twice, because my bank statement shows the same 180 euro debit in the same week. Could you please check all three, tell me how much retail I could get back, explain which documents you need from me, such as the receipts or the bank statement, and let me know how long the refunds will take to arrive? I would really appreciate a quick answer.' },
+  { label: '✅ Valid Length', prompt: 'The wool coat from my order NV-1057 arrived with a torn seam. How do I return it and get my €249 back?' },
+  { label: '🚫 Too Long (>500 bytes)', prompt: 'I am writing about my online order NV-1057, which arrived last week. The camel Wool Blend Coat has a torn seam on the left shoulder, about six centimetres long, and one of the buttons was loose in the bag. I also ordered a pair of Slim Jeans in size 32 that turned out to be too small, and a Merino Scarf that is a slightly different grey than the picture on the website. Could you please tell me how to return all three, whether SwiftParcel will collect them in one pickup, which documents or photos you need from me, and how long the refunds will take to reach my card? I would really appreciate a quick answer.' },
 ];
 
 function byteLength(str) { return new TextEncoder().encode(str).length; }

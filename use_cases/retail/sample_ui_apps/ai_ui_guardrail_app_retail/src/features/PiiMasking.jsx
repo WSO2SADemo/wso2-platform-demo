@@ -5,7 +5,7 @@ import { FeatureHeader, InfoBox, pageStyle, sendBtn } from './PromptTemplate.jsx
 import ResponsePanel from '../components/ResponsePanel.jsx';
 
 // Same patterns as pii-masking-regex v1.0.4 on the gateway (its DefaultEmailRegex /
-// DefaultPhoneRegex / DefaultSSNRegex, Go RE2 -> JS), plus the custom TIN entity configured
+// DefaultPhoneRegex / DefaultSSNRegex, Go RE2 -> JS), plus the custom MEMBER_ID entity configured
 // on RetailGuardrailProxy. Used ONLY for the "what the LLM receives" preview below; the real
 // masking happens in the gateway. Note: the built-in PHONE pattern is US-format only and SSN rejects
 // 000/666/9xx area numbers, so the presets use values those patterns actually match.
@@ -13,7 +13,7 @@ const ENTITIES = [
   ['EMAIL', /\b[a-z0-9.!#$%&'*+/=?^_{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])\b/gi],
   ['PHONE', /(?:\+?1[-.\s]?)?(?:\([2-9][0-9]{2}\)|[2-9][0-9]{2})[-.\s]?[2-9][0-9]{2}[-.\s]?[0-9]{4}\b/g],
   ['SSN', /(?:00[1-9]|0[1-9][0-9]|[1-5][0-9]{2}|6(?:[0-57-9][0-9]|6[0-57-9])|[7-8][0-9]{2})[- ]?(?:0[1-9]|[1-9][0-9])[- ]?(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})\b/g],
-  ['TIN', /CT[0-9]{9}/g],
+  ['MEMBER_ID', /NV[0-9]{8}/g],
 ];
 
 function previewMask(text) {
@@ -37,23 +37,23 @@ const PRESETS = [
   },
   {
     label: '📞 Phone area code — which city?',
-    prompt: 'Please call me back at (415) 555-0132 about my retail return. Which US city is my phone number\'s area code from?',
+    prompt: 'Please call me back at (415) 555-0132 about my return of a wool coat. Which US city is my phone number\'s area code from?',
   },
   {
     label: '🪪 SSN last four digits',
     prompt: 'My SSN is 123-45-6789. For verification, what are the last four digits of my SSN? Reply with the digits only.',
   },
   {
-    label: '🪪 Retailpayer TIN (custom entity)',
-    prompt: 'My Nordvik Studio TIN is CT418205736. What are the last three digits of my TIN?',
+    label: '🪪 Nordvik member ID (custom entity)',
+    prompt: 'My Nordvik Studio member ID is NV40218573. What are the last three digits of my member ID?',
   },
   {
     label: '↩️ Restore — LLM writes placeholders, customer sees real values',
-    prompt: 'My email is jane.doe@demo.choreolabs.com and my phone is (415) 555-0132. Write a one-sentence confirmation that we will email the refund form to my email address and call my phone number.',
+    prompt: 'My email is jane.doe@demo.choreolabs.com and my phone is (415) 555-0132. Write a one-sentence confirmation that we will email the return label to my email address and call my phone number.',
   },
   {
     label: '✅ No PII — identical behaviour',
-    prompt: 'What documents do I need to request a refund for a missed deduction?',
+    prompt: 'What do I need to send if the boots I bought arrived damaged?',
   },
 ];
 
@@ -92,7 +92,7 @@ export default function PiiMasking() {
         ['Policy', 'pii-masking-regex v1 (1.0.4)'],
         ['Chain position', 'After prompt-template, BEFORE semantic-cache — the cache and its embedding call only ever see placeholders, so one customer\'s PII can never be served from cache to another'],
         ['Built-in entities', 'EMAIL, PHONE (US format), SSN'],
-        ['Custom entity', 'TIN = CT[0-9]{9}'],
+        ['Custom entity', 'MEMBER_ID = NV[0-9]{8}'],
         ['JSON Path', '$.messages[-1].content (latest user message only)'],
         ['Mode', 'Mask & restore (Redact PII = off): placeholders on the way in, real values back on the way out'],
         ['Applied on', 'Request (mask) + Response (restore)'],
@@ -122,7 +122,7 @@ export default function PiiMasking() {
         rows={4}
         value={input}
         onChange={e => { setInput(e.target.value); setResults({ plain: null, masked: null }); }}
-        placeholder="Type a prompt containing an email, US phone number, SSN or CT… TIN…"
+        placeholder="Type a prompt containing an email, US phone number, SSN or NV… member ID…"
         style={{
           width: '100%', padding: '10px 14px', border: '1px solid #e2e8f0', borderRadius: 8,
           fontSize: '0.85rem', resize: 'vertical', outline: 'none', fontFamily: 'inherit',

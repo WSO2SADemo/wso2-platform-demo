@@ -13,13 +13,13 @@ const COMPRESSION_URL = aiGwLabUrl('compression');
 const INPUT_USD_PER_TOKEN = 0.15 / 1e6;   // gpt-4o-mini, gateway pricing table
 const usd = (v) => `$${v.toFixed(7)}`;
 
-const GUIDE_DOC = 'Nordvik Studio Retailpayer Guide, section 8 (Refunds). A refund is always for one return and can never be more than the retail paid for that year, and only one refund request per return can be pending at a time. A refund can be requested once the return is assessed or amended. Refunds of 500 euros or less are approved and paid automatically, without a human review and without supporting documents, normally within minutes. Refunds above 500 euros are reviewed by a Retail Officer, who may approve, reject or ask for a supporting document: the receipts or invoices for a missed deduction, proof of payment for an overpayment, or a bank statement for a payment taken twice. After approval, Store Finance releases the payment. If a requested document is not sent in time, or the payment is not released in time, the request expires and a new one can be submitted.';
-const DOC_QUESTION = 'Question: I forgot a deduction worth 640 euros and I have not found the receipts yet; will my refund be paid automatically?';
+const GUIDE_DOC = 'Nordvik Studio Customer Care Guide, section 7 (Refunds). A return is always for one item of one of your own orders; the order number is the receipt, and the amount can never be more than the price paid for that item. Each item can be returned once. There is no return period in days. Refunds of 100 euros or less are approved and paid automatically to the original payment, without a human review and without documents, normally within minutes. Refunds above 100 euros are reviewed by a Returns Agent, who may approve, reject or ask for a document: a photo of the damage for a damaged item, the packing slip for a wrong item, or a photo of the item when it is not as described. After approval, Store Finance releases the payment. If a requested document is not sent in time, or the payment is not released in time, the request expires and a new one can be submitted.';
+const DOC_QUESTION = 'Question: my 129 euro rain jacket leaks at the seams and I threw the packing slip away; will my refund be paid automatically?';
 
 const PRESETS = [
   {
-    label: '🧾 Long retail question (whole prompt compressed)',
-    prompt: "When I filed my 2025 return in April I only claimed my private pension contributions, but I have since realised that I also paid about 2,000 euros of dentist and physiotherapy bills that my insurer did not reimburse, and that I worked from home three days a week all year in a spare room that I set up as an office with a new desk, a chair, a monitor and a faster internet connection, roughly 8,000 euros of costs in total. My employer did not pay for any of it. On top of that my bank statement shows the same 180 euro instalment taken twice in February. Could you please explain how much retail I could get back for the medical expenses and for the home office, whether the double payment is a separate refund, which documents I should prepare, such as the receipts or the bank statement, and how long each refund usually takes to arrive?",
+    label: '🧾 Long customer question (whole prompt compressed)',
+    prompt: "When my online order NV-1057 arrived last week I was really looking forward to the camel Wool Blend Coat, but when I unpacked it I found a torn seam of about six centimetres on the left shoulder, and one of the horn buttons was loose in the bag. In the same order I also bought a pair of Slim Jeans in size 32 which are too tight around the waist, and a Merino Scarf whose grey is a lot darker than on the product photo. I paid with my credit card. Could you please explain how I return all three items, whether SwiftParcel Logistics can collect them in one pickup, whether I need to send photos or the packing slip, which of the refunds would be paid automatically and which would be reviewed, and how long each refund usually takes to arrive?",
   },
   {
     label: '📄 Guide section + question (whole prompt compressed)',
@@ -31,7 +31,7 @@ const PRESETS = [
   },
   {
     label: '✅ Short question (≤ ~50 tokens, passed through untouched)',
-    prompt: 'What is a TIN?',
+    prompt: 'What is a member ID?',
   },
 ];
 

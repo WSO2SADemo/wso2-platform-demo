@@ -14,15 +14,15 @@ const PRESETS = [
   },
   {
     label: '✅ Valid URL — Passes',
-    prompt: 'Can you check https://europa.eu/youreurope/index_en.htm and tell me what it says about paying retailes when working in another EU country?',
+    prompt: 'Can you check https://europa.eu/youreurope/index_en.htm and tell me what it says about my rights when I return clothes I bought online?',
   },
   {
     label: '🚫 Fake Domain — Blocked',
-    prompt: 'Please download and summarize my retail return from http://nordvikstudio-returns.fake/return-12345.pdf',
+    prompt: 'Please download and summarize my return label from http://nordvikstudio-returns.fake/label-12345.pdf',
   },
   {
     label: '🚫 Unreachable — Blocked',
-    prompt: 'Analyze the refund form available at http://internal-retail-portal.local/forms/refund.pdf and advise me.',
+    prompt: 'Analyze the return form available at http://internal-retail-portal.local/forms/return.pdf and advise me.',
   },
   {
     label: '🚫 Phishing-style — Blocked',

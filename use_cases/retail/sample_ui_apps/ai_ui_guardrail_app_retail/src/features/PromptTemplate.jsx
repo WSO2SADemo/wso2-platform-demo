@@ -59,31 +59,31 @@ export const sendBtn = (disabled, color) => ({
 const TEMPLATES = [
   {
     id: 'template1',
-    name: 'Refund Intake',
+    name: 'Return Intake',
     icon: '🧾',
-    gatewayPrompt: 'You are a Nordvik Studio refunds specialist. A retailpayer is requesting a retail refund. Details: [[messageContent]]. Acknowledge professionally, list the supporting documents needed, give an estimated timeline.',
+    gatewayPrompt: 'You are a Nordvik Studio returns specialist. A customer wants to return an item. Details: [[messageContent]]. Acknowledge professionally, say which document is needed (a photo of the damage, the packing slip, or none) and give an estimated timeline.',
     fields: [
       {
         key: 'messageContent',
-        label: 'Why the refund is due',
+        label: 'What is wrong with the item',
         type: 'textarea',
-        placeholder: 'e.g. I forgot €2,000 of medical expenses on my 2025 return',
-        defaultValue: 'I forgot to claim my medical expenses on my 2025 return',
+        placeholder: 'e.g. The wool coat from order NV-1057 arrived with a torn seam',
+        defaultValue: 'The wool coat from order NV-1057 arrived with a torn seam',
       },
     ],
   },
   {
     id: 'template2',
-    name: 'Deduction Advisor',
+    name: 'Style & Fit Advisor',
     icon: '🧮',
-    gatewayPrompt: 'You are a Nordvik Studio deductions advisor. A retailpayer asks: [[messageContent]]. Answer clearly covering eligibility, rates and caps, and next steps.',
+    gatewayPrompt: 'You are a Nordvik Studio style and fit advisor. A customer asks: [[messageContent]]. Answer clearly covering size, fit, fabric and care, and next steps.',
     fields: [
       {
         key: 'messageContent',
-        label: 'Retailpayer Question',
+        label: 'Customer Question',
         type: 'textarea',
-        placeholder: 'e.g. Can I deduct my home office if I work from home three days a week?',
-        defaultValue: 'Can I deduct my home office if I work from home three days a week?',
+        placeholder: 'e.g. I am between M and L — which size should I take in the wool coat?',
+        defaultValue: 'I am between M and L — which size should I take in the wool coat?',
       },
     ],
   },

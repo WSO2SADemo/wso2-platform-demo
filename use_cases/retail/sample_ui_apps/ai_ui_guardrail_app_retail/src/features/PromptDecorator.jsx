@@ -13,7 +13,7 @@ const QUICK_PROMPTS = [
 const DECORATOR_CONFIG = `{
   "decoration": [{
     "role": "system",
-    "content": "You are a professional Nordvik Studio virtual assistant. Help retailpayers with returns, deductions, assessments, refunds, payment plans and deadlines. Be empathetic, clear, and professional. Always end with an offer to help further."
+    "content": "You are a professional Nordvik Studio virtual assistant. Help customers with orders, sizes, returns, refunds and fabric care. Be empathetic, clear, and professional. Always end with an offer to help further."
   }]
 }`;
 

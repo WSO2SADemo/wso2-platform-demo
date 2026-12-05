@@ -8,19 +8,19 @@ const MODELS = ['mistral-small-latest', 'mistral-medium', 'open-mistral-7b'];
 
 const PAIRS = [
   {
-    label: 'Missed Deduction',
-    first:   'template://template1?messageContent=I+forgot+to+claim+my+medical+expenses',
-    similar: 'template://template1?messageContent=I+did+not+include+my+medical+costs+on+my+return',
+    label: 'Damaged Item',
+    first:   'template://template1?messageContent=My+coat+arrived+with+a+torn+seam',
+    similar: 'template://template1?messageContent=The+seam+of+my+new+coat+is+ripped',
   },
   {
-    label: 'Double Payment',
-    first:   'template://template1?messageContent=My+retail+payment+was+taken+twice',
-    similar: 'template://template1?messageContent=My+bank+took+the+same+retail+instalment+two+times',
+    label: 'Wrong Item',
+    first:   'template://template1?messageContent=I+received+the+wrong+colour',
+    similar: 'template://template1?messageContent=The+t-shirt+you+sent+is+not+the+colour+I+ordered',
   },
   {
-    label: 'Deduction Advice',
-    first:   'template://template2?messageContent=Can+I+deduct+my+home+office+costs?',
-    similar: 'template://template2?messageContent=Are+home+office+expenses+deductible?',
+    label: 'Fit Advice',
+    first:   'template://template2?messageContent=Which+size+should+I+take+in+the+wool+coat?',
+    similar: 'template://template2?messageContent=What+size+wool+coat+should+I+order?',
   },
 ];
 

@@ -12,12 +12,12 @@ import { FeatureHeader, InfoBox, pageStyle, sendBtn } from './PromptTemplate.jsx
 // one that bites — 3 sends succeed and the 4th within the minute gets 429 (the 100 prompt-token/min
 // limit would only trip around the 6th).
 const PROMPTS = [
-  'How do I amend my 2025 retail return?',
-  'What documents do I need for a retail refund?',
-  'Can you explain the income retail bands?',
-  'Help me understand the balance on my assessment',
-  'How does the home-office deduction work?',
-  'When is the deadline for my 2026 retail return?',
+  'How do I return a jacket I bought online?',
+  'What do I need to send for a damaged item?',
+  'Which size should I take in the slim jeans?',
+  'How do I wash a wool coat?',
+  'Is the linen shirt available in white, size M?',
+  'When is a refund paid automatically?',
 ];
 
 // ≈ 1 token per 4 characters — a common rough heuristic, not a real tokenizer.

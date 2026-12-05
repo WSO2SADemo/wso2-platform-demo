@@ -18,9 +18,9 @@ const TARGETS = [
 const TOTAL_WEIGHT = TARGETS.reduce((s, t) => s + t.weight, 0);
 
 const PRESETS = [
-  'In two sentences, what is a retail assessment?',
-  'In two sentences, how do I set up a Nordvik Studio payment plan?',
-  'In two sentences, what is a retail deduction?',
+  'In two sentences, how should I care for a linen shirt?',
+  'In two sentences, how do I return a Nordvik Studio order?',
+  'In two sentences, what is organic cotton?',
 ];
 
 const color = '#7c3aed';

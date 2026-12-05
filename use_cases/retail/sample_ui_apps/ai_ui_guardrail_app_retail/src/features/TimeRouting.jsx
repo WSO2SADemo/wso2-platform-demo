@@ -36,7 +36,7 @@ function activeWindow({ day, minutes }) {
 }
 
 const PRESETS = [
-  'In two sentences, what does a Nordvik Studio payment plan cost me?',
+  'In two sentences, how do Nordvik Studio returns work?',
   'In two sentences, how do I request a replacement retail card?',
 ];
 
