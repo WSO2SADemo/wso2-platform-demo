@@ -16,8 +16,8 @@ export default function EmployeeDashboard({ curitySession }) {
   const curityUser = isCurity ? (decodeJwt(curitySession.idToken) || {}) : null;
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [retailpayers, setRetailpayers] = useState([]);
-  const [refunds, setRefunds] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [returns, setReturns] = useState([]);
   const [listError, setListError] = useState("");
 
   const [hasPrivilegedAccess, setHasPrivilegedAccess] = useState(false);
@@ -29,10 +29,10 @@ export default function EmployeeDashboard({ curitySession }) {
   const [agentToken, setAgentToken] = useState(null);
   const [username, setUsername] = useState(null);
 
-  // Modal state for a status update: { kind: 'assessment' | 'refund', id, label, owner, status }
+  // Modal state for a return status update: { id, label, owner, status, item, amount }
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [updateTarget, setUpdateTarget] = useState(null);
-  const [newStatus, setNewStatus] = useState("ACTIVE");
+  const [newStatus, setNewStatus] = useState("PENDING");
 
   // Result modal (success or error)
   const [showResultModal, setShowResultModal] = useState(false);
@@ -56,12 +56,9 @@ export default function EmployeeDashboard({ curitySession }) {
   const formatCurrency = (amount) =>
     new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(amount);
 
-  // Statuses the mock backend accepts (mock_retail_backend/logic.bal ASSESSMENT_STATUSES / REFUND_STATUSES)
-  const STATUSES = {
-    assessment: ['OPEN', 'OVERDUE', 'PAYMENT_PLAN', 'DISPUTED', 'REFUND_DUE', 'SETTLED'],
-    refund: ['PENDING', 'APPROVED', 'REJECTED', 'PAID'],
-  };
-  const UPDATE_PATH = { assessment: 'assessment/update', refund: 'refund/update' };
+  // Return statuses the mock backend accepts (mock_retail_backend/logic.bal updateReturn)
+  const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'REFUNDED'];
+  const REASONS = { DAMAGED: 'Damaged', WRONG_ITEM: 'Wrong item', NOT_AS_DESCRIBED: 'Not as described', CHANGED_MIND: 'Changed mind' };
 
   // --- 1. AUTH & PERMISSION LOGIC ---
   useEffect(() => {
@@ -113,75 +110,54 @@ export default function EmployeeDashboard({ curitySession }) {
     })();
   }, [getAccessToken, isSignedIn, isLoading, getDecodedIdToken, isCurity, curitySession?.accessToken]);
 
-  // Curity mode calls DemoRetailInternalAPI and lets the GATEWAY decide (the
-  // retailpayer list is always requested, whatever the token's scopes), so a user
+  // Curity mode calls the Curity-protected internal API and lets the GATEWAY decide (the
+  // order list is always requested, whatever the token's scopes), so a user
   // without list_returns sees the gateway's rejection rather than a portal-side block.
   const apiBase = isCurity ? config.curity.apiBase : config.agentApiBase;
   const tokenScopes = () => (parseJwt(accessToken)?.scope || "").split(" ").filter(Boolean);
 
-  // --- 2. API CALL: Fetch retailpayers (every retailpayer with their returns and assessments) ---
-  useEffect(() => {
-    if (!accessToken || (!isCurity && !hasOrdinaryAccess)) return;
-
-    const fetchRetailpayers = async () => {
-      try {
-        setListError("");
-        const response = await fetch(`${apiBase}/retail/agent/retailpayers`, {
-          method: 'GET',
-          headers: { 'accept': '*/*', 'Authorization': `Bearer ${accessToken}` }
-        });
-
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        setRetailpayers(await response.json());
-      } catch (error) {
-        console.error("Failed to fetch retailpayers:", error);
-        // A gateway rejection (401/403) carries no CORS headers, so the browser
-        // hides it and fetch throws a TypeError; an HTTP error surfaces as "HTTP nnn".
-        setListError(error.message?.startsWith("HTTP")
-          ? `The gateway returned ${error.message.replace("HTTP ", "")}.`
-          : "The gateway rejected the request (the browser hides the status of a rejection, see the gateway log; JWT Auth answers 401).");
-      }
-    };
-    fetchRetailpayers();
-  }, [accessToken, hasOrdinaryAccess, isCurity, apiBase]);
-
-  // --- 2b. API CALL: Fetch refund requests (all statuses, PENDING first — see
-  // allRefunds in mock_retail_backend/logic.bal). Polled every 5s so requests
-  // created by the retailpayer assistant show up without a manual refresh.
-  // Not in Curity mode: DemoRetailInternalAPI is only the retailpayer/assessment part. ---
-  const fetchRefunds = async () => {
+  // --- 2. API CALLS: every customer's orders, and every return (PENDING first — allReturns in
+  // mock_retail_backend/logic.bal). Polled every 5s so returns started by the customer
+  // assistant show up without a manual refresh. ---
+  const fetchAll = async () => {
+    const get = (path) => fetch(`${apiBase}/retail/agent/${path}`, {
+      method: 'GET', headers: { 'accept': '*/*', 'Authorization': `Bearer ${accessToken}` }
+    });
     try {
-      const response = await fetch(`${config.agentApiBase}/retail/agent/refunds`, {
-        method: 'GET',
-        headers: { 'accept': '*/*', 'Authorization': `Bearer ${accessToken}` }
-      });
-      if (!response.ok) throw new Error(`API Error: ${response.status}`);
-      setRefunds(await response.json());
+      setListError("");
+      const [o, r] = await Promise.all([get('orders'), get('returns')]);
+      if (!o.ok) throw new Error(`HTTP ${o.status}`);
+      setMembers(await o.json());
+      if (r.ok) setReturns(await r.json());
     } catch (error) {
-      console.error("Failed to fetch refunds:", error);
+      console.error("Failed to fetch orders/returns:", error);
+      // A gateway rejection (401/403) carries no CORS headers, so the browser
+      // hides it and fetch throws a TypeError; an HTTP error surfaces as "HTTP nnn".
+      setListError(error.message?.startsWith("HTTP")
+        ? `The gateway returned ${error.message.replace("HTTP ", "")}.`
+        : "The gateway rejected the request (the browser hides the status of a rejection, see the gateway log; JWT Auth answers 401).");
     }
   };
   useEffect(() => {
-    if (!accessToken || !hasOrdinaryAccess || isCurity) return;
-    fetchRefunds();
-    const intervalId = setInterval(fetchRefunds, 5000);
+    if (!accessToken || (!isCurity && !hasOrdinaryAccess)) return;
+    fetchAll();
+    const intervalId = setInterval(fetchAll, 5000);
     return () => clearInterval(intervalId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken, hasOrdinaryAccess, isCurity]);
+  }, [accessToken, hasOrdinaryAccess, isCurity, apiBase]);
 
-  // One row per assessment (with its retailpayer)
-  const assessmentRows = retailpayers.flatMap((t) => (t.assessments || []).map((a) => ({
-    ...a, username: t.username, fullName: t.fullName, tin: t.tin, retailpayerType: t.retailpayerType,
-    retailpayerStatus: t.status, city: t.city,
-  })));
+  // One row per order item (with its customer)
+  const itemRows = members.flatMap((m) => (m.orders || []).flatMap((o) => o.items.map((i) => ({
+    ...i, orderId: o.orderId, orderDate: o.orderDate, channel: o.channel, store: o.store,
+    username: m.username, fullName: m.fullName, memberId: m.memberId, city: m.city,
+  }))));
 
-  // --- 3. STATUS UPDATE LOGIC (assessments and refunds — both need update_return) ---
-  const initiateUpdate = (kind, row) => {
+  // --- 3. STATUS UPDATE LOGIC (returns — needs update_return, i.e. Store Finance) ---
+  const initiateUpdate = (row) => {
     setResultTitle("");
     setResultDetail("");
-    setUpdateTarget(kind === 'assessment'
-      ? { kind, id: row.assessmentId, label: `Assessment ${row.assessmentId}`, owner: row.fullName, status: row.status }
-      : { kind, id: row.refundId, label: `Refund ${row.refundId}`, owner: row.fullName, status: row.status });
+    setUpdateTarget({ id: row.returnId, label: `Return ${row.returnId}`, owner: row.fullName, status: row.status,
+      item: row.itemName, amount: row.amountEur });
     setNewStatus(row.status);
     setShowUpdateModal(true);
   };
@@ -189,10 +165,10 @@ export default function EmployeeDashboard({ curitySession }) {
   const confirmUpdate = async () => {
     if (!updateTarget) return;
     const t = updateTarget;
-    const body = t.kind === 'assessment' ? { assessmentId: t.id, status: newStatus } : { refundId: t.id, status: newStatus };
+    const body = { returnId: t.id, status: newStatus };
 
     try {
-      const response = await fetch(`${t.kind === 'assessment' ? apiBase : config.agentApiBase}/retail/agent/${UPDATE_PATH[t.kind]}`, {
+      const response = await fetch(`${apiBase}/retail/agent/return/update`, {
         method: 'POST',
         headers: {
           'accept': '*/*',
@@ -206,13 +182,8 @@ export default function EmployeeDashboard({ curitySession }) {
       setShowUpdateModal(false);
 
       if (response.ok) {
-        if (t.kind === 'assessment') {
-          setRetailpayers(retailpayers.map((tp) => ({
-            ...tp, assessments: (tp.assessments || []).map((a) => (a.assessmentId === t.id ? { ...a, status: newStatus } : a)),
-          })));
-        } else {
-          setRefunds(refunds.map((r) => (r.refundId === t.id ? { ...r, status: newStatus } : r)));
-        }
+        setReturns(returns.map((r) => (r.returnId === t.id ? { ...r, status: newStatus } : r)));
+        fetchAll();
         setResultIsError(false);
         setResultMessage(result.message || `${t.label} updated to ${newStatus}.`);
       } else {
@@ -239,8 +210,8 @@ export default function EmployeeDashboard({ curitySession }) {
         setResultDetail(`Token scopes [${tokenScopes().join(", ")}]. Rejected by a gateway policy (JWT Auth or OPA); see the gateway log or docker logs opa for the decision.`);
       } else if (!hasPrivilegedAccess) {
         const granted = (parseJwt(accessToken)?.scope || "").split(" ").filter(Boolean);
-        setResultTitle("Access denied, login as manager");
-        setResultMessage(`Updating a ${t.kind} status requires the supervisor (manager) role.`);
+        setResultTitle("Access denied, login as Store Finance");
+        setResultMessage("Updating a return status requires the Store Finance (manager) role.");
         setResultDetail(`Gateway: 401 Unauthorized — token scopes [${granted.join(", ")}] do not include required scope "update_return".`);
       } else {
         setResultMessage("Network error: Could not reach the gateway.");
@@ -266,7 +237,7 @@ export default function EmployeeDashboard({ curitySession }) {
           fontSize: '0.75rem', fontWeight: 600,
           color: hasPrivilegedAccess ? '#166534' : hasOrdinaryAccess ? '#075985' : '#991b1b',
         }}>
-          {hasPrivilegedAccess ? '✓ SUPERVISOR' : hasOrdinaryAccess ? '✓ AGENT' : '⚠ RESTRICTED'}
+          {hasPrivilegedAccess ? '✓ STORE FINANCE' : hasOrdinaryAccess ? '✓ RETURNS AGENT' : '⚠ RESTRICTED'}
         </div>
       )}
       <span style={{ fontSize: '0.8rem', color: '#334155', fontWeight: 600 }}>
@@ -283,16 +254,13 @@ export default function EmployeeDashboard({ curitySession }) {
   );
 
   const getStatusStyle = (status) => ({
-    SETTLED:        { background: '#dcfce7', color: '#166534' },
-    REFUND_DUE:     { background: '#dcfce7', color: '#166534' },
-    APPROVED:       { background: '#dcfce7', color: '#166534' },
-    PAID:           { background: '#dcfce7', color: '#166534' },
-    OVERDUE:        { background: '#fee2e2', color: '#991b1b' },
-    REJECTED:       { background: '#fee2e2', color: '#991b1b' },
-    DISPUTED:       { background: '#fef9c3', color: '#854d0e' },
-    PAYMENT_PLAN:   { background: '#fef9c3', color: '#854d0e' },
-    OPEN:           { background: '#f1e6e8', color: '#075985' },
-    PENDING:        { background: '#f1e6e8', color: '#075985' },
+    APPROVED:         { background: '#dcfce7', color: '#166534' },
+    REFUNDED:         { background: '#dcfce7', color: '#166534' },
+    REJECTED:         { background: '#fee2e2', color: '#991b1b' },
+    RETURN_REJECTED:  { background: '#fee2e2', color: '#991b1b' },
+    RETURN_REQUESTED: { background: '#fef9c3', color: '#854d0e' },
+    RETURNED:         { background: '#f1f5f9', color: '#475569' },
+    PENDING:          { background: '#f1e6e8', color: '#075985' },
   }[status] || { background: '#f1f5f9', color: '#475569' });
 
   return (
@@ -315,7 +283,7 @@ export default function EmployeeDashboard({ curitySession }) {
             background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: '1.05rem', boxShadow: '0 2px 6px rgba(28,28,28,0.28)',
-          }}>☀️</div>
+          }}>🛍️</div>
           <div>
             <div style={{ color: '#1c1c1c', fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
               Nordvik Studio
@@ -342,8 +310,8 @@ export default function EmployeeDashboard({ curitySession }) {
             textAlign: 'left', color: '#b81d31', fontSize: '0.85rem', fontWeight: 600,
             background: '#faf7f5',
           }}>
-            <span style={{ fontSize: '0.95rem' }}>🏛️</span>
-            Retailpayer Operations
+            <span style={{ fontSize: '0.95rem' }}>↩️</span>
+            Orders &amp; Returns
           </div>
         </div>
 
@@ -366,7 +334,7 @@ export default function EmployeeDashboard({ curitySession }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
         {/* Top bar */}
         <div style={{
-          background: 'rgba(245,250,253,0.85)', backdropFilter: 'blur(10px)',
+          background: 'rgba(250,247,245,0.85)', backdropFilter: 'blur(10px)',
           borderBottom: '1px solid #ececec',
           padding: '14px 36px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -378,7 +346,7 @@ export default function EmployeeDashboard({ curitySession }) {
               padding: '5px 14px', fontSize: '0.7rem', color: '#737373', fontWeight: 500,
             }}>
               Nordvik <span style={{ color: '#d4d4d4', margin: '0 4px' }}>/</span>
-              <span style={{ color: '#1c1c1c', fontWeight: 700 }}>Retailpayer Operations</span>
+              <span style={{ color: '#1c1c1c', fontWeight: 700 }}>Orders &amp; Returns</span>
             </div>
             <span style={{ fontSize: '0.7rem', color: '#737373' }}>
               WSO2 API Platform · Nordvik Studio Demo
@@ -402,31 +370,32 @@ export default function EmployeeDashboard({ curitySession }) {
             ) : isCurity && listError ? (
               <div style={{ textAlign: 'center', marginTop: '100px', padding: '40px', background: '#fff1f2', borderRadius: '12px', border: '1px solid #fda4af' }}>
                 <div style={{ fontSize: '3rem', marginBottom: '10px' }}>🚫</div>
-                <h2 style={{ color: '#9f1239', margin: 0 }}>Retailpayer list denied by the gateway</h2>
+                <h2 style={{ color: '#9f1239', margin: 0 }}>Order list denied by the gateway</h2>
                 <p style={{ color: '#64748b', marginTop: '10px' }}>{listError}</p>
                 <p style={{ color: '#64748b', marginTop: '6px', fontSize: '0.85rem' }}>
-                  GET /retail/agent/retailpayers requires scope <code>list_returns</code>. Token scopes: [{tokenScopes().join(", ")}]
+                  GET /retail/agent/orders requires scope <code>list_returns</code>. Token scopes: [{tokenScopes().join(", ")}]
                 </p>
               </div>
             ) : (hasOrdinaryAccess || isCurity) ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%' }}>
 
-            {/* Top half: Assessments (one row per assessment, with its retailpayer) */}
+            {/* Top half: Returns (every return, PENDING first) — Store Finance changes the status */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                 <div>
-                  <h2 style={{ margin: 0, color: '#1c1c1c' }}>Retailpayer Assessments</h2>
+                  <h2 style={{ margin: 0, color: '#1c1c1c' }}>Returns</h2>
                   <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
                     {isCurity
-                      ? <>DemoRetailInternalAPI on the Platform gateway, called with your Curity token.</>
-                      : 'Every assessment notice with its retailpayer, balance and status. Supervisors can change the status.'}
+                      ? <>The internal API on the Platform gateway, called with your Curity token.</>
+                      : <>Every return, pending ones first. Check the amount against the price paid on the order before approving.
+                        Return refunds started in the portal's Returns (Standard / Agent) tabs are decided in the ICP task inbox.</>}
                   </p>
                 </div>
                 <input
                   type="text"
-                  placeholder="🔍 Search retailpayer, email, TIN or assessment..."
+                  placeholder="🔍 Search customer, member id, order, return or item..."
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{ width: '320px' }}
+                  style={{ width: '340px' }}
                 />
               </div>
 
@@ -434,44 +403,40 @@ export default function EmployeeDashboard({ curitySession }) {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead style={{ background: '#faf7f5' }}>
                     <tr style={{ textAlign: 'left', color: '#1c1c1c', fontSize: '0.88rem' }}>
-                      <th style={{ padding: '14px 18px' }}>Assessment</th>
-                      <th style={{ padding: '14px 18px' }}>Retailpayer</th>
-                      <th style={{ padding: '14px 18px' }}>Year</th>
-                      <th style={{ padding: '14px 18px' }}>What it says</th>
-                      <th style={{ padding: '14px 18px' }}>Balance</th>
-                      <th style={{ padding: '14px 18px' }}>Due</th>
-                      <th style={{ padding: '14px 18px' }}>Status</th>
-                      <th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
+                      <th style={{ padding: '14px 18px' }}>Return</th><th style={{ padding: '14px 18px' }}>Customer</th><th style={{ padding: '14px 18px' }}>Order / item</th><th style={{ padding: '14px 18px' }}>Reason</th><th style={{ padding: '14px 18px' }}>Amount</th><th style={{ padding: '14px 18px' }}>Pickup</th><th style={{ padding: '14px 18px' }}>Status</th><th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {assessmentRows
-                      .filter((c) => [c.fullName, c.username, c.tin, c.assessmentId, c.city].some((v) => v?.toLowerCase().includes(searchTerm.toLowerCase())))
-                      .map((c) => (
-                        <tr key={c.assessmentId + c.username} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
+                    {returns
+                      .filter((r) => [r.fullName, r.username, r.memberId, r.orderId, r.returnId, r.itemName].some((v) => v?.toLowerCase().includes(searchTerm.toLowerCase())))
+                      .map((r) => (
+                        <tr key={r.returnId} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
                           <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1c1c1c', fontWeight: '600' }}>
-                            {c.assessmentId}
-                            <div style={{ fontFamily: 'inherit', color: '#64748b', fontSize: '0.72rem', fontWeight: 400 }}>{c.kind.toLowerCase()} · {c.returnId}</div>
+                            {r.returnId}
+                            <div style={{ fontFamily: 'inherit', color: '#64748b', fontSize: '0.72rem', fontWeight: 400 }}>{r.submittedDate}</div>
                           </td>
                           <td style={{ padding: '14px 18px' }}>
-                            <div style={{ fontWeight: 600 }}>{c.fullName}{c.retailpayerStatus === 'UNDER_AUDIT' && <span title="Under audit" style={{ marginLeft: 6 }}>🔎</span>}</div>
-                            <div style={{ color: '#64748b', fontSize: '0.78rem' }}><span style={{ fontFamily: 'monospace' }}>{c.tin}</span> · {c.username}{c.retailpayerType === 'BUSINESS' ? ' · business' : ''}</div>
+                            <div style={{ fontWeight: 600 }}>{r.fullName}</div>
+                            <div style={{ color: '#64748b', fontSize: '0.78rem' }}><span style={{ fontFamily: 'monospace' }}>{r.memberId}</span> · {r.username}</div>
                           </td>
-                          <td style={{ padding: '14px 18px' }}>{c.retailYear}</td>
-                          <td style={{ padding: '14px 18px', color: '#64748b', fontSize: '0.8rem', maxWidth: 320 }}>{c.description}</td>
-                          <td style={{ padding: '14px 18px', fontWeight: 'bold', color: c.balanceEur > 0 ? '#991b1b' : c.balanceEur < 0 ? '#166534' : '#334155' }}>
-                            {c.balanceEur > 0 ? formatCurrency(c.balanceEur) : c.balanceEur < 0 ? `${formatCurrency(-c.balanceEur)} back` : '—'}
+                          <td style={{ padding: '14px 18px' }}>
+                            <span style={{ fontFamily: 'monospace' }}>{r.orderId}</span>
+                            <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{r.itemName}</div>
                           </td>
-                          <td style={{ padding: '14px 18px', color: '#64748b' }}>{c.dueDate}</td>
+                          <td style={{ padding: '14px 18px', color: '#64748b', fontSize: '0.8rem', maxWidth: 280 }}>
+                            <strong>{REASONS[r.reason] || r.reason}</strong><div>{r.description}</div>
+                          </td>
+                          <td style={{ padding: '14px 18px', fontWeight: 'bold' }}>{formatCurrency(r.amountEur)}</td>
+                          <td style={{ padding: '14px 18px', color: '#64748b', fontSize: '0.8rem' }}>{r.pickupBy}</td>
                           <td style={{ padding: '14px 18px' }}>
                             <span style={{
                               padding: '4px 12px', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 'bold', whiteSpace: 'nowrap',
-                              ...getStatusStyle(c.status)
-                            }}>{c.status}</span>
+                              ...getStatusStyle(r.status)
+                            }}>{r.status}</span>
                           </td>
                           <td style={{ padding: '14px 18px', textAlign: 'right' }}>
                             <button
-                              onClick={() => initiateUpdate('assessment', c)}
+                              onClick={() => initiateUpdate(r)}
                               style={{
                                 background: '#1c1c1c', color: 'white', border: 'none',
                                 padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem'
@@ -484,21 +449,18 @@ export default function EmployeeDashboard({ curitySession }) {
                       ))}
                   </tbody>
                 </table>
-                {assessmentRows.length === 0 && (
-                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No assessments found.</div>
+                {returns.length === 0 && (
+                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No returns found.</div>
                 )}
               </div>
             </div>
 
-            {/* Bottom half: Refund requests (allRefunds — every request, PENDING sorted first).
-                Hidden in Curity mode: DemoRetailInternalAPI is only the retailpayer/assessment part. */}
-            {!isCurity && (
+            {/* Bottom half: every customer's order items (read-only — the receipts) */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <div style={{ marginBottom: '16px' }}>
-                <h2 style={{ margin: 0, color: '#1c1c1c' }}>Refund Requests</h2>
+                <h2 style={{ margin: 0, color: '#1c1c1c' }}>Customer Orders</h2>
                 <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
-                  Retail refund requests from all retailpayers — pending ones first. Check the amount against what the return
-                  says is owed back (and refunds already approved or paid on it) before approving.
+                  Every order line with the price paid and its return status — the receipts returns are checked against.
                 </p>
               </div>
 
@@ -506,55 +468,42 @@ export default function EmployeeDashboard({ curitySession }) {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead style={{ background: '#faf7f5' }}>
                     <tr style={{ textAlign: 'left', color: '#1c1c1c', fontSize: '0.88rem' }}>
-                      <th style={{ padding: '14px 18px' }}>Refund</th>
-                      <th style={{ padding: '14px 18px' }}>Retailpayer</th>
-                      <th style={{ padding: '14px 18px' }}>Return</th>
-                      <th style={{ padding: '14px 18px' }}>Amount</th>
-                      <th style={{ padding: '14px 18px' }}>Reason</th>
-                      <th style={{ padding: '14px 18px' }}>Submitted</th>
-                      <th style={{ padding: '14px 18px' }}>Status</th>
-                      <th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
+                      <th style={{ padding: '14px 18px' }}>Order</th><th style={{ padding: '14px 18px' }}>Customer</th><th style={{ padding: '14px 18px' }}>Item</th><th style={{ padding: '14px 18px' }}>Size</th><th style={{ padding: '14px 18px' }}>Price paid</th><th style={{ padding: '14px 18px' }}>Where</th><th style={{ padding: '14px 18px' }}>Return status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {refunds.map((r) => (
-                      <tr key={r.refundId} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
-                        <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1c1c1c', fontWeight: '600' }}>{r.refundId}</td>
-                        <td style={{ padding: '14px 18px' }}>
-                          <div style={{ fontWeight: 600 }}>{r.fullName}</div>
-                          <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{r.username}</div>
-                        </td>
-                        <td style={{ padding: '14px 18px', fontFamily: 'monospace' }}>{r.returnId}<div style={{ fontFamily: 'inherit', color: '#64748b', fontSize: '0.72rem' }}>{r.retailYear}</div></td>
-                        <td style={{ padding: '14px 18px', fontWeight: 'bold' }}>{formatCurrency(r.amountEur)}</td>
-                        <td style={{ padding: '14px 18px', color: '#64748b' }}>{r.reason}</td>
-                        <td style={{ padding: '14px 18px', color: '#64748b' }}>{r.submittedDate}</td>
-                        <td style={{ padding: '14px 18px' }}>
-                          <span style={{
-                            padding: '4px 12px', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 'bold',
-                            ...getStatusStyle(r.status)
-                          }}>{r.status}</span>
-                        </td>
-                        <td style={{ padding: '14px 18px', textAlign: 'right' }}>
-                          <button
-                            onClick={() => initiateUpdate('refund', r)}
-                            style={{
-                              background: '#1c1c1c', color: 'white', border: 'none',
-                              padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem'
-                            }}
-                          >
-                            Update
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {itemRows
+                      .filter((c) => [c.fullName, c.username, c.memberId, c.orderId, c.name, c.city].some((v) => v?.toLowerCase().includes(searchTerm.toLowerCase())))
+                      .map((c) => (
+                        <tr key={c.orderId + c.sku} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
+                          <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1c1c1c', fontWeight: '600' }}>
+                            {c.orderId}
+                            <div style={{ fontFamily: 'inherit', color: '#64748b', fontSize: '0.72rem', fontWeight: 400 }}>{c.orderDate}</div>
+                          </td>
+                          <td style={{ padding: '14px 18px' }}>
+                            <div style={{ fontWeight: 600 }}>{c.fullName}</div>
+                            <div style={{ color: '#64748b', fontSize: '0.78rem' }}><span style={{ fontFamily: 'monospace' }}>{c.memberId}</span> · {c.city}</div>
+                          </td>
+                          <td style={{ padding: '14px 18px' }}>{c.name}<div style={{ color: '#64748b', fontSize: '0.75rem' }}>{c.colour} · <span style={{ fontFamily: 'monospace' }}>{c.sku}</span></div></td>
+                          <td style={{ padding: '14px 18px' }}>{c.size}</td>
+                          <td style={{ padding: '14px 18px', fontWeight: 'bold' }}>{formatCurrency(c.priceEur)}</td>
+                          <td style={{ padding: '14px 18px', color: '#64748b', fontSize: '0.8rem' }}>{c.channel === 'ONLINE' ? 'Online' : c.store}</td>
+                          <td style={{ padding: '14px 18px' }}>
+                            {c.returnStatus === 'NONE' ? <span style={{ color: '#94a3b8' }}>—</span> : (
+                              <span style={{ padding: '4px 12px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 'bold', whiteSpace: 'nowrap', ...getStatusStyle(c.returnStatus) }}>
+                                {c.returnStatus.replaceAll('_', ' ')}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
-                {refunds.length === 0 && (
-                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No refund requests.</div>
+                {itemRows.length === 0 && (
+                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No orders found.</div>
                 )}
               </div>
             </div>
-            )}
 
           </div>
         ) : (
@@ -568,7 +517,7 @@ export default function EmployeeDashboard({ curitySession }) {
         </div>
       </div>
 
-      {/* AI Chat Agent (OBO — delegated assessment/refund status updates). Needed
+      {/* AI Chat Agent (OBO — delegated return status updates). Needed
           here specifically for managers: nvk_manager_obo_role grants
           update_return to the same RetailAgentServiceApp audience the
           OBO exchange issues its token under (see
@@ -584,7 +533,7 @@ export default function EmployeeDashboard({ curitySession }) {
         <OBOChatAgent accessToken={accessToken} username={username} onOboToken={setOboToken} onAgentToken={setAgentToken} />
       )}
 
-      {/* MODAL: Update assessment / refund status */}
+      {/* MODAL: Update return status */}
       {showUpdateModal && updateTarget && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -595,10 +544,10 @@ export default function EmployeeDashboard({ curitySession }) {
             backgroundColor: 'white', padding: '30px', borderRadius: '16px', width: '420px',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
           }}>
-            <h3 style={{ color: '#1f2937', marginTop: 0 }}>Update {updateTarget.kind === 'assessment' ? 'Assessment' : 'Refund'} Status</h3>
+            <h3 style={{ color: '#1f2937', marginTop: 0 }}>Update Return Status</h3>
             <p style={{ color: '#6b7280', marginBottom: '20px' }}>
               <strong style={{ color: '#1c1c1c', fontFamily: 'monospace' }}>{updateTarget.label}</strong>
-              {' '}— Retailpayer: <strong>{updateTarget.owner}</strong>
+              {' '}— {updateTarget.owner}: {updateTarget.item}, <strong>{formatCurrency(updateTarget.amount)}</strong>
             </p>
             <label style={{ display: 'block', fontSize: '0.9rem', color: '#374151', marginBottom: '8px', fontWeight: '600' }}>
               New Status
@@ -611,7 +560,7 @@ export default function EmployeeDashboard({ curitySession }) {
                 border: '1px solid #d1d5db', fontSize: '0.95rem', marginBottom: '24px'
               }}
             >
-              {STATUSES[updateTarget.kind].map((st) => <option key={st} value={st}>{st}</option>)}
+              {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
             </select>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
               <button onClick={() => setShowUpdateModal(false)} style={{

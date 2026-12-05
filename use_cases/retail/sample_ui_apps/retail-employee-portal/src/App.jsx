@@ -36,7 +36,7 @@ function App({ curityLoginError }) {
                   background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '1.6rem', boxShadow: '0 4px 14px rgba(28,28,28,0.3)',
-                }}>☀️</div>
+                }}>🛍️</div>
                 <div style={{
                   color: '#737373', fontSize: '0.7rem', fontWeight: 700,
                   textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6,

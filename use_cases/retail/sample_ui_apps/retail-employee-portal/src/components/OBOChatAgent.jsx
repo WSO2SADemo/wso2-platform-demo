@@ -23,7 +23,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
     if (open && messages.length === 0) {
       setMessages([{
         role: 'agent',
-        text: "Hello! I'm your OBO-enabled retail assistant. I can look up retailpayers, returns, assessments, refund requests and deadlines right away. For supervisor actions — changing an assessment status or approving/rejecting a refund — I'll ask for your explicit authorization first — that's the OBO flow in action."
+        text: "Hello! I'm your OBO-enabled Nordvik Studio staff assistant. I can look up any customer's orders and returns and check stock right away. For Store Finance actions — approving, rejecting or refunding a return — I'll ask for your explicit authorization first — that's the OBO flow in action."
       }]);
     }
   }, [open]);
@@ -218,7 +218,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask about retailpayers or refunds, or try: approve refund REF-1002"
+              placeholder="Ask about returns, or try: mark return RET-1002 as REFUNDED"
               rows={1}
               disabled={loading || !accessToken}
               style={{
