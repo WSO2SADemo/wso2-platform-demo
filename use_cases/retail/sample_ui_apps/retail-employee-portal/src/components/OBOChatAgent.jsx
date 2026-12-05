@@ -152,7 +152,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
                     <div style={{
                       maxWidth: '92%', padding: '12px 14px',
                       borderRadius: '18px 18px 18px 4px',
-                      background: '#fffbeb', border: '2px solid #c9a227',
+                      background: '#fffbeb', border: '2px solid #d6243a',
                       fontSize: '0.875rem', lineHeight: '1.5'
                     }}>
                       <div style={{ color: '#92400e', marginBottom: '10px' }}>{msg.text}</div>
@@ -176,7 +176,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
                     maxWidth: '80%', padding: '10px 14px',
                     borderRadius: msg.role === 'user' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                     background: msg.role === 'user' ? color : '#fff',
-                    color: msg.role === 'user' ? '#fff' : '#0f2a3d',
+                    color: msg.role === 'user' ? '#fff' : '#0d0d0d',
                     fontSize: '0.875rem', lineHeight: '1.5',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                     whiteSpace: 'pre-wrap', wordBreak: 'break-word',

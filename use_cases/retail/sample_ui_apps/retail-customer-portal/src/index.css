@@ -1,13 +1,13 @@
 :root {
   /* --- Colors --- */
-  --color-primary: #1e3a5f;   /* Nordvik navy */
-  --color-accent: #c9a227;    /* Nordvik gold */
-  --color-bg: #f0f9ff;        /* Light sky tint */
+  --color-primary: #1c1c1c;   /* Nordvik charcoal */
+  --color-accent: #d6243a;    /* Nordvik red */
+  --color-bg: #faf7f5;        /* Warm off-white */
   --color-surface: #ffffff;   /* White */
   --color-text-main: #1f2937;
   --color-text-sub: #6b7280;
   --color-text-white: #ffffff;
-  --color-border: #e0f2fe;    /* Soft sky border */
+  --color-border: #f1e6e8;    /* Soft warm border */
 
   /* --- Shapes --- */
   --radius-main: 12px;

@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import config from '../config';
+import { ReturnForm, REFUND_TYPES, SAMPLE_DOCS, itemName } from './RefundsWorkflow';
 
-// "Refunds (Agent)" — the same durable runtime as Refunds (Standard), but the refund is handled by
+// "Returns (Agent)" — the same durable runtime as Returns (Standard), but the return refund is handled by
 // `refundsAgent`, a durable AI agent (ballerina/workflow DurableAgent, LLM via the AI Gateway proxy
-// retail-refunds-agent-llmproxy). The agent decides the steps: it may ask how much your expenses were
+// retail-refunds-agent-llmproxy). The agent decides the steps: it may ask what exactly is wrong
 // (answer in the chat), pays refunds up to the automatic limit itself, and for larger ones asks for a
-// document, escalates to a Retail Officer (ICP) and pays only after a Store Finance approval in ICP.
+// photo or the packing slip, escalates to a Returns Agent (ICP) and pays only after a Store Finance approval in ICP.
 
 const TERMINAL = ['PAID', 'REJECTED', 'EXPIRED'];
 const STATUS = {
-  SUBMITTED: { bg: '#e0f2fe', color: '#075985', label: 'Submitted' },
-  ASSESSING: { bg: '#e0f2fe', color: '#075985', label: 'Assessing' },
+  SUBMITTED: { bg: '#f1e6e8', color: '#075985', label: 'Submitted' },
+  ASSESSING: { bg: '#f1e6e8', color: '#075985', label: 'Assessing' },
   NEEDS_INFO: { bg: '#ffedd5', color: '#9a3412', label: 'Needs your answer' },
   NEEDS_DOCUMENTS: { bg: '#ffedd5', color: '#9a3412', label: 'Document needed' },
   ESCALATED: { bg: '#fef3c7', color: '#92400e', label: 'With a reviewer' },
@@ -22,23 +23,17 @@ const STATUS = {
 const st = (s) => STATUS[s] || { bg: '#f1f5f9', color: '#475569', label: s };
 const WAITING_ON = {
   SUBMITTED: 'The agent is starting…',
-  ASSESSING: 'The agent is checking your return…',
+  ASSESSING: 'The agent is checking your receipt…',
   NEEDS_INFO: 'The agent is waiting for your answer — reply below.',
-  NEEDS_DOCUMENTS: 'The agent needs a supporting document (receipts, payment proof or bank statement) — upload it below.',
-  ESCALATED: 'The agent sent your refund to a Retail Officer (ICP task inbox).',
+  NEEDS_DOCUMENTS: 'The agent needs a photo or the packing slip — upload it below.',
+  ESCALATED: 'The agent sent your return to a Returns Agent (ICP task inbox).',
   AWAITING_PAYOUT: 'Approved — paying now (above the automatic limit, Store Finance approves the payment in ICP).',
 };
 const money = (n) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
-const REFUND_TYPES = {
-  MISSED_DEDUCTION: 'Missed deduction',
-  OVERPAYMENT: 'Paid too much',
-  DUPLICATE_PAYMENT: 'Payment taken twice',
-  OTHER: 'Other reason',
-};
-const EMPTY_FORM = { returnId: '', refundType: 'MISSED_DEDUCTION', amount: '', reason: '' };
+const EMPTY_FORM = { orderId: '', sku: '', refundType: 'DAMAGED', amount: '', reason: '' };
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString() : '');
 
-export default function RefundsAgent({ accessToken, returns }) {
+export default function RefundsAgent({ accessToken, orders }) {
   const [refunds, setRefunds] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -93,7 +88,7 @@ export default function RefundsAgent({ accessToken, returns }) {
     try {
       const res = await api('/refunds/ai', {
         method: 'POST',
-        body: JSON.stringify({ returnId: form.returnId, refundType: form.refundType, amount: Number(form.amount), reason: form.reason }),
+        body: JSON.stringify({ orderId: form.orderId.trim(), sku: form.sku.trim(), refundType: form.refundType, amount: Number(form.amount), reason: form.reason }),
       });
       setForm(EMPTY_FORM);
       await loadRefunds();
@@ -130,27 +125,15 @@ export default function RefundsAgent({ accessToken, returns }) {
     r.readAsDataURL(file);
   });
 
-  // Same document step as Refunds (Standard): a real file, or a sample document built from the refund.
+  // Same document step as Returns (Standard): a real file, or a sample document built from the refund.
   const sendDocument = async (useSample) => {
     setUploading(true);
     try {
       let payload;
       if (useSample) {
-        // Receipts: the expenses the retailpayer named in the reason or the chat (e.g. "€8,000 of home-office costs") —
-        // a receipt shows the expenses, not the refund; the workflow's amount check accepts either.
-        const said = [detail.reason, ...detail.messages.filter((m) => m.role === 'customer').map((m) => m.text)]
-          .flatMap((t) => (t.match(/€\s?[0-9][0-9.,]*|[0-9][0-9.,]*\s?(€|EUR)/g) || []))
-          .map((m) => Number(m.replace(/[^0-9.,]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.')))
-          .filter((v) => v && v !== Number(detail.amount)).pop();
-        const body = detail.refundType === 'MISSED_DEDUCTION'
-          ? `RECEIPTS AND INVOICES\nReturn ${detail.returnId}, collected ${new Date().toLocaleDateString()}\nTotal of the eligible expenses: ${money(said || detail.amount)}`
-          : detail.refundType === 'DUPLICATE_PAYMENT'
-            ? `BANK STATEMENT EXTRACT\nDebit CIVICA RETAIL AGENCY ${detail.returnId}: ${money(detail.amount)}\nDebit CIVICA RETAIL AGENCY ${detail.returnId}: ${money(detail.amount)}`
-            : detail.refundType === 'OVERPAYMENT'
-              ? `PAYMENT CONFIRMATION\nReturn ${detail.returnId}\nTransfer to Nordvik Studio, paid in excess of the assessment: ${money(detail.amount)}`
-              : `SUPPORTING LETTER\nReturn ${detail.returnId}\nAmount in question: ${money(detail.amount)}`;
-        const text = `${body}\n(Sample document generated by the Nordvik Studio demo portal)`;
-        payload = { fileName: detail.refundType === 'MISSED_DEDUCTION' ? 'receipts.txt' : 'supporting-document.txt', contentType: 'text/plain', note: upload.note || 'Supporting document for my refund', content: btoa(unescape(encodeURIComponent(text))) };
+        const sample = SAMPLE_DOCS[detail.refundType] || SAMPLE_DOCS.CHANGED_MIND;
+        const text = `${sample.body({ ...detail, itemName: itemName(orders, detail.orderId, detail.sku) })}\n(Sample document generated by the Nordvik Studio demo portal)`;
+        payload = { fileName: sample.file, contentType: 'text/plain', note: upload.note || sample.note, content: btoa(unescape(encodeURIComponent(text))) };
       } else {
         if (!upload.file) throw new Error('Choose a file first');
         if (upload.file.size > 200 * 1024) throw new Error('Demo limit: 200 KB');
@@ -170,18 +153,18 @@ export default function RefundsAgent({ accessToken, returns }) {
   })();
   const remaining = deadline ? Math.max(0, deadline - now) : null;
 
-  const card = { background: '#fff', borderRadius: 14, border: '1px solid #e0f2fe', padding: '1.25rem 1.5rem', marginBottom: 20 };
+  const card = { background: '#fff', borderRadius: 14, border: '1px solid #f1e6e8', padding: '1.25rem 1.5rem', marginBottom: 20 };
   const input = { width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' };
   const badge = (s) => ({ padding: '3px 10px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, background: st(s).bg, color: st(s).color, whiteSpace: 'nowrap' });
 
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0, color: '#1e3a5f' }}>Refunds <span style={{ fontWeight: 400, color: '#64809b' }}>· AI Agent</span></h2>
+        <h2 style={{ margin: 0, color: '#1c1c1c' }}>Returns <span style={{ fontWeight: 400, color: '#737373' }}>· AI Agent</span></h2>
         <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
-          A durable AI agent handles your refund: it checks the return, asks how much your expenses were if that is missing, pays refunds up to
-          {' '}{money(config.refundsAutoApproveLimit || 500)} straight away, and for larger ones asks for the receipts, escalates to a Retail Officer
-          and pays once Store Finance signs off. It keeps its place through restarts and waits.
+          A durable AI agent handles your return: it checks the receipt, asks what exactly is wrong if you don't say, pays refunds up to
+          {' '}{money(config.refundsAutoApproveLimit || 100)} straight away, and for larger ones asks for a photo or the packing slip, escalates to a
+          Returns Agent and pays once Store Finance signs off. It keeps its place through restarts and waits.
         </p>
       </div>
 
@@ -191,53 +174,26 @@ export default function RefundsAgent({ accessToken, returns }) {
         </div>
       )}
 
-      <form onSubmit={submit} style={card}>
-        <h3 style={{ marginTop: 0, color: '#1e3a5f' }}>New refund for the agent</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '220px 200px 130px 1fr auto', gap: 12, alignItems: 'end' }}>
-          <label style={{ fontSize: '0.8rem', color: '#475569' }}>Return
-            <select required value={form.returnId} onChange={(e) => setForm({ ...form, returnId: e.target.value })} style={{ ...input, marginTop: 4 }}>
-              <option value="">{returns ? 'Choose a return…' : 'Loading returns…'}</option>
-              {(returns || []).map((b) => (
-                <option key={b.returnId} value={b.returnId}>
-                  {b.returnId} · {b.retailYear} · paid {money(b.retailPaidEur)} · {b.status.toLowerCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label style={{ fontSize: '0.8rem', color: '#475569' }}>Reason
-            <select value={form.refundType} onChange={(e) => setForm({ ...form, refundType: e.target.value })} style={{ ...input, marginTop: 4 }}>
-              {Object.entries(REFUND_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          <label style={{ fontSize: '0.8rem', color: '#475569' }}>Amount (EUR)
-            <input type="number" min="0.01" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} style={{ ...input, marginTop: 4 }} placeholder="e.g. 52.30" />
-          </label>
-          <label style={{ fontSize: '0.8rem', color: '#475569' }}>Describe what happened
-            <input required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} style={{ ...input, marginTop: 4 }} placeholder="Try it without the expenses, e.g. 'I forgot my home-office deduction'" />
-          </label>
-          <button type="submit" disabled={submitting || !accessToken} className="btn-primary" style={{ padding: '10px 20px', whiteSpace: 'nowrap' }}>
-            {submitting ? 'Submitting…' : '🤖 Ask the agent'}
-          </button>
-        </div>
-      </form>
+      <ReturnForm orders={orders} form={form} setForm={setForm} onSubmit={submit} submitting={submitting} disabled={!accessToken}
+        title="New return for the agent" buttonLabel="🤖 Ask the agent" placeholder="Try it short, e.g. 'damaged' — the agent asks what is wrong" />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 360px) 1fr', gap: 20, alignItems: 'start' }}>
         <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #e0f2fe', display: 'flex', justifyContent: 'space-between' }}>
-            <strong style={{ color: '#1e3a5f' }}>Agent-handled refunds</strong>
-            <button onClick={loadRefunds} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#0369a1', fontSize: '0.8rem' }}>↻ Refresh</button>
+          <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #f1e6e8', display: 'flex', justifyContent: 'space-between' }}>
+            <strong style={{ color: '#1c1c1c' }}>Agent-handled refunds</strong>
+            <button onClick={loadRefunds} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#b81d31', fontSize: '0.8rem' }}>↻ Refresh</button>
           </div>
           {refunds === null && <div style={{ padding: 24, color: '#64748b' }}>Loading…</div>}
           {refunds && refunds.length === 0 && <div style={{ padding: 24, color: '#64748b' }}>No agent refunds yet.</div>}
           {(refunds || []).map((c) => (
             <div key={c.refundId} onClick={() => setSelectedId(c.refundId)} style={{
-              padding: '0.85rem 1.25rem', borderBottom: '1px solid #f0f9ff', cursor: 'pointer', background: selectedId === c.refundId ? '#f0f9ff' : '#fff',
+              padding: '0.85rem 1.25rem', borderBottom: '1px solid #faf7f5', cursor: 'pointer', background: selectedId === c.refundId ? '#faf7f5' : '#fff',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', color: '#1e3a5f', fontWeight: 600 }}>{c.refundId}</span>
+                <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', color: '#1c1c1c', fontWeight: 600 }}>{c.refundId}</span>
                 <span style={badge(c.status)}>{st(c.status).label}</span>
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 4 }}>{c.returnId} · <strong>{money(c.amount)}</strong> · {REFUND_TYPES[c.refundType] || c.refundType}</div>
+              <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 4 }}>{c.orderId} · {itemName(orders, c.orderId, c.sku)} · <strong>{money(c.amount)}</strong> · {REFUND_TYPES[c.refundType] || c.refundType}</div>
             </div>
           ))}
         </div>
@@ -248,8 +204,8 @@ export default function RefundsAgent({ accessToken, returns }) {
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div>
-                  <div style={{ fontFamily: 'monospace', color: '#1e3a5f', fontWeight: 700 }}>{detail.refundId}</div>
-                  <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Return {detail.returnId} · {money(detail.amount)} · {REFUND_TYPES[detail.refundType] || detail.refundType}</div>
+                  <div style={{ fontFamily: 'monospace', color: '#1c1c1c', fontWeight: 700 }}>{detail.refundId}</div>
+                  <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Order {detail.orderId} · {itemName(orders, detail.orderId, detail.sku)} · {money(detail.amount)} · {REFUND_TYPES[detail.refundType] || detail.refundType}</div>
                 </div>
                 <span style={{ ...badge(detail.status), fontSize: '0.85rem', padding: '5px 14px' }}>{st(detail.status).label}</span>
               </div>
@@ -263,7 +219,7 @@ export default function RefundsAgent({ accessToken, returns }) {
                     </strong>
                   )}
                   {(detail.status === 'ESCALATED' || detail.status === 'AWAITING_PAYOUT') && (
-                    <a href="https://icp.demo.choreolabs.com" target="_blank" rel="noreferrer" style={{ marginLeft: 10, fontSize: '0.8rem', color: '#0369a1' }}>Open ICP ↗</a>
+                    <a href="https://icp.demo.choreolabs.com" target="_blank" rel="noreferrer" style={{ marginLeft: 10, fontSize: '0.8rem', color: '#b81d31' }}>Open ICP ↗</a>
                   )}
                 </div>
               )}
@@ -276,7 +232,7 @@ export default function RefundsAgent({ accessToken, returns }) {
                     <div key={i} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', marginBottom: 10 }}>
                       <div style={{
                         maxWidth: '78%', padding: '0.6rem 0.85rem', borderRadius: 12, fontSize: '0.88rem',
-                        background: mine ? '#0369a1' : (m.kind === 'event' ? '#f8fafc' : '#f0f9ff'),
+                        background: mine ? '#b81d31' : (m.kind === 'event' ? '#f8fafc' : '#faf7f5'),
                         color: mine ? '#fff' : '#1e293b', border: mine ? 'none' : '1px solid #e2e8f0',
                       }}>
                         {!mine && <div style={{ fontSize: '0.7rem', color: '#64748b', marginBottom: 3 }}>
@@ -299,7 +255,7 @@ export default function RefundsAgent({ accessToken, returns }) {
                   ? { border: '2px dashed #fdba74', background: '#fff7ed', borderRadius: 12, padding: '0.9rem 1.1rem', marginTop: 10 }
                   : { border: '1px dashed #cbd5e1', background: '#f8fafc', borderRadius: 12, padding: '0.6rem 0.9rem', marginTop: 10, fontSize: '0.9rem' }}>
                   <strong style={{ color: detail.status === 'NEEDS_DOCUMENTS' ? '#9a3412' : '#475569' }}>
-                    {detail.status === 'NEEDS_DOCUMENTS' ? '📎 Upload a supporting document' : '📎 Attach a document (optional)'}
+                    {detail.status === 'NEEDS_DOCUMENTS' ? '📎 Upload the photo or packing slip' : '📎 Attach a document (optional)'}
                   </strong>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 8 }}>
                     <input type="file" onChange={(e) => setUpload({ ...upload, file: e.target.files[0] || null })} style={{ fontSize: '0.85rem' }} />

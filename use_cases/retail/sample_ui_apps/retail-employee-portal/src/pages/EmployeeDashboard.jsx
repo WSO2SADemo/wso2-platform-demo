@@ -260,8 +260,8 @@ export default function EmployeeDashboard({ curitySession }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       {!isCheckingPermissions && (
         <div style={{
-          background: hasPrivilegedAccess ? '#dcfce7' : hasOrdinaryAccess ? '#f0f9ff' : '#fee2e2',
-          border: `1px solid ${hasPrivilegedAccess ? '#bbf7d0' : hasOrdinaryAccess ? '#e0f2fe' : '#fecaca'}`,
+          background: hasPrivilegedAccess ? '#dcfce7' : hasOrdinaryAccess ? '#faf7f5' : '#fee2e2',
+          border: `1px solid ${hasPrivilegedAccess ? '#bbf7d0' : hasOrdinaryAccess ? '#f1e6e8' : '#fecaca'}`,
           borderRadius: 20, padding: '4px 14px',
           fontSize: '0.75rem', fontWeight: 600,
           color: hasPrivilegedAccess ? '#166534' : hasOrdinaryAccess ? '#075985' : '#991b1b',
@@ -274,10 +274,10 @@ export default function EmployeeDashboard({ curitySession }) {
       </span>
       <div style={{
         width: 30, height: 30, borderRadius: '50%',
-        background: 'linear-gradient(135deg, #c9a227, #1e3a5f)',
+        background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         color: '#fff', fontWeight: 700, fontSize: '0.75rem',
-        boxShadow: '0 2px 6px rgba(30,58,95,0.3)',
+        boxShadow: '0 2px 6px rgba(28,28,28,0.3)',
       }}>{(user.given_name || user.username || user.preferred_username || 'U').charAt(0).toUpperCase()}</div>
     </div>
   );
@@ -291,20 +291,20 @@ export default function EmployeeDashboard({ curitySession }) {
     REJECTED:       { background: '#fee2e2', color: '#991b1b' },
     DISPUTED:       { background: '#fef9c3', color: '#854d0e' },
     PAYMENT_PLAN:   { background: '#fef9c3', color: '#854d0e' },
-    OPEN:           { background: '#e0f2fe', color: '#075985' },
-    PENDING:        { background: '#e0f2fe', color: '#075985' },
+    OPEN:           { background: '#f1e6e8', color: '#075985' },
+    PENDING:        { background: '#f1e6e8', color: '#075985' },
   }[status] || { background: '#f1f5f9', color: '#475569' });
 
   return (
     <div style={{
       display: 'flex', height: '100vh', overflow: 'hidden',
-      background: 'linear-gradient(135deg, #f0f9ff 0%, #f5f9fc 45%, #f5f6fa 100%)',
+      background: 'linear-gradient(135deg, #faf7f5 0%, #f7f4f2 45%, #f5f5f5 100%)',
     }}>
 
       {/* Sidebar */}
       <div style={{
         width: 260, flexShrink: 0, background: '#fff',
-        borderRight: '1px solid #e0eef7',
+        borderRight: '1px solid #ececec',
         display: 'flex', flexDirection: 'column',
         height: '100vh', overflowY: 'auto',
       }}>
@@ -312,26 +312,26 @@ export default function EmployeeDashboard({ curitySession }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '20px 20px 16px' }}>
           <div style={{
             width: 34, height: 34, borderRadius: 9, flexShrink: 0,
-            background: 'linear-gradient(135deg, #c9a227, #1e3a5f)',
+            background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '1.05rem', boxShadow: '0 2px 6px rgba(30,58,95,0.28)',
+            fontSize: '1.05rem', boxShadow: '0 2px 6px rgba(28,28,28,0.28)',
           }}>☀️</div>
           <div>
-            <div style={{ color: '#1e3a5f', fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+            <div style={{ color: '#1c1c1c', fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
               Nordvik Studio
             </div>
-            <div style={{ color: '#64809b', fontSize: '0.68rem', marginTop: 1, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+            <div style={{ color: '#737373', fontSize: '0.68rem', marginTop: 1, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
               Employee Portal
             </div>
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid #e0eef7' }} />
+        <div style={{ borderTop: '1px solid #ececec' }} />
 
         {/* Nav */}
         <div style={{ flex: 1, padding: '14px 12px' }}>
           <div style={{
-            padding: '8px 8px', color: '#64809b', fontSize: '0.68rem', fontWeight: 700,
+            padding: '8px 8px', color: '#737373', fontSize: '0.68rem', fontWeight: 700,
             textTransform: 'uppercase', letterSpacing: '0.07em',
           }}>
             Workspace
@@ -339,8 +339,8 @@ export default function EmployeeDashboard({ curitySession }) {
           <div style={{
             width: '100%', display: 'flex', alignItems: 'center', gap: 10,
             padding: '9px 12px', margin: '1px 0', borderRadius: 8,
-            textAlign: 'left', color: '#0369a1', fontSize: '0.85rem', fontWeight: 600,
-            background: '#f0f9ff',
+            textAlign: 'left', color: '#b81d31', fontSize: '0.85rem', fontWeight: 600,
+            background: '#faf7f5',
           }}>
             <span style={{ fontSize: '0.95rem' }}>🏛️</span>
             Retailpayer Operations
@@ -348,11 +348,11 @@ export default function EmployeeDashboard({ curitySession }) {
         </div>
 
         {/* Sign out */}
-        <div style={{ borderTop: '1px solid #e0eef7', padding: '14px 16px' }}>
+        <div style={{ borderTop: '1px solid #ececec', padding: '14px 16px' }}>
           <GatewayToggle />
           {isCurity && (
-            <div style={{ fontSize: '0.68rem', color: '#64809b', textAlign: 'center', marginBottom: 8 }}>
-              Signed in via <strong style={{ color: '#1e3a5f' }}>Curity</strong>
+            <div style={{ fontSize: '0.68rem', color: '#737373', textAlign: 'center', marginBottom: 8 }}>
+              Signed in via <strong style={{ color: '#1c1c1c' }}>Curity</strong>
             </div>
           )}
           {isCurity ? (
@@ -367,20 +367,20 @@ export default function EmployeeDashboard({ curitySession }) {
         {/* Top bar */}
         <div style={{
           background: 'rgba(245,250,253,0.85)', backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid #e0eef7',
+          borderBottom: '1px solid #ececec',
           padding: '14px 36px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           flexShrink: 0,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
-              background: '#fff', border: '1px solid #e0f2fe', borderRadius: 10,
-              padding: '5px 14px', fontSize: '0.7rem', color: '#64809b', fontWeight: 500,
+              background: '#fff', border: '1px solid #f1e6e8', borderRadius: 10,
+              padding: '5px 14px', fontSize: '0.7rem', color: '#737373', fontWeight: 500,
             }}>
-              Nordvik <span style={{ color: '#a5c8e4', margin: '0 4px' }}>/</span>
-              <span style={{ color: '#1e3a5f', fontWeight: 700 }}>Retailpayer Operations</span>
+              Nordvik <span style={{ color: '#d4d4d4', margin: '0 4px' }}>/</span>
+              <span style={{ color: '#1c1c1c', fontWeight: 700 }}>Retailpayer Operations</span>
             </div>
-            <span style={{ fontSize: '0.7rem', color: '#64809b' }}>
+            <span style={{ fontSize: '0.7rem', color: '#737373' }}>
               WSO2 API Platform · Nordvik Studio Demo
             </span>
           </div>
@@ -415,7 +415,7 @@ export default function EmployeeDashboard({ curitySession }) {
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                 <div>
-                  <h2 style={{ margin: 0, color: '#1e3a5f' }}>Retailpayer Assessments</h2>
+                  <h2 style={{ margin: 0, color: '#1c1c1c' }}>Retailpayer Assessments</h2>
                   <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
                     {isCurity
                       ? <>DemoRetailInternalAPI on the Platform gateway, called with your Curity token.</>
@@ -432,8 +432,8 @@ export default function EmployeeDashboard({ curitySession }) {
 
               <div className="card" style={{ padding: '0', overflow: 'auto', flex: 1 }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{ background: '#f0f9ff' }}>
-                    <tr style={{ textAlign: 'left', color: '#1e3a5f', fontSize: '0.88rem' }}>
+                  <thead style={{ background: '#faf7f5' }}>
+                    <tr style={{ textAlign: 'left', color: '#1c1c1c', fontSize: '0.88rem' }}>
                       <th style={{ padding: '14px 18px' }}>Assessment</th>
                       <th style={{ padding: '14px 18px' }}>Retailpayer</th>
                       <th style={{ padding: '14px 18px' }}>Year</th>
@@ -448,8 +448,8 @@ export default function EmployeeDashboard({ curitySession }) {
                     {assessmentRows
                       .filter((c) => [c.fullName, c.username, c.tin, c.assessmentId, c.city].some((v) => v?.toLowerCase().includes(searchTerm.toLowerCase())))
                       .map((c) => (
-                        <tr key={c.assessmentId + c.username} style={{ borderBottom: '1px solid #e0f2fe', fontSize: '0.88rem' }}>
-                          <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1e3a5f', fontWeight: '600' }}>
+                        <tr key={c.assessmentId + c.username} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
+                          <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1c1c1c', fontWeight: '600' }}>
                             {c.assessmentId}
                             <div style={{ fontFamily: 'inherit', color: '#64748b', fontSize: '0.72rem', fontWeight: 400 }}>{c.kind.toLowerCase()} · {c.returnId}</div>
                           </td>
@@ -473,7 +473,7 @@ export default function EmployeeDashboard({ curitySession }) {
                             <button
                               onClick={() => initiateUpdate('assessment', c)}
                               style={{
-                                background: '#1e3a5f', color: 'white', border: 'none',
+                                background: '#1c1c1c', color: 'white', border: 'none',
                                 padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem'
                               }}
                             >
@@ -495,7 +495,7 @@ export default function EmployeeDashboard({ curitySession }) {
             {!isCurity && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <div style={{ marginBottom: '16px' }}>
-                <h2 style={{ margin: 0, color: '#1e3a5f' }}>Refund Requests</h2>
+                <h2 style={{ margin: 0, color: '#1c1c1c' }}>Refund Requests</h2>
                 <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
                   Retail refund requests from all retailpayers — pending ones first. Check the amount against what the return
                   says is owed back (and refunds already approved or paid on it) before approving.
@@ -504,8 +504,8 @@ export default function EmployeeDashboard({ curitySession }) {
 
               <div className="card" style={{ padding: '0', overflow: 'auto', flex: 1 }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{ background: '#f0f9ff' }}>
-                    <tr style={{ textAlign: 'left', color: '#1e3a5f', fontSize: '0.88rem' }}>
+                  <thead style={{ background: '#faf7f5' }}>
+                    <tr style={{ textAlign: 'left', color: '#1c1c1c', fontSize: '0.88rem' }}>
                       <th style={{ padding: '14px 18px' }}>Refund</th>
                       <th style={{ padding: '14px 18px' }}>Retailpayer</th>
                       <th style={{ padding: '14px 18px' }}>Return</th>
@@ -518,8 +518,8 @@ export default function EmployeeDashboard({ curitySession }) {
                   </thead>
                   <tbody>
                     {refunds.map((r) => (
-                      <tr key={r.refundId} style={{ borderBottom: '1px solid #e0f2fe', fontSize: '0.88rem' }}>
-                        <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1e3a5f', fontWeight: '600' }}>{r.refundId}</td>
+                      <tr key={r.refundId} style={{ borderBottom: '1px solid #f1e6e8', fontSize: '0.88rem' }}>
+                        <td style={{ padding: '14px 18px', fontFamily: 'monospace', color: '#1c1c1c', fontWeight: '600' }}>{r.refundId}</td>
                         <td style={{ padding: '14px 18px' }}>
                           <div style={{ fontWeight: 600 }}>{r.fullName}</div>
                           <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{r.username}</div>
@@ -538,7 +538,7 @@ export default function EmployeeDashboard({ curitySession }) {
                           <button
                             onClick={() => initiateUpdate('refund', r)}
                             style={{
-                              background: '#1e3a5f', color: 'white', border: 'none',
+                              background: '#1c1c1c', color: 'white', border: 'none',
                               padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem'
                             }}
                           >
@@ -597,7 +597,7 @@ export default function EmployeeDashboard({ curitySession }) {
           }}>
             <h3 style={{ color: '#1f2937', marginTop: 0 }}>Update {updateTarget.kind === 'assessment' ? 'Assessment' : 'Refund'} Status</h3>
             <p style={{ color: '#6b7280', marginBottom: '20px' }}>
-              <strong style={{ color: '#1e3a5f', fontFamily: 'monospace' }}>{updateTarget.label}</strong>
+              <strong style={{ color: '#1c1c1c', fontFamily: 'monospace' }}>{updateTarget.label}</strong>
               {' '}— Retailpayer: <strong>{updateTarget.owner}</strong>
             </p>
             <label style={{ display: 'block', fontSize: '0.9rem', color: '#374151', marginBottom: '8px', fontWeight: '600' }}>
@@ -620,7 +620,7 @@ export default function EmployeeDashboard({ curitySession }) {
               }}>Cancel</button>
               <button onClick={confirmUpdate} style={{
                 padding: '10px 20px', borderRadius: '8px', border: 'none',
-                background: '#1e3a5f', color: 'white', cursor: 'pointer', fontWeight: '600'
+                background: '#1c1c1c', color: 'white', cursor: 'pointer', fontWeight: '600'
               }}>Confirm Update</button>
             </div>
           </div>

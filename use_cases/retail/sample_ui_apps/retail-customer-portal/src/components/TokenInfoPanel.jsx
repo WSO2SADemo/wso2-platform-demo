@@ -29,7 +29,7 @@ function ClaimRow({ label, value }) {
   return (
     <div style={{ display: 'flex', gap: '8px', fontSize: '0.78rem', padding: '3px 0', borderBottom: '1px solid #f1f5f9' }}>
       <div style={{ flexShrink: 0, width: '90px', color: '#64748b', fontFamily: 'monospace' }}>{label}</div>
-      <div style={{ color: '#0f2a3d', wordBreak: 'break-all', fontFamily: 'monospace' }}>{formatClaimValue(value)}</div>
+      <div style={{ color: '#0d0d0d', wordBreak: 'break-all', fontFamily: 'monospace' }}>{formatClaimValue(value)}</div>
     </div>
   );
 }
@@ -54,20 +54,20 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken }) {
       key: 'direct',
       icon: '👤',
       title: 'Direct API Calls',
-      subtitle: 'Retailpayer record, returns & assessments',
+      subtitle: 'Member account, orders & returns',
       url: config.customerApiBase,
       tokenLabel: 'User Access Token',
       tokenValue: accessToken,
       decoded: accessToken ? decodeJwt(accessToken) : null,
-      color: '#1e3a5f',
-      bg: '#f0f9ff',
+      color: '#1c1c1c',
+      bg: '#faf7f5',
       border: '#bae6fd',
     },
     {
       key: 'agent',
       icon: '🤖',
       title: "Agent's Own Identity",
-      subtitle: 'actor_token · own getRetailpayer/getReturns/getAssessments… calls',
+      subtitle: 'actor_token · own getMember/getOrders/getReturns… calls',
       url: config.mcpServerUrl,
       tokenLabel: 'Agent Credential Token',
       tokenValue: agentToken,
@@ -81,7 +81,7 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken }) {
       key: 'obo',
       icon: '🔐',
       title: 'OBO Agent',
-      subtitle: 'Delegated fileAmendment / requestPaymentPlan / requestRefund calls',
+      subtitle: 'Delegated placeOrder / startReturn calls',
       url: config.mcpServerUrl,
       tokenLabel: 'OBO Delegated Token',
       tokenValue: oboToken,
@@ -124,7 +124,7 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken }) {
               <div style={{ fontSize: '0.72rem', color: '#64748b', marginBottom: '2px' }}>{section.tokenLabel}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <div style={{
-                  flex: 1, fontSize: '0.72rem', fontFamily: 'monospace', color: '#0f2a3d',
+                  flex: 1, fontSize: '0.72rem', fontFamily: 'monospace', color: '#0d0d0d',
                   background: '#fff', padding: '5px 8px', borderRadius: '6px',
                   border: '1px solid #e2e8f0', wordBreak: 'break-all',
                 }}>

@@ -54,12 +54,12 @@ const isClientId = import.meta.env.VITE_IS_CLIENT_ID || '';
 // agent/OBO tokens are actually enforced.
 const mcpServerUrl = 'https://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18443/retail/customer-employee-mcp-server/mcp';
 
-// Durable retail refunds (retail_refund_workflow) — PlatformRetailRefundAPI on the Platform Gateway
+// Durable return refunds (retail_refund_workflow) — PlatformRetailRefundAPI on the Platform Gateway
 // (scripts/02.3-deploy-apis-to-platform-gw.sh, scripts/30-deploy-integration-retail-refund-workflow.sh).
 // refundsPayoutTimeoutMinutes / refundsAutoApproveLimit only drive UI texts and the countdown; the
 // workflow's own values are the integration's payoutTimeoutMinutes / autoApproveLimit config (keep equal).
-const refundsPayoutTimeoutMinutes = 5;
-const refundsAutoApproveLimit = 500;
+const refundsPayoutTimeoutMinutes = 30;
+const refundsAutoApproveLimit = 100;
 
 // ─── API bases per gateway (toggle in the sidebar, see gateway.js) ─────────
 // platform: Platform* APIs (scripts/02.3-...sh, jwt-auth). classic: the APIM 4.7 classic-gateway twins

@@ -33,7 +33,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
     if (open && messages.length === 0) {
       setMessages([{
         role: 'agent',
-        text: "Hello! I'm your OBO-enabled retail assistant. I can look up your returns, assessments, refunds, deductions and deadlines right away. To amend a return, set up a payment plan or request a refund I'll ask for your explicit authorization first — that's the OBO flow in action."
+        text: "Hello! I'm your OBO-enabled Nordvik Studio assistant. I can look up your orders and returns and search the catalogue right away. To buy something or start a return I'll ask for your explicit authorization first — that's the OBO flow in action."
       }]);
     }
   }, [open]);
@@ -92,7 +92,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
           if (onOboToken) onOboToken(data.obo_token);
         }
         if (data.consent_url) {
-          // Agent tried an OBO tool (fileAmendment/requestPaymentPlan/requestRefund) without an OBO token — show consent button
+          // Agent tried an OBO tool (placeOrder/startReturn) without an OBO token — show consent button
           setPendingMessage(text);
           setMessages(prev => [...prev, {
             role: 'consent',
@@ -174,7 +174,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
                     <div style={{
                       maxWidth: '92%', padding: '12px 14px',
                       borderRadius: '18px 18px 18px 4px',
-                      background: '#fffbeb', border: '2px solid #c9a227',
+                      background: '#fffbeb', border: '2px solid #d6243a',
                       fontSize: '0.875rem', lineHeight: '1.5'
                     }}>
                       <div style={{ color: '#92400e', marginBottom: '10px' }}>{msg.text}</div>
@@ -198,7 +198,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
                     maxWidth: '80%', padding: '10px 14px',
                     borderRadius: msg.role === 'user' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                     background: msg.role === 'user' ? color : '#fff',
-                    color: msg.role === 'user' ? '#fff' : '#0f2a3d',
+                    color: msg.role === 'user' ? '#fff' : '#0d0d0d',
                     fontSize: '0.875rem', lineHeight: '1.5',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                     whiteSpace: 'pre-wrap', wordBreak: 'break-word',
@@ -240,7 +240,7 @@ export default function OBOChatAgent({ accessToken, username, onOboToken, onAgen
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask about your retail, or try: I forgot €2,000 of medical expenses…"
+              placeholder="Ask about your orders, or try: the t-shirt from order 1042 is the wrong colour…"
               rows={1}
               disabled={loading || !accessToken}
               style={{

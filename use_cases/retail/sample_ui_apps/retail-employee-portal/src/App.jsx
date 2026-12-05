@@ -24,26 +24,26 @@ function App({ curityLoginError }) {
             <div style={{
               minHeight: '100vh', width: '100%', display: 'flex',
               alignItems: 'center', justifyContent: 'center',
-              background: 'linear-gradient(135deg, #f0f9ff 0%, #f5f9fc 45%, #f5f6fa 100%)',
+              background: 'linear-gradient(135deg, #faf7f5 0%, #f7f4f2 45%, #f5f5f5 100%)',
             }}>
               <div style={{
                 width: '100%', maxWidth: 400, textAlign: 'center',
-                background: '#fff', borderRadius: 16, border: '1px solid #e0eef7',
+                background: '#fff', borderRadius: 16, border: '1px solid #ececec',
                 boxShadow: '0 24px 60px rgba(16,24,40,0.12)', padding: '40px 36px',
               }}>
                 <div style={{
                   width: 56, height: 56, borderRadius: 14, margin: '0 auto 20px',
-                  background: 'linear-gradient(135deg, #c9a227, #1e3a5f)',
+                  background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '1.6rem', boxShadow: '0 4px 14px rgba(30,58,95,0.3)',
+                  fontSize: '1.6rem', boxShadow: '0 4px 14px rgba(28,28,28,0.3)',
                 }}>☀️</div>
                 <div style={{
-                  color: '#64809b', fontSize: '0.7rem', fontWeight: 700,
+                  color: '#737373', fontSize: '0.7rem', fontWeight: 700,
                   textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6,
                 }}>
                   Nordvik Studio
                 </div>
-                <h1 style={{ color: '#1e3a5f', margin: '0 0 8px 0', fontSize: '1.4rem', letterSpacing: '-0.01em' }}>
+                <h1 style={{ color: '#1c1c1c', margin: '0 0 8px 0', fontSize: '1.4rem', letterSpacing: '-0.01em' }}>
                   Employee Portal
                 </h1>
                 <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '2rem' }}>
@@ -54,9 +54,9 @@ function App({ curityLoginError }) {
                   <button style={{
                     width: '100%', border: 'none', borderRadius: 999,
                     padding: '12px 24px', cursor: 'pointer',
-                    background: 'linear-gradient(135deg, #c9a227, #1e3a5f)',
+                    background: 'linear-gradient(135deg, #d6243a, #1c1c1c)',
                     color: '#fff', fontSize: '0.9rem', fontWeight: 700,
-                    boxShadow: '0 4px 14px rgba(30,58,95,0.3)',
+                    boxShadow: '0 4px 14px rgba(28,28,28,0.3)',
                   }}>
                     Log In to Workspace
                   </button>
@@ -75,8 +75,8 @@ function App({ curityLoginError }) {
                     onClick={() => startCurityLogin()}
                     style={{
                       width: '100%', borderRadius: 999, padding: '11px 24px', cursor: 'pointer',
-                      background: '#fff', border: '1.5px solid #1e3a5f',
-                      color: '#1e3a5f', fontSize: '0.9rem', fontWeight: 700,
+                      background: '#fff', border: '1.5px solid #1c1c1c',
+                      color: '#1c1c1c', fontSize: '0.9rem', fontWeight: 700,
                     }}
                   >
                     Login to workspace via Curity
