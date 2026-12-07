@@ -950,3 +950,8 @@ at the end so later password changes (e.g. `rotate-is-admin-password.sh`, ICP/pu
 the file in the final report instead of reprinting every password. If a portal shows "no IS login app found", the pack's
 `identity.json` is missing the host in that app's `oidc.allowedOrigins`: fix the pack, not the script.
 
+**Then print the manual steps and put them in the final report:** `python3 scripts/usecase/print-manual-steps.py
+<id> --platform` — every step only the user can do, step by step with ✓/✗ status (accounts/keys, `mkcert -install`,
+/etc/hosts, first logins + TOTP, OBO consent, wallet flow on the phone, ICP tasks via SSO, Agent Manager registrations,
+Devant MCP + AMP Python agent, Claude Code demo session). Show its output; don't paraphrase it from memory.
+

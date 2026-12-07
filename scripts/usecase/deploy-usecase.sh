@@ -61,3 +61,5 @@ done
 echo "================================================"
 echo "  '$UC' deployed. Hosts: $(jq -r '.hosts|join(" ")' "$M")"
 echo "================================================"
+# What a person still has to do (hosts, TOTP, consent, wallet, ICP tasks, Agent Manager, Devant, Claude Code session)
+python3 "$ROOT_DIR/scripts/usecase/print-manual-steps.py" "$UC" || warn "manual steps not printed (scripts/usecase/print-manual-steps.py $UC)"

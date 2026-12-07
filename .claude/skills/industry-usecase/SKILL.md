@@ -124,9 +124,15 @@ already fail on 13.5 too — compare with the source), `npm run build` for UIs, 
    found" = the host is missing from a public app's `oidc.allowedOrigins` in the pack's `identity.json`. Point the user to it.
 3. `scripts/usecase/status-usecase.sh <id>` all present, smoke green (a 429 right after a run = per-minute rate
    limit, wait ~75 s), `scripts/usecase/audit-usecase.sh` after a teardown = 0 HITs.
-4. User follow-ups: TOTP enrolment, Agent Manager registration → user pastes OTel endpoint/key into
-   `credentials.json agentManagerCredentials.<agent>` and says "updated" → `configure-agent-manager-integration.sh`,
-   ICP tasks, login pages, restart the Claude Code demo session (new proxy key).
+4. **User follow-ups — ALWAYS show them at the end of a deploy/switch/new pack:** run
+   `python3 scripts/usecase/print-manual-steps.py <id>` (deploy-usecase.sh prints it too, after its banner; add
+   `--platform` after a clean-cluster install) and give the user its output — every step no script can do, step by
+   step, with live ✓/✗ status: /etc/hosts, first logins + TOTP enrolment, OBO consent pop-ups, wallet (Heidi, gov-id
+   portal, Personal Wallet login, JIT activation via group), ICP human tasks (SSO, roles), Agent Manager tracing
+   registrations (user pastes OTel endpoint/key into `credentials.json agentManagerCredentials.<agent>` and says
+   "updated" → redeploy the agent), the Devant MCP server + AMP Python agent (Phase E Parts A–F), restarting the
+   Claude Code demo session (new proxy key), optional Curity/evaluators. Everything is read from the pack's
+   usecase.json/identity.json, so a new pack needs no edits there; a NEW kind of manual step goes into the script.
 5. Prove both directions: switch back to insurance and to `<id>` again; record times in the pack README.
    Round trip done 2026-11-23 (insurance → energy → insurance): see the playbook's section J. The deploy step
    `icp-register` (`scripts/usecase/register-icp-integrations.sh <id>`) re-registers the pack's 4 integrations in ICP

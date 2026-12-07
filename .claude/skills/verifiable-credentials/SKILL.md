@@ -18,7 +18,7 @@ Runbook: `use_cases/insurance/CLEAN_CLUSTER_DEPLOYMENT.md` Phase P. README Step 
   - the presentation definition `personal-data-verification`, with trusted issuer = gov **PEM**;
   - the connection **Personal Wallet** (JIT associate-by-email, **PRESERVE_LOCAL**) on InsuranceCustomerPortalApp step 1;
   - the TOTP-skip login script (single source: `CUSTOMER_LOGIN_SCRIPT` in `setup-is-identity-resources.sh`);
-  - group `citizen` → `insu_customer_role`, and the Verifier Portal M2M app.
+  - group `citizen` → the active pack's customer role (`usecase.json vc.holderGroupRole`, e.g. insurance `insu_customer_role`, retail `nvk_customer_role`), and the Verifier Portal M2M app.
 - **is740's only hostname is the public ngrok domain.** Routes:
   - phone → the tunnel (`02.2-deploy-is740-ngrok-tunnel.sh`);
   - Mac → `/etc/hosts` **127.0.0.1 and ::1**;

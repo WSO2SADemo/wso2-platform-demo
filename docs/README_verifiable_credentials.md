@@ -576,7 +576,7 @@ Or with the REST API as admin: `POST /api/server/v1/applications/<mgmt app id>/a
 identifiers containing `(.*)`).
 
 
-Citizens in `gov`: `sam@gmail.com`, `jane@gmail.com`, `mark.taylor@example.com`. Their password is `Asgardeo.userPassword`;
+Citizens in `gov`: `sam@gmail.com`, `jane@gmail.com`, `mark.taylor@example.com`. Their password is `demoUsers.password` (credentials.json);
 `citizenship_status=citizen`. Wallet-created insurer accounts (Jane, Mark) need **admin activation**: in `carbon.super`, add
 them to group `citizen` (Step 9 note). The clean-cluster runbook has the same as **Phase P**
 (`use_cases/insurance/CLEAN_CLUSTER_DEPLOYMENT.md`).
@@ -984,7 +984,7 @@ and back in. The role is in place from the second login.
 >
 > JIT **attribute sync** must be **Preserve local** (`PRESERVE_LOCAL`); `OVERRIDE_ALL` deletes the `roles` value at every
 > login. Working options:
-> - **(a) admin activation:** add the user to group `insu_customer` after their first wallet login;
+> - **(a) admin activation:** add the user to group `citizen` in carbon.super after their first wallet login (it carries the pack's customer role, `usecase.json vc.holderGroupRole`);
 > - **(b) a Pre-Issue Access Token action** that adds `user_action` for Personal Wallet logins.
 
 ### Step 10: Use case 3, self-registration with the wallet

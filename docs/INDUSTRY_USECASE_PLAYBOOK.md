@@ -201,6 +201,8 @@ done
 - Print the hosts lines with `scripts/usecase/print-hosts.sh <id>`. The user edits `/etc/hosts`, which needs sudo.
 - Run `scripts/usecase/status-usecase.sh <id>`: all present.
 - Run the smoke test. A 429 right after a run is the per-minute limit; wait about 75 s between runs.
+- Give the user the manual steps: `python3 scripts/usecase/print-manual-steps.py <id>` (deploy-usecase.sh prints it
+  at the end; `--platform` adds the clean-cluster one-time steps). New kinds of manual steps go into that script.
 
 ---
 
