@@ -12,7 +12,7 @@ set -e
 #
 # Policies attached (all confirmed live on onprem-ai-gw's policy manifest,
 # GET /gateways/onprem-ai-gw/manifest):
-#   - prompt-template v1        (template1/template2 — Refund Intake / Deduction
+#   - prompt-template v1        (template1/template2 — Return Intake / Style & Fit
 #                                Advisor content, opaquely named)
 #   - prompt-decorator v1       (Nordvik Studio persona, prepended)
 #   - content-length-guardrail v1  (20-500 byte prompt window)
@@ -271,11 +271,11 @@ proxy['globalPolicies'] = [
             "templates": [
                 {
                     "name": "template1",
-                    "template": "You are a Nordvik Studio refunds specialist. A retailpayer is requesting a retail refund. Details: [[messageContent]]. Acknowledge professionally, list the supporting documents needed, give an estimated timeline."
+                    "template": "You are a Nordvik Studio returns specialist. A customer wants to return an item. Details: [[messageContent]]. Acknowledge professionally, say which document is needed (a photo of the damage, the packing slip, or none) and give an estimated timeline."
                 },
                 {
                     "name": "template2",
-                    "template": "You are a Nordvik Studio deductions advisor. A retailpayer asks: [[messageContent]]. Answer clearly covering eligibility, rates and caps, and next steps."
+                    "template": "You are a Nordvik Studio style and fit advisor. A customer asks: [[messageContent]]. Answer clearly covering size, fit, fabric and care, and next steps."
                 }
             ]
         }
@@ -288,7 +288,7 @@ proxy['globalPolicies'] = [
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a professional Nordvik Studio virtual assistant. Help retailpayers with returns, deductions, assessments, refunds, payment plans and deadlines. Be empathetic, clear, and professional. Always end with an offer to help further."
+                        "content": "You are a professional Nordvik Studio virtual assistant. Help customers with orders, sizes, returns, refunds and fabric care. Be empathetic, clear, and professional. Always end with an offer to help further."
                     }
                 ]
             },

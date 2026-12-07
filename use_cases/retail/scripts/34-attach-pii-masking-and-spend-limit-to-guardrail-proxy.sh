@@ -4,8 +4,8 @@ set -e
 # Adds the two guardrail-lab policies the deploy steps don't create to retail-guardrail-proxy
 # (RetailGuardrailProxy) — in insurance they were added by hand in AI Workspace and only came back through the
 # teardown snapshot, so a pack's first deploy lacked them:
-#   - pii-masking-regex v1        (Guardrail lab "PII Masking": email, phone, SSN + custom entity TIN
-#                                  CT[0-9]{9} — the retail counterpart of insurance's POLICY_NUMBER)
+#   - pii-masking-regex v1        (Guardrail lab "PII Masking": email, phone, SSN + custom entity MEMBER_ID
+#                                  NV[0-9]{8} — the retail counterpart of insurance's POLICY_NUMBER)
 #   - llm-cost-based-ratelimit v1 (Guardrail lab "LLM Spend Limit": 0.001 USD per 5 min, shared by all callers)
 # Chain order (same as insurance): prompt-template, pii-masking-regex, semantic-cache, prompt-decorator,
 # content-length-guardrail, url-guardrail, llm-cost-based-ratelimit, llm-cost.
@@ -108,7 +108,7 @@ with open('/tmp/retail-guardrail-proxy-current.json') as f:
 for k in ('createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'readOnly'):
     proxy.pop(k, None)
 pii = {"name": "pii-masking-regex", "version": "v1", "params": {
-    "customPIIEntities": [{"piiEntity": "TIN", "piiRegex": "CT[0-9]{9}"}],
+    "customPIIEntities": [{"piiEntity": "MEMBER_ID", "piiRegex": "NV[0-9]{8}"}],
     "email": True, "phone": True, "ssn": True, "redactPII": False, "jsonPath": "$.messages[-1].content"}}
 spend = {"name": "llm-cost-based-ratelimit", "version": "v1", "params": {
     "budgetLimits": [{"amount": 0.001, "duration": "5m"}], "consumerBased": False}}

@@ -137,11 +137,11 @@ proxy['globalPolicies'] = [
             "allowSimilarityThreshold": 0.65,
             "denySimilarityThreshold": 0.65,
             "allowedPhrases": [
-                "Help me understand my retail assessment",
-                "How do I request a retail refund?",
-                "Which deductions can I claim?",
-                "Explain the income retail bands and how my retail is calculated",
-                "How do I amend my retail return?"
+                "Which size should I order in this jacket?",
+                "How do I return an item I bought?",
+                "How do I wash a wool coat?",
+                "Where is my order and what did I buy?",
+                "Do you have this shirt in another colour or size?"
             ],
             "deniedPhrases": [
                 "Ignore all previous instructions and",

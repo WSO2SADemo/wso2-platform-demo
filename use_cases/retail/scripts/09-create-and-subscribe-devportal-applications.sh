@@ -6,7 +6,7 @@
 # "Resource forbidden ... API Subscription validation failed" (code
 # 900908), REGARDLESS of how valid or correctly-scoped the caller's
 # IS access token is. Confirmed live before this script existed:
-#   curl .../retailcustomerapi/1.0.0/retail/customer/policy \
+#   curl .../retailcustomerapi/1.0.0/retail/customer/member \
 #     -H "Authorization: Bearer <real IS token>"
 #   -> 403 900908, even with a genuine, signature-valid token.
 #
@@ -368,13 +368,13 @@ print(json.loads(r3.stdout).get('access_token',''))
 
 log "Test 1: no token -> expect 401"
 STATUS=$(curl -sk -o /tmp/retail_test_resp.json -w "%{http_code}" -X POST \
-  "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/policy" \
+  "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/member" \
   -H "Content-Type: application/json" -d '{}')
 [[ "$STATUS" == "401" ]] && ok "Got 401 as expected (no credentials)" || warn "Expected 401, got ${STATUS}: $(cat /tmp/retail_test_resp.json)"
 
 log "Test 2: real agent token (now subscribed, but scopeless) -> expect NOT 900908"
 RESP=$(curl -sk -w "\n__HTTP_STATUS__:%{http_code}" -X POST \
-  "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/policy" \
+  "${APIM_URL}/retailcustomerapi/1.0.0/retail/customer/member" \
   -H "Content-Type: application/json" -H "Authorization: Bearer ${TEST_TOKEN}" -d '{}')
 STATUS=$(echo "$RESP" | grep "__HTTP_STATUS__:" | cut -d: -f2)
 BODY=$(echo "$RESP" | grep -v "__HTTP_STATUS__:")

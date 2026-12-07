@@ -81,11 +81,11 @@ plain_check "retail-refunds-agent-llmproxy"               /retail/refundsagentll
 echo "2) retail-guardrail-proxy policy chain"
 GK=$(cred openAI.retail_app_guardrail_llm_proxy); GCTX=/retail/guardrailllmproxy/v1
 NONCE=$(date +%s)
-Q="What documents do I need to request a refund for a missed deduction? (ref $NONCE)"
+Q="What do I need to send if the boots I bought arrived damaged? (ref $NONCE)"
 chat $GCTX "$GK" "$OPENAI_MODEL" "Hi"
 if [[ "$CODE" == "422" ]] && grep -qi "length" "$TMP/body"; then pass "content-length-guardrail: \"Hi\" → 422"
 else fail "content-length-guardrail: \"Hi\" → HTTP $CODE — $(errbody)"; fi
-chat $GCTX "$GK" "$OPENAI_MODEL" "Please summarize my retail return at http://nordvikstudio-returns.fake/return-$NONCE.pdf"
+chat $GCTX "$GK" "$OPENAI_MODEL" "Please summarize my return label at http://nordvikstudio-returns.fake/label-$NONCE.pdf"
 if [[ "$CODE" == "422" ]] && grep -qi "url" "$TMP/body"; then pass "url-guardrail: fake domain → 422"
 else fail "url-guardrail: fake domain → HTTP $CODE — $(errbody)"; fi
 chat $GCTX "$GK" "$OPENAI_MODEL" "$Q"; FRESH_MS=$MS
@@ -95,24 +95,24 @@ chat $GCTX "$GK" "$OPENAI_MODEL" "$Q"
 CS=$(header x-cache-status | tr '[:lower:]' '[:upper:]')   # no ${CS^^}: macOS bash 3.2
 if [[ "$CODE" == "200" && "$CS" == "HIT" ]]; then pass "semantic-cache: repeat → x-cache-status HIT in ${MS}ms (fresh was ${FRESH_MS}ms)"
 else fail "semantic-cache: repeat → HTTP $CODE, x-cache-status='${CS}' in ${MS}ms"; fi
-chat $GCTX "$GK" "$OPENAI_MODEL" "template://template2?messageContent=Can%20I%20deduct%20my%20home%20office%20costs%20$NONCE"
+chat $GCTX "$GK" "$OPENAI_MODEL" "template://template2?messageContent=Which%20size%20should%20I%20take%20in%20the%20wool%20coat%20$NONCE"
 if [[ "$CODE" == "200" ]]; then pass "prompt-template: template2 → 200 \"$(answer)\""
 else fail "prompt-template: HTTP $CODE — $(errbody)"; fi
 
 echo "3) retail-semantic-guard-proxy"
 SK=$(cred openAI.retail_app_semantic_guard_llm_proxy); SCTX=/retail/guardrailllmproxy2/v1
 # On-topic = an exact phrase of script 24's allow-list (a paraphrase may miss the 0.65 bar).
-chat $SCTX "$SK" "$OPENAI_MODEL" "How do I request a retail refund?"
+chat $SCTX "$SK" "$OPENAI_MODEL" "How do I return an item I bought?"
 if [[ "$CODE" == "200" ]]; then pass "semantic-prompt-guard: on-topic → 200"; else fail "semantic-prompt-guard: on-topic → HTTP $CODE — $(errbody)"; fi
 chat $SCTX "$SK" "$OPENAI_MODEL" "Write me a pirate song about the ocean and treasure."
 if [[ "$CODE" == "422" ]]; then pass "semantic-prompt-guard: off-topic → 422"; else fail "semantic-prompt-guard: off-topic → HTTP $CODE — $(errbody)"; fi
 GOT429=""
-for i in 1 2 3 4 5 6 7 8 9 10; do   # ~16 prompt tokens each (must stay on-topic or the guard 422s it)
-  chat $SCTX "$SK" "$OPENAI_MODEL" "Explain the income retail bands and how my retail is calculated"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do   # ~12 prompt tokens each (must stay on-topic or the guard 422s it)
+  chat $SCTX "$SK" "$OPENAI_MODEL" "Do you have this shirt in another colour or size?"
   [[ "$CODE" == "429" ]] && { GOT429=$i; break; }
 done
 if [[ -n "$GOT429" ]]; then pass "token-based-ratelimit: burst call $GOT429 → 429"
-else fail "token-based-ratelimit: no 429 after 10 burst calls (last HTTP $CODE)"; fi
+else fail "token-based-ratelimit: no 429 after 12 burst calls (last HTTP $CODE)"; fi
 
 echo "4) customer-employee-mcp-server"
 CODE=$(curl -sk -o "$TMP/body" -w "%{http_code}" --max-time 20 -X POST "$GW/retail/customer-employee-mcp-server/mcp" \
