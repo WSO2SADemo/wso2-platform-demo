@@ -82,7 +82,11 @@ while IFS= read -r l; do [[ -n "$l" ]] && CITIZENS+=("$l"); done < <(jq -rn --sl
   '(($i[0].holders // []) + ($m[0].vc.holders // [])) | unique_by(.username) | .[] | "\(.username)|\(.given)|\(.family)"')
 HEIDI_CLIENT_ID="c3ce7a6c-2bbb-4abe-909c-41bc9463d3c5"; HEIDI_CALLBACK="ch.ubique.funke://issuance"
 SPA_TEMPLATE_ID="6a90e4b0-fbff-42d7-bfde-1efd98f07cd7"
-WALLET_IDP="Personal Wallet"; VP_AUTHN_ID="VlBBdXRoZW50aWNhdG9y"   # base64url("VPAuthenticator")
+WALLET_IDP="Personal Wallet"
+# The wallet (OpenID4VP) authenticator: VPAuthenticator up to the 2026-11 builds, PresentationAuthenticator
+# ("Wallet (OpenID4VP)") in the product-is master build (image -cds, 2026-12-03). Detected in C3; same property
+# presentationDefinitionId in both.
+VP_AUTHN_NAME="VPAuthenticator"; VP_AUTHN_ID="VlBBdXRoZW50aWNhdG9y"   # base64url of the name  # gitleaks:allow (base64 of the authenticator name)
 PD_ID_NAME=$(mf .vc.presentationDefinition.identifier); PD_DISPLAY=$(mf .vc.presentationDefinition.displayName)
 TEMPLATE_ID_NAME=$(isj .credential.identifier)
 [[ "$(mf .vc.credential)" == "$TEMPLATE_ID_NAME" ]] || fail "manifest vc.credential '$(mf .vc.credential)' is not issuer $ISSUER's credential '$TEMPLATE_ID_NAME'"
@@ -312,6 +316,11 @@ must 200 "set trusted issuer"; ok "$PD_ID_NAME ($PD_ID) trusts $G/oid4vci (PEM)"
 
 # ─── C3: Personal Wallet connection ──────────────────────────────────────────
 log "C3: connection $WALLET_IDP"
+CODE=$(api "$SUPER" GET "$SV1/identity-providers/meta/federated-authenticators"); must 200 "list authenticator types"
+if jq -e '.[]?|select(.name=="PresentationAuthenticator")' "$RESP" >/dev/null; then
+  VP_AUTHN_NAME="PresentationAuthenticator"; VP_AUTHN_ID="UHJlc2VudGF0aW9uQXV0aGVudGljYXRvcg"  # gitleaks:allow
+fi
+log "    wallet authenticator: $VP_AUTHN_NAME"
 CODE=$(api "$SUPER" GET "$SV1/identity-providers?filter=$(jq -rn --arg n "name eq $WALLET_IDP" '$n|@uri')"); must 200 "lookup connection"
 W_ID=$(jq -r '.identityProviders[0].id // empty' "$RESP")
 if [[ -z "$W_ID" ]]; then
@@ -321,8 +330,21 @@ if [[ -z "$W_ID" ]]; then
   must 201 "create connection"
   CODE=$(api "$SUPER" GET "$SV1/identity-providers?filter=$(jq -rn --arg n "name eq $WALLET_IDP" '$n|@uri')"); W_ID=$(jq -r '.identityProviders[0].id' "$RESP")
 else
-  CODE=$(api "$SUPER" PUT "$SV1/identity-providers/$W_ID/federated-authenticators/$VP_AUTHN_ID" "$(jq -nc --arg a "$VP_AUTHN_ID" --arg pd "$PD_ID" \
-    '{authenticatorId:$a,isEnabled:true,isDefault:true,properties:[{key:"presentationDefinitionId",value:$pd}]}')"); must 200 "update VP authenticator"
+  CODE=$(api "$SUPER" GET "$SV1/identity-providers/$W_ID/federated-authenticators"); must 200 "read connection authenticators"
+  if jq -e --arg a "$VP_AUTHN_ID" '.authenticators[]?|select(.authenticatorId==$a)' "$RESP" >/dev/null; then
+    CODE=$(api "$SUPER" PUT "$SV1/identity-providers/$W_ID/federated-authenticators/$VP_AUTHN_ID" "$(jq -nc --arg a "$VP_AUTHN_ID" --arg pd "$PD_ID" \
+      '{authenticatorId:$a,isEnabled:true,isDefault:true,properties:[{key:"presentationDefinitionId",value:$pd}]}')"); must 200 "update VP authenticator"
+  else
+    # Connection created on an older build still carries the old authenticator: ADD the new one as default and KEEP
+    # the old one (non-default). Apps whose login steps still name the old authenticator (setup-is-identity-resources
+    # adds "$WALLET_IDP/<default authenticator>") otherwise fail to load at all — IS NPE in
+    # ApplicationDAOImpl.getLocalAndOutboundAuthenticationConfig (HTTP 500, login → retry.do; hit 2026-12-07).
+    # C4 below then points the login apps at the new authenticator.
+    OLD_AUTHNS=$(jq -c --arg pd "$PD_ID" '[.authenticators[]? | {authenticatorId, isEnabled:true, isDefault:false, properties:[{key:"presentationDefinitionId",value:$pd}]}]' "$RESP")
+    CODE=$(api "$SUPER" PUT "$SV1/identity-providers/$W_ID/federated-authenticators" "$(jq -nc --arg a "$VP_AUTHN_ID" --arg pd "$PD_ID" --argjson old "$OLD_AUTHNS" \
+      '{defaultAuthenticatorId:$a,authenticators:([{authenticatorId:$a,isEnabled:true,isDefault:true,properties:[{key:"presentationDefinitionId",value:$pd}]}] + $old)}')")
+    must 200 "add $VP_AUTHN_NAME to $WALLET_IDP"; ok "$WALLET_IDP: $VP_AUTHN_NAME added as default (old authenticator kept for existing apps)"
+  fi
 fi
 # No group claim (roleClaim) — with one, JIT re-syncs and wipes local roles; groups can't be mapped anyway on this build.
 CODE=$(api "$SUPER" PUT "$SV1/identity-providers/$W_ID/claims" '{"userIdClaim":{"uri":"email"},"roleClaim":{"uri":""},"mappings":[
@@ -338,8 +360,8 @@ for LAPP in $(jq -r '.vc.loginApps // [] | .[]' "$MANIFEST"); do
   log "C4: $LAPP login flow"
   CUST_APP=$(app_id "$SUPER" "$S" "$LAPP"); [[ -n "$CUST_APP" ]] || fail "$LAPP missing — run setup-is-identity-resources.sh --usecase $UC"
   CODE=$(api "$SUPER" GET "$SV1/applications/$CUST_APP"); must 200 "read $LAPP"
-  BODY=$(jq -c --arg s "$LOGIN_SCRIPT" --arg w "$WALLET_IDP" '.authenticationSequence | {authenticationSequence:{type:"USER_DEFINED",subjectStepId:(.subjectStepId//1),
-    attributeStepId:(.attributeStepId//1),steps:[.steps[]|if .id==1 and ([.options[].idp]|index($w)|not) then .options += [{idp:$w,authenticator:"VPAuthenticator"}] else . end],script:$s}}' "$RESP")
+  BODY=$(jq -c --arg s "$LOGIN_SCRIPT" --arg w "$WALLET_IDP" --arg va "$VP_AUTHN_NAME" '.authenticationSequence | {authenticationSequence:{type:"USER_DEFINED",subjectStepId:(.subjectStepId//1),
+    attributeStepId:(.attributeStepId//1),steps:[.steps[]|if .id==1 then (.options |= (map(select(.idp!=$w)) + [{idp:$w,authenticator:$va}])) else . end],script:$s}}' "$RESP")
   CODE=$(api "$SUPER" PATCH "$SV1/applications/$CUST_APP" "$BODY"); must '200|204' "update login flow of $LAPP"
   ok "$LAPP: step 1 + $WALLET_IDP, TOTP skipped after wallet logins"
 done

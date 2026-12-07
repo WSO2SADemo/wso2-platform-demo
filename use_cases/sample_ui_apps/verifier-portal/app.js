@@ -25,7 +25,13 @@ const DEFINITION_ID      = process.env.DEFINITION_ID     || '1c666a92-0acd-4fc6-
 const PORT               = parseInt(process.env.APP_PORT || '3001', 10);
 
 const TOKEN_ENDPOINT     = ORG_ID ? `/t/carbon.super/o/${ORG_ID}/oauth2/token` : '/oauth2/token';
-const VERIFY_API         = ORG_ID ? '/t/carbon.super/o/api/server/v1/openid4vp/vc-verifications' : '/api/server/v1/openid4vp/vc-verifications';
+// Verification API. product-is master (IS image -cds, 2026-12-03) moved it to the OpenID4VP webapp:
+// POST {base}/verification-sessions, GET {base}/verification-sessions/{id}/status, GET {base}/verification-sessions/{id}
+// (result: {status, credential:{vct, claims, issuer, ...}, keyBinding, verifiedAt}). Older builds: the management API
+// below ({status, presentation, errors}). The portal tries the new API first and remembers which one answered.
+const SESSIONS_API       = ORG_ID ? `/o/${ORG_ID}/oid4vp/verification-sessions` : '/oid4vp/verification-sessions';
+const LEGACY_VERIFY_API  = ORG_ID ? '/t/carbon.super/o/api/server/v1/openid4vp/vc-verifications' : '/api/server/v1/openid4vp/vc-verifications';
+let VERIFY_API           = SESSIONS_API;
 const VERIFY_SCOPES      = ORG_ID ? 'internal_org_vc_verification_create%20internal_org_vc_verification_view' : 'internal_vc_verification_create%20internal_vc_verification_view';
 
 // Axios client for IS — skips self-signed cert check (dev only)
@@ -81,11 +87,16 @@ app.post('/verify', async (req, res) => {
   try {
     const token = await getAccessToken();
 
-    const resp = await isClient.post(
-      VERIFY_API,
-      { presentationDefinitionIdentifier: DEFINITION_ID },
-      { headers: authHeaders(token) },
-    );
+    const body = { presentationDefinitionIdentifier: DEFINITION_ID };
+    let resp;
+    try {
+      resp = await isClient.post(VERIFY_API, body, { headers: authHeaders(token) });
+    } catch (e) {
+      // New API not there (older IS build): fall back to the legacy management API once.
+      if (VERIFY_API !== SESSIONS_API || ![403, 404].includes(e.response?.status)) throw e;
+      VERIFY_API = LEGACY_VERIFY_API;
+      resp = await isClient.post(VERIFY_API, body, { headers: authHeaders(token) });
+    }
 
     const { requestId, walletUrl } = resp.data;
     sessions.get(sessionId).requestId = requestId;
@@ -108,6 +119,20 @@ app.post('/verify', async (req, res) => {
   }
 });
 
+// New-API result -> the legacy `presentation` shape that views/result.ejs renders.
+function toPresentation(r) {
+  const c = r.credential || {};
+  return {
+    format: c.format,
+    submittedAt: r.verifiedAt,
+    keyBinding: r.keyBinding,
+    credentials: [{
+      type: c.vct, claims: c.claims || {}, issuer: c.issuer, signingAlgorithm: c.signingAlgorithm,
+      issuedAt: c.issuedAt, expiresAt: c.expiresAt, format: c.format,
+    }],
+  };
+}
+
 // Poll endpoint — browser calls this every 2s from the verify page
 app.get('/session/:id', async (req, res) => {
   const session = sessions.get(req.params.id);
@@ -116,20 +141,32 @@ app.get('/session/:id', async (req, res) => {
   if (session.status === 'pending' && session.requestId) {
     try {
       const token = await getAccessToken();
-      const resp = await isClient.get(
-        `${VERIFY_API}/${session.requestId}`,
-        { headers: authHeaders(token) },
-      );
-
-      console.log('[VP STATUS RAW]', JSON.stringify(resp.data, null, 2));
-      const { status, presentation, errors } = resp.data;
-
-      if (status === 'VERIFIED') {
-        session.status = 'verified';
-        session.presentation = presentation || null;
-      } else if (status === 'FAILED') {
-        session.status = 'error';
-        session.error  = (errors && errors.length) ? errors[0] : 'Verification failed';
+      const headers = { headers: authHeaders(token) };
+      if (VERIFY_API === SESSIONS_API) {
+        // New API: cheap status poll, then the full result once it is terminal.
+        const st = (await isClient.get(`${VERIFY_API}/${session.requestId}/status`, headers)).data;
+        if (st.status === 'VERIFIED' || st.status === 'FAILED') {
+          const r = (await isClient.get(`${VERIFY_API}/${session.requestId}`, headers)).data;
+          console.log('[VP RESULT RAW]', JSON.stringify(r, null, 2));
+          if (r.status === 'VERIFIED') {
+            session.status = 'verified';
+            session.presentation = toPresentation(r);
+          } else {
+            session.status = 'error';
+            session.error  = r.errorDescription || r.errorType || st.errorType || 'Verification failed';
+          }
+        }
+      } else {
+        const resp = await isClient.get(`${VERIFY_API}/${session.requestId}`, headers);
+        console.log('[VP STATUS RAW]', JSON.stringify(resp.data, null, 2));
+        const { status, presentation, errors } = resp.data;
+        if (status === 'VERIFIED') {
+          session.status = 'verified';
+          session.presentation = presentation || null;
+        } else if (status === 'FAILED') {
+          session.status = 'error';
+          session.error  = (errors && errors.length) ? errors[0] : 'Verification failed';
+        }
       }
       // ACTIVE — keep polling
     } catch (err) {
