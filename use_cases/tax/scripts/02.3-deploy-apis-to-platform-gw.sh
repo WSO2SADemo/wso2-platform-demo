@@ -209,7 +209,13 @@ deploy_platform_api() {
   apictl import api -f "$ARTEFACTS_DIR/${artefact_name}" -e "$APICTL_ENV" --update --preserve-provider=false --insecure
 
   local api_id
-  api_id=$(api_get "${APIM_URL}/api/am/publisher/v4/apis?query=name:${artefact_name}" | python3 -c "import sys,json; print(json.load(sys.stdin)['list'][0]['id'])")
+  # The Publisher search index can lag a freshly imported API by a few seconds (hit 2026-12-07, retail first deploy).
+  api_id=""
+  for _try in 1 2 3 4 5 6 7 8 9 10; do
+    api_id=$(api_get "${APIM_URL}/api/am/publisher/v4/apis?query=name:${artefact_name}" | python3 -c "import sys,json; l=json.load(sys.stdin).get('list') or []; print(l[0]['id'] if l else '')")
+    [[ -n "$api_id" ]] && break; sleep 2
+  done
+  [[ -n "$api_id" ]] || { echo "[ERROR] ${artefact_name} not found in the Publisher after import"; exit 1; }
   [[ -n "$api_id" ]] || fail "Could not resolve API id for ${artefact_name} after import"
   log "${artefact_name} id: ${api_id}"
 

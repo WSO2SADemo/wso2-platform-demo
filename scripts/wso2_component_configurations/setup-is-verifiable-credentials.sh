@@ -292,16 +292,21 @@ openssl x509 -in "$GOV_PEM" -noout >/dev/null || fail "invalid $ISSUER PEM"; ok 
 # ─── C2: presentation definition + trusted issuer (gov, PEM) ─────────────────
 log "C2: presentation definition $PD_ID_NAME"
 PD_CRED=$(jq -c --arg t "$TEMPLATE_ID_NAME" --arg f "$TPL_FORMAT" '[{id:$t,type:$t,format:$f,claims:[.vc.presentationDefinition.claims[]|{path,mandatory}]}]' "$MANIFEST")
-CODE=$(api "$SUPER" GET "$SV1/openid4vp/presentation-definitions"); must 200 "list presentation definitions"
+# The management API moved from $SV1/openid4vp/presentation-definitions to $SV1/presentation-definitions in the
+# product-is master build (image -cds, 2026-12-03); the old path is unmapped there and answers 403. Use whichever works.
+PD_API="$SV1/presentation-definitions"
+CODE=$(api "$SUPER" GET "$PD_API")
+if [[ "$CODE" != 200 ]]; then PD_API="$SV1/openid4vp/presentation-definitions"; CODE=$(api "$SUPER" GET "$PD_API"); fi
+must 200 "list presentation definitions"
 PD_ID=$(jq -r --arg i "$PD_ID_NAME" '.presentationDefinitions[]?|select(.identifier==$i)|.id' "$RESP")
 if [[ -z "$PD_ID" ]]; then
-  CODE=$(api "$SUPER" POST "$SV1/openid4vp/presentation-definitions" "$(jq -nc --arg i "$PD_ID_NAME" --arg dn "$PD_DISPLAY" --argjson c "$PD_CRED" '{identifier:$i,displayName:$dn,credentials:$c}')")
+  CODE=$(api "$SUPER" POST "$PD_API" "$(jq -nc --arg i "$PD_ID_NAME" --arg dn "$PD_DISPLAY" --argjson c "$PD_CRED" '{identifier:$i,displayName:$dn,credentials:$c}')")
   must 201 "create presentation definition"; PD_ID=$(jq -r .id "$RESP")
 else
-  CODE=$(api "$SUPER" PATCH "$SV1/openid4vp/presentation-definitions/$PD_ID" "$(jq -nc --arg dn "$PD_DISPLAY" --argjson c "$PD_CRED" '{displayName:$dn,credentials:$c}')")
+  CODE=$(api "$SUPER" PATCH "$PD_API/$PD_ID" "$(jq -nc --arg dn "$PD_DISPLAY" --argjson c "$PD_CRED" '{displayName:$dn,credentials:$c}')")
   must 200 "update presentation definition"
 fi
-CODE=$(api "$SUPER" PUT "$SV1/openid4vp/presentation-definitions/$PD_ID/credentials/$TEMPLATE_ID_NAME/issuer-configs" \
+CODE=$(api "$SUPER" PUT "$PD_API/$PD_ID/credentials/$TEMPLATE_ID_NAME/issuer-configs" \
   "$(jq -nc --arg u "$G/oid4vci" --arg k "$(base64 < "$GOV_PEM" | tr -d '\n')" '{issuerConfigs:[{keySourceType:"pem",issuerUrl:$u,keySource:$k}]}')")
 must 200 "set trusted issuer"; ok "$PD_ID_NAME ($PD_ID) trusts $G/oid4vci (PEM)"
 

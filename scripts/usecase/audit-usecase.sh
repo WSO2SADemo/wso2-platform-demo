@@ -59,7 +59,7 @@ for rid in $(jq -r '.apiResources[]?|select(.type=="BUSINESS" or .type=="MCP")|.
 done
 CODE=$(is_http GET "/api/server/v1/organizations?limit=100");              lines is-org        "$(jq -r '.organizations[]?.name' "$RESP")"
 CODE=$(is_http GET "/api/server/v1/identity-providers?limit=100");         lines is-connection "$(jq -r '.identityProviders[]?.name' "$RESP")"
-CODE=$(is_http GET "/api/server/v1/openid4vp/presentation-definitions");   lines is-presentation-def "$(jq -r '.presentationDefinitions[]?.identifier' "$RESP")"
+CODE=$(is_http GET "/api/server/v1/presentation-definitions"); [[ "$CODE" == 200 ]] || CODE=$(is_http GET "/api/server/v1/openid4vp/presentation-definitions");   lines is-presentation-def "$(jq -r '.presentationDefinitions[]?.identifier' "$RESP")"
 for iss in $(ls "$ROOT_DIR"/vc_issuers 2>/dev/null); do
   isf="$ROOT_DIR/vc_issuers/$iss/issuer.json"; ten=$(jq -r .tenant.domain "$isf"); ck=$(jq -r '.tenant.credentialsKey // .tenant.domain' "$isf")
   a=$(cred ".IdentityServer740.$ck.admin.username"); p=$(cred ".IdentityServer740.$ck.admin.password"); [[ -z "$a" ]] && continue
