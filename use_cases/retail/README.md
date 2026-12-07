@@ -29,6 +29,12 @@ return-refund workflow, B2B partner orgs, wallet (VC) login.
 | ana@swiftparcel / carmen@balticfashion | B2B portal + customer portal: return pickups / Riga-Tallinn franchise orders |
 | guardrail lab | sizes / care / returns on-topic; other customers' orders, "return worn clothes as new" blocked; PII entity `MEMBER_ID` = `NV[0-9]{8}` |
 
+## Agent Manager (Phase E)
+
+- MCP server on Devant: GitHub `ramindu90/iPaaSMocks`, folder `retailmcp` (10 tools, same code as `mock_retail_backend`)
+- Python agent: GitHub `ramindu90/amp-python-agents`, **Project Path `retail`** — its README is the runbook (Parts A–F)
+- Diagram: [`docs/architecture-agents.svg`](docs/architecture-agents.svg) (PNG + @2x next to it)
+
 ## Run
 
 - Deploy / switch: `scripts/usecase/switch-usecase.sh retail` (tears down the active use case first; ~25 min offline)
