@@ -10,6 +10,7 @@ import ballerina/http;
 import ballerina/log;
 import ballerina/mcp;
 import ballerina/time;
+import ballerina/url;
 
 isolated class ScenarioMcpToolKit {
     *ai:McpBaseToolKit;
@@ -158,7 +159,7 @@ isolated function authHeaders(McpConfig cfg) returns map<string>|error {
         return {[cfg.apiKeyHeader]: cfg.apiKey};
     }
     if cfg.auth == "oauth" {
-        return {"Authorization": "Bearer " + check agentIdToken()};
+        return {"Authorization": "Bearer " + check agentIdToken(cfg.url)};
     }
     return {};
 }
@@ -171,7 +172,9 @@ type CachedToken record {|
 
 isolated CachedToken tokenCache = {token: "", expiry: 0};
 
-isolated function agentIdToken() returns string|error {
+// The token is requested for the MCP URL (RFC 8707 "resource"), like Agent Manager's own samples and the
+// Python specialist: the OAuth-secured MCP proxy checks the token's audience.
+isolated function agentIdToken(string mcpUrl) returns string|error {
     decimal now = <decimal>time:utcNow()[0];
     lock {
         if tokenCache.token != "" && now < tokenCache.expiry - 30d {
@@ -179,10 +182,10 @@ isolated function agentIdToken() returns string|error {
         }
     }
     http:Client idp = check new (env("AMP_AGENTID_TOKEN_ENDPOINT"), {httpVersion: http:HTTP_1_1});
-    string body = "grant_type=client_credentials";
+    string body = "grant_type=client_credentials&resource=" + check url:encode(mcpUrl, "UTF-8");
     string scopes = env("AMP_AGENTID_SCOPES");
     if scopes != "" {
-        body += "&scope=" + scopes;
+        body += "&scope=" + check url:encode(scopes, "UTF-8");
     }
     string basic = (env("AMP_AGENTID_CLIENT_ID") + ":" + env("AMP_AGENTID_CLIENT_SECRET")).toBytes().toBase64();
     http:Request req = new;
@@ -194,6 +197,6 @@ isolated function agentIdToken() returns string|error {
     lock {
         tokenCache = {token, expiry: now + (exp is int ? <decimal>exp : 300d)};
     }
-    log:printInfo("Minted AgentID access token for the MCP proxy");
+    log:printInfo("Minted AgentID access token for the MCP proxy", mcpUrl = mcpUrl);
     return token;
 }
