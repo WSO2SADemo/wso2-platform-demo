@@ -77,7 +77,7 @@ A2A agents need Agent Manager **2026.11.0 STS / Cloud**. The 1.0.0 LTS line does
 
 **Prerequisites:**
 - The pack's MCP server on Devant, as in `amp-python-agents/<pack>/README.md` Part A: `retailmcp` etc., scale-to-zero off, Production URL ending in `/mcp`.
-- This folder in a GitHub repository that Agent Manager can read. The Project Paths below assume the platform repo; if Agent Manager can't read it, copy the two agent folders into `ramindu90/amp-python-agents/a2a/` and use those paths.
+- This folder in a GitHub repository that Agent Manager can read. The Project Paths below assume the platform repo. The same two agents are also in `ramindu90/amp-python-agents` (Project Paths `a2a/concierge-agent` and `a2a/specialist-agent`); refresh that copy with `./sync-to-amp-python-agents.sh` after a change here, then commit and push there.
 
 ### 1. Shared resources (once per organization)
 
