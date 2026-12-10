@@ -151,6 +151,7 @@ From a terminal: `CHAT_URL=<concierge invoke url> CHAT_KEY=<key> A2A_URL=<specia
 | Concierge says the specialist is unavailable (HTTP 400) | The `A2A-Version` header is missing. The concierge always sends it, so the URL likely isn't the specialist's invoke URL |
 | … (HTTP 401) | `SPECIALIST_A2A_API_KEY` is wrong or revoked, or the endpoint auth changed |
 | … (HTTP 404/503) | Specialist suspended or not deployed in this environment |
+| Specialist restarts in a loop, 503 "upstream connect error" at the gateway, log ends in `ImportError: cannot import name 'OTEL_PYTHON_LOGGER_PROVIDER'` | FastAPI ≥ 0.140 clashes with the OpenTelemetry that auto instrumentation injects; keep `fastapi==0.139.0` in `requirements.txt` |
 | Specialist fails every task with JSON-RPC `-32603` | `a2a-sdk` older than 1.1.5 with auto instrumentation; keep the pin in `requirements.txt` |
 | `tools: []` on `/health` | MCP proxy unreachable, Devant cold start, or the proxy denies the tools; see the logs ("MCP tools ready … offered=") |
 | Ballerina build fails on the buildpack | `distribution` must be 2201.13.x |
