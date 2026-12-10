@@ -21,7 +21,7 @@ const SESSION_ID = `issue-session-${Date.now()}`;
 const labelName = (l) => (typeof l === 'string' ? l : l?.name || '');
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString('en-IE', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 
-export default function IssueManagement({ accessToken }) {
+export default function IssueManagement({ accessToken, onAgentToken }) {
   const base = config.issueApiBase;
   const [state, setState] = useState('OPEN');
   const [issues, setIssues] = useState([]);
@@ -59,7 +59,19 @@ export default function IssueManagement({ accessToken }) {
     }
   };
 
+  // The token the agent sends to the GitHub MCP proxy, for the token panel (refreshed on load and after each chat).
+  const loadAgentToken = async () => {
+    if (!accessToken || !onAgentToken) return;
+    try {
+      const t = await get('/agent_token');
+      onAgentToken({ token: t.access_token, mcpUrl: t.mcp_url });
+    } catch {
+      // panel just stays empty
+    }
+  };
+
   useEffect(() => { load(); }, [accessToken, state, base]);
+  useEffect(() => { loadAgentToken(); }, [accessToken, base]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
   const openIssue = async (n) => {
@@ -90,6 +102,7 @@ export default function IssueManagement({ accessToken }) {
       setMessages((m) => [...m, { role: 'agent', text: `Error: ${e.message}` }]);
     } finally {
       setSending(false);
+      loadAgentToken();
     }
   };
 

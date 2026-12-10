@@ -50,6 +50,16 @@ service /retail_issues on issueListener {
         return r is error ? failure(r) : r;
     }
 
+    // The is740 token this agent currently sends to the githubmcp proxy (client_credentials of github.mcpClient),
+    // shown in the portal's token panel so it can be pasted into the API Portal's MCP playground. Demo only.
+    resource function get agent_token() returns json|http:InternalServerError {
+        string|error token = mcpToken();
+        if token is error {
+            return failure(token);
+        }
+        return {access_token: token, token_type: "Bearer", mcp_url: publicGithubMcpUrl};
+    }
+
     resource function post chat(ChatRequest req) returns ChatResponse|http:InternalServerError {
         string sessionId = req.sessionId ?: uuid:createType4AsString();
         string|error answer = chat(sessionId, req.message);

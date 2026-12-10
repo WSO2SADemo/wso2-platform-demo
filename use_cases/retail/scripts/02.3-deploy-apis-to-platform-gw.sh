@@ -379,6 +379,7 @@ deploy_platform_api "PlatformRetailIssueAPI" "{
     '/retail_issues/issues': '',
     '/retail_issues/issues/{number}': '',
     '/retail_issues/commits': '',
+    '/retail_issues/agent_token': '',
     '/retail_issues/chat': '',
 }"
 

@@ -17,6 +17,7 @@ export default function EmployeeDashboard({ curitySession }) {
   const curityUser = isCurity ? (decodeJwt(curitySession.idToken) || {}) : null;
 
   const [section, setSection] = useState("returns");   // sidebar: "returns" | "issues"
+  const [issueAgent, setIssueAgent] = useState({ token: null, mcpUrl: "" });   // Issue management: the agent's GitHub MCP token
   const [searchTerm, setSearchTerm] = useState("");
   const [members, setMembers] = useState([]);
   const [returns, setReturns] = useState([]);
@@ -364,14 +365,16 @@ export default function EmployeeDashboard({ curitySession }) {
           {/* Token Info Panel — left side, next to the nav sidebar (see
               retail-customer-portal's TokenInfoPanel.jsx for the pattern) */}
           <div style={{ padding: '20px 0 20px 20px' }}>
-            <TokenInfoPanel accessToken={accessToken} oboToken={oboToken} agentToken={agentToken} isCurity={isCurity} />
+            <TokenInfoPanel accessToken={accessToken} oboToken={oboToken} isCurity={isCurity}
+              agentToken={section === 'issues' ? issueAgent.token : agentToken}
+              issueMode={section === 'issues'} issueMcpUrl={issueAgent.mcpUrl} />
           </div>
 
           {/* Main Content */}
           <div style={{ flex: 1, padding: '20px 40px 40px 20px', overflowY: 'auto' }}>
 
             {section === 'issues' ? (
-              <IssueManagement accessToken={accessToken} />
+              <IssueManagement accessToken={accessToken} onAgentToken={setIssueAgent} />
             ) : isCheckingPermissions ? (
               <div style={{ textAlign: 'center', marginTop: '100px', color: '#64748b' }}>Checking permissions...</div>
             ) : isCurity && listError ? (

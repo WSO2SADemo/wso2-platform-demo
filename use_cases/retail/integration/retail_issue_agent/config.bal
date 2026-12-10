@@ -6,6 +6,8 @@ configurable string githubMcpUrl = "http://ai-gw-gateway-runtime.ai-gw.svc.clust
 // Claude through the AI Gateway's generic Claude Code proxy (scripts/usecase/claude-code-proxy.sh):
 // prompt decorator (web development only), regex guardrail, token rate limit, llm-cost.
 configurable string claudeProxyUrl = "http://ai-gw-gateway-runtime.ai-gw.svc.cluster.local:18080/retail/claudecodeproxy";
+// The same proxy as seen from outside the cluster (shown next to the agent token in the portal).
+configurable string publicGithubMcpUrl = "http://ai.gw.demo.choreolabs.com:18080/githubmcp/mcp";
 configurable string claudeModel = "claude-haiku-4-5";
 // The Claude Code proxy's regex guardrail only lets requests through whose first message names the
 // claude-code-demo folder (a Claude Code environment line). This agent works on the same demo project.

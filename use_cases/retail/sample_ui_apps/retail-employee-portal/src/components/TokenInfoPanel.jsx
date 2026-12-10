@@ -36,7 +36,9 @@ function ClaimRow({ label, value }) {
 
 // isCurity: logged in via Curity (auth/curityAuth.js) — only the direct-call section
 // applies; the agent/OBO sections are IS-specific and are hidden.
-export default function TokenInfoPanel({ accessToken, oboToken, agentToken, isCurity = false }) {
+// issueMode (Issue management page): the agent section shows the is740 token retail_issue_agent sends to the AI
+// Gateway's GitHub MCP proxy (copy it into the API Portal's MCP playground); no OBO section there.
+export default function TokenInfoPanel({ accessToken, oboToken, agentToken, isCurity = false, issueMode = false, issueMcpUrl = '' }) {
   const [copied, setCopied] = useState(null);
   const [decodedOpen, setDecodedOpen] = useState({});
 
@@ -56,8 +58,8 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken, isCu
       key: 'direct',
       icon: '👤',
       title: 'Direct API Calls',
-      subtitle: 'Customer orders & returns data',
-      url: isCurity ? config.curity.apiBase : config.agentApiBase,
+      subtitle: issueMode ? 'Issue API (issues, commits, chat)' : 'Customer orders & returns data',
+      url: issueMode ? config.issueApiBase : (isCurity ? config.curity.apiBase : config.agentApiBase),
       tokenLabel: isCurity ? 'User Access Token (issued by Curity)' : 'User Access Token',
       tokenValue: accessToken,
       decoded: accessToken ? decodeJwt(accessToken) : null,
@@ -69,11 +71,11 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken, isCu
       key: 'agent',
       icon: '🤖',
       title: "Agent's Own Identity",
-      subtitle: 'actor_token · own listAllOrders/getAllReturns calls',
-      url: config.mcpServerUrl,
-      tokenLabel: 'Agent Credential Token',
+      subtitle: issueMode ? 'Issue agent → GitHub MCP proxy on the AI Gateway' : 'actor_token · own listAllOrders/getAllReturns calls',
+      url: issueMode ? issueMcpUrl : config.mcpServerUrl,
+      tokenLabel: issueMode ? 'GitHub MCP Token (copy for the API Portal MCP playground)' : 'Agent Credential Token',
       tokenValue: agentToken,
-      tokenDesc: 'IS client credentials · Backend',
+      tokenDesc: issueMode ? 'is740 client credentials · Backend · refreshed after each chat' : 'IS client credentials · Backend',
       decoded: agentToken ? decodeJwt(agentToken) : null,
       color: '#7c3aed',
       bg: '#faf5ff',
@@ -93,7 +95,7 @@ export default function TokenInfoPanel({ accessToken, oboToken, agentToken, isCu
       bg: '#faf5ff',
       border: '#ddd6fe',
     },
-  ].filter(section => !isCurity || section.key === 'direct');
+  ].filter(section => (!isCurity || section.key === 'direct') && !(issueMode && section.key === 'obo'));
 
   return (
     <div style={{

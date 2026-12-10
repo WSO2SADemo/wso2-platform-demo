@@ -70,6 +70,20 @@ paths:
         optional: false
         security-types:
         - oauth2
+  /retail_issues/agent_token:
+    get:
+      description: The is740 token the agent sends to the AI Gateway's GitHub MCP proxy (demo, for the API Portal MCP playground).
+      responses:
+        '200':
+          description: ok
+      security:
+      - default: []
+      x-auth-type: Application & Application User
+      x-throttling-tier: Unlimited
+      x-wso2-application-security:
+        optional: false
+        security-types:
+        - oauth2
   /retail_issues/chat:
     post:
       description: Chat with the issue management agent. Pass the returned session_id back as sessionId to keep the conversation.
