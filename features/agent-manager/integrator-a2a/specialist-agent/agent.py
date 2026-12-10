@@ -23,6 +23,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt import ToolNode, create_react_agent
 
 from config import Config
+from tracing import SpanCallback, agent_span, set_agent_output
 
 log = logging.getLogger("specialist-agent")
 
@@ -151,14 +152,19 @@ class SpecialistExecutor(AgentExecutor):
         await updater.start_work()
         try:
             agent = await ENGINE.get()
-            result = await agent.ainvoke(
-                {"messages": [HumanMessage(content=text)]},
-                config={"configurable": {"thread_id": context.context_id or context.task_id}},
-            )
-            answer = next(
-                (m.content for m in reversed(result["messages"]) if isinstance(m, AIMessage) and m.content),
-                "No answer.",
-            )
+            with agent_span(SPEC["name"], context.task_id, context.context_id, text) as span:
+                result = await agent.ainvoke(
+                    {"messages": [HumanMessage(content=text)]},
+                    config={
+                        "configurable": {"thread_id": context.context_id or context.task_id},
+                        "callbacks": [SpanCallback()],
+                    },
+                )
+                answer = next(
+                    (m.content for m in reversed(result["messages"]) if isinstance(m, AIMessage) and m.content),
+                    "No answer.",
+                )
+                set_agent_output(span, str(answer))
             await updater.add_artifact([new_text_part(str(answer))], name="answer.txt", last_chunk=True)
             await updater.complete(updater.new_agent_message([new_text_part("Done.")]))
             log.info("task %s completed", context.task_id)
