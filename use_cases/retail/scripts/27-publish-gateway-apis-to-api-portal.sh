@@ -28,7 +28,10 @@ if [[ -z "${TOKEN_FILE:-}" ]]; then
 fi
 PORTAL="https://apiportal.demo.choreolabs.com/api-portal/api/v0.9"
 SELFHOSTED_GW="https://selfhosted-gw.demo.choreolabs.com:8443"
-AI_GW="https://ai.gw.demo.choreolabs.com:18443"
+# The AI Gateway's browser ingress (443, trusted mkcert cert, CORS for the API Portal incl. MCP session headers):
+# :18443 serves a self-signed cert that only names the in-cluster service (pinned by the agents), so browsers
+# (the MCP playground, try-it) fail there with ERR_CERT_AUTHORITY_INVALID.
+AI_GW="https://ai.gw.demo.choreolabs.com"
 
 log()  { echo "[INFO]  $*" >&2; }
 ok()   { echo "[OK]    $*" >&2; }
