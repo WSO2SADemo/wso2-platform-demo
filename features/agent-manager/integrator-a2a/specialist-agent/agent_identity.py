@@ -44,16 +44,19 @@ class AgentIdentityAuth(httpx.Auth):
         async with self._lock:
             if self._token and time.monotonic() < self._expiry:
                 return self._token
+            data = {"grant_type": "client_credentials", "scope": self._cfg.agentid_scopes}
+            auth = (self._cfg.agentid_client_id, self._cfg.agentid_client_secret)
             async with httpx.AsyncClient(timeout=10) as client:
+                # The documented request (Agent Manager Cloud guide "Use AgentID in platform-hosted
+                # agents") has no "resource"; Agent Manager's samples send one. Try with it, and
+                # without it if the token endpoint refuses (4xx).
                 response = await client.post(
-                    self._cfg.agentid_token_endpoint,
-                    data={
-                        "grant_type": "client_credentials",
-                        "scope": self._cfg.agentid_scopes,
-                        "resource": self._resource,
-                    },
-                    auth=(self._cfg.agentid_client_id, self._cfg.agentid_client_secret),
+                    self._cfg.agentid_token_endpoint, data={**data, "resource": self._resource}, auth=auth
                 )
+                if 400 <= response.status_code < 500:
+                    log.warning("AgentID token request with resource refused (HTTP %s), retrying without it",
+                                response.status_code)
+                    response = await client.post(self._cfg.agentid_token_endpoint, data=data, auth=auth)
                 response.raise_for_status()
                 token_data = response.json()
             self._token = token_data["access_token"]

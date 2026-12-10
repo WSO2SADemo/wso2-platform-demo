@@ -143,6 +143,19 @@ From a terminal: `CHAT_URL=<concierge invoke url> CHAT_KEY=<key> A2A_URL=<specia
 | Guardrail | Add a guardrail (e.g. PII or prompt decorator) to the concierge's LLM configuration | Applied without a redeploy |
 | Evaluate | Add evaluators/monitors to both agents | Scores per agent over time |
 
+### 6. MCP proxy on OAuth (AgentID), retail
+
+Per Agent Manager Cloud docs ("Authorize Agent Access to MCP Tools", "Use AgentID in platform-hosted agents"): scopes are defined once per proxy and mapped to tools; roles (bundles of scopes) are per environment and assigned to agents (or groups). **A tool without a scope is open to every authenticated agent**, so give every tool one.
+
+| Scope (on `retail-mcp`) | Tools | Role `nordvik-shopping-assistant-role` | Role `nordvik-returns-agent-role` |
+|---|---|---|---|
+| `orders` | getOrders | yes | yes |
+| `shop` | getMember, searchProducts, placeOrder | yes | |
+| `returns` | getReturns, startReturn | | yes |
+| `backoffice` | listAllOrders, getAllReturns, updateReturnStatus, getPartnerRecords | | |
+
+Set `MCP_AUTH=oauth` on both agents (whether the MCP API key is still injected under OAuth isn't documented), redeploy both, and check the logs for `Minted AgentID access token` and `MCP tools ready … auth="oauth"`. The token request follows the docs (client_credentials, Basic auth, `scope`); both agents add RFC 8707 `resource` and drop it if the token endpoint refuses it.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |

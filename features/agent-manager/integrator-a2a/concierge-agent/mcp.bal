@@ -182,16 +182,22 @@ isolated function agentIdToken(string mcpUrl) returns string|error {
         }
     }
     http:Client idp = check new (env("AMP_AGENTID_TOKEN_ENDPOINT"), {httpVersion: http:HTTP_1_1});
-    string body = "grant_type=client_credentials&resource=" + check url:encode(mcpUrl, "UTF-8");
+    string body = "grant_type=client_credentials";
     string scopes = env("AMP_AGENTID_SCOPES");
     if scopes != "" {
         body += "&scope=" + check url:encode(scopes, "UTF-8");
     }
     string basic = (env("AMP_AGENTID_CLIENT_ID") + ":" + env("AMP_AGENTID_CLIENT_SECRET")).toBytes().toBase64();
-    http:Request req = new;
-    req.setTextPayload(body, "application/x-www-form-urlencoded");
-    req.setHeader("Authorization", "Basic " + basic);
-    json resp = check idp->post("", req);
+    // The documented request (Agent Manager Cloud guide "Use AgentID in platform-hosted agents") has no
+    // "resource"; Agent Manager's samples send one. Try with it, and without it if the token endpoint refuses.
+    json|error resp = tokenRequest(idp, body + "&resource=" + check url:encode(mcpUrl, "UTF-8"), basic);
+    if resp is error {
+        log:printWarn("AgentID token request with resource refused, retrying without it", 'error = resp);
+        resp = tokenRequest(idp, body, basic);
+    }
+    if resp is error {
+        return resp;
+    }
     string token = check resp.access_token;
     json|error exp = resp.expires_in;
     lock {
@@ -199,4 +205,11 @@ isolated function agentIdToken(string mcpUrl) returns string|error {
     }
     log:printInfo("Minted AgentID access token for the MCP proxy", mcpUrl = mcpUrl);
     return token;
+}
+
+isolated function tokenRequest(http:Client idp, string body, string basic) returns json|error {
+    http:Request req = new;
+    req.setTextPayload(body, "application/x-www-form-urlencoded");
+    req.setHeader("Authorization", "Basic " + basic);
+    return idp->post("", req);
 }
