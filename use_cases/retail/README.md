@@ -98,18 +98,11 @@ no Agent Manager tracing, no ICP):
 |---|---|
 | "Explain what this project does." | answered through the gateway |
 | "Give me a recipe for pancakes." | politely declined (Claude Code proxy's prompt decorator) |
-<<<<<<< ours
-| "Using only the github-via-wso2-gateway MCP server, not git or gh, list the branches in …" | no tool for it (`list_branches` not approved) |
-| "… list the latest commits in …" | works (`list_commits` approved) |
-
-The agent is read-only like the allowlist: issues are created on GitHub directly.
-=======
 | "List the branches in ramindu90/ai-governance-demo." | no tool for it (`list_branches` not approved) |
 | "List the latest commits in ramindu90/ai-governance-demo." | works (`list_commits` approved) |
 
 The agent has no git or gh, only the gateway's tools, so the prompts don't need Claude Code's "using only the MCP server"
 wording. It is read-only like the allowlist: issues are created on GitHub directly.
->>>>>>> theirs
 
 ## Run
 
