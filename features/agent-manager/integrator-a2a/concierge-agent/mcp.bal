@@ -11,6 +11,7 @@ import ballerina/log;
 import ballerina/mcp;
 import ballerina/time;
 import ballerina/url;
+import ballerina/lang.array;
 
 isolated class ScenarioMcpToolKit {
     *ai:McpBaseToolKit;
@@ -203,7 +204,7 @@ isolated function agentIdToken(string mcpUrl) returns string|error {
     lock {
         tokenCache = {token, expiry: now + (exp is int ? <decimal>exp : 300d)};
     }
-    log:printInfo("Minted AgentID access token for the MCP proxy", mcpUrl = mcpUrl);
+    log:printInfo("Minted AgentID access token for the MCP proxy", mcpUrl = mcpUrl, scopes = grantedScopes(resp, token));
     return token;
 }
 
@@ -212,4 +213,41 @@ isolated function tokenRequest(http:Client idp, string body, string basic) retur
     req.setTextPayload(body, "application/x-www-form-urlencoded");
     req.setHeader("Authorization", "Basic " + basic);
     return idp->post("", req);
+}
+
+// The scopes the token carries (the response's "scope", else the JWT's scope/scp claim), for the log only:
+// shows whether a role change in Agent Manager reached the token. The token itself is never logged.
+isolated function grantedScopes(json resp, string token) returns string {
+    json|error sc = resp.scope;
+    if sc is string && sc != "" {
+        return sc;
+    }
+    string[] parts = re `\.`.split(token);
+    if parts.length() < 2 {
+        return "?";
+    }
+    string p = parts[1];
+    while p.length() % 4 != 0 {
+        p += "=";
+    }
+    byte[]|error raw = array:fromBase64(re `-`.replaceAll(re `_`.replaceAll(p, "/"), "+"));
+    if raw is error {
+        return "?";
+    }
+    string|error text = string:fromBytes(raw);
+    if text is error {
+        return "?";
+    }
+    json|error claims = text.fromJsonString();
+    if claims !is map<json> {
+        return "?";
+    }
+    json scp = claims["scope"] ?: claims["scp"];
+    if scp is string {
+        return scp;
+    }
+    if scp is json[] {
+        return string:'join(" ", ...scp.map(x => x.toString()));
+    }
+    return "?";
 }

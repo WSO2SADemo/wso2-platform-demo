@@ -64,5 +64,21 @@ class AgentIdentityAuth(httpx.Auth):
             # Refresh at 75% of the lifetime so no request goes out on a token
             # that expires mid-flight.
             self._expiry = time.monotonic() + expires_in * 0.75
-            log.info("Minted AgentID access token for %s (expires_in=%s)", self._resource, expires_in)
+            log.info("Minted AgentID access token for %s (expires_in=%s, scopes=%s)", self._resource, expires_in,
+                     _granted_scopes(token_data))
             return self._token
+
+
+def _granted_scopes(token_data: dict) -> str:
+    """The scopes the token carries (the response's "scope", else the JWT's scope/scp claim), for the log only.
+    Shows whether a role change in Agent Manager reached the token; the token itself is never logged."""
+    if token_data.get("scope"):
+        return str(token_data["scope"])
+    try:
+        import base64, json
+        payload = token_data["access_token"].split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        scp = claims.get("scope", claims.get("scp", "?"))
+        return " ".join(scp) if isinstance(scp, list) else str(scp)
+    except Exception:  # opaque token
+        return "?"
