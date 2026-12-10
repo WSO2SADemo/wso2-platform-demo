@@ -2,6 +2,10 @@
 # protobuf 7 on the PYTHONPATH). Same pin as Agent Manager's samples/a2a-agent.
 a2a-sdk[fastapi]==1.3.0
 uvicorn==0.47.0
+# FastAPI >= 0.140 imports opentelemetry.logs; Agent Manager's auto instrumentation puts an older
+# opentelemetry first on the path, which lacks OTEL_PYTHON_LOGGER_PROVIDER -> ImportError at start-up.
+# 0.139.0 is the version amp-python-agents runs on Agent Manager.
+fastapi==0.139.0
 python-dotenv>=1.0
 
 # Agent engine: same stack as amp-python-agents (LangGraph ReAct, MCP tools via langchain-mcp-adapters).
