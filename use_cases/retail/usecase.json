@@ -398,7 +398,8 @@
       "retail-semantic-guard-proxy"
     ],
     "mcpServers": [
-      "customer-employee-mcp-server"
+      "customer-employee-mcp-server",
+      "githubmcp"
     ]
   },
   "agentManager": {

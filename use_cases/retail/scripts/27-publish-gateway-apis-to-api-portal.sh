@@ -123,5 +123,12 @@ publish mcp-servers "$(meta_json customer-employee-mcp-server "CustomerEmployeeM
   "${AI_GW}/retail/customer-employee-mcp-server/mcp" '["retail","ai-gw","mcp"]')" \
   "$USECASE_DIR/api_portal/customer-employee-mcp-tools.json"
 
+# GitHub MCP proxy (githubmcp, scripts/usecase/github-mcp-proxy.sh): only the tools the gateway's mcp-acl-list approves.
+# api_portal/githubmcp-tools.json = the gateway's tools/list for an is740 client (regenerate after changing allowedTools).
+publish mcp-servers "$(meta_json githubmcp "GitHubMcp" "v1.0.0" \
+  "GitHub MCP server through the AI Gateway: approved read-only tools only (GitHub token held by the gateway, is740 token to call)" MCP \
+  "${AI_GW}/githubmcp/mcp" '["retail","ai-gw","mcp","github"]')" \
+  "$USECASE_DIR/api_portal/githubmcp-tools.json"
+
 [[ "$FAILED" == 0 ]] || fail "Some items failed — see warnings above"
 ok "Done. APIs: $PORTAL/apis   MCP servers: $PORTAL/mcp-servers"
