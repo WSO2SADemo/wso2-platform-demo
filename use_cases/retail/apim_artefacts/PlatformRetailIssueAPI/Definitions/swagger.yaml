@@ -1,3 +1,19 @@
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT access token issued by WSO2 Identity Server 7.4.0 (any client of the is740 issuer; no scope needed),
+        validated by the API Platform Gateway's jwt-auth policy. For a quick try: the token shown in the employee
+        portal's Issue management page under "Agent's Own Identity" works here too.
+    default:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://test.com
+          scopes: {}
 info:
   contact:
     email: support@support.demo.choreolabs.com
@@ -17,6 +33,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
@@ -33,6 +50,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
@@ -49,6 +67,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
@@ -63,6 +82,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
@@ -77,6 +97,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
@@ -101,6 +122,7 @@ paths:
         '200':
           description: ok
       security:
+      - BearerAuth: []
       - default: []
       x-auth-type: Application & Application User
       x-throttling-tier: Unlimited
