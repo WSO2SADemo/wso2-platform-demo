@@ -195,13 +195,20 @@ if ac:
 agents = get(M, "agentManager.agents") or []
 if agents:
     head("Agent Manager (SaaS) — traces of the k8s Ballerina agents (manual by design)")
+    def am_have(k):
+        return bool(get(CRED, f"agentManagerCredentials.{k}.AMP_OTEL_ENDPOINT")) and bool(get(CRED, f"agentManagerCredentials.{k}.AMP_AGENT_API_KEY"))
     for a in agents:
-        have = bool(get(CRED, f"agentManagerCredentials.{a}.AMP_OTEL_ENDPOINT")) and bool(get(CRED, f"agentManagerCredentials.{a}.AMP_AGENT_API_KEY"))
-        line(f"credentials.json agentManagerCredentials.{a}.{{AMP_OTEL_ENDPOINT, AMP_AGENT_API_KEY}}", have)
+        generic = a.split("_", 1)[1] if a.count("_") >= 2 else a   # retail_customer_agent -> customer_agent
+        if am_have(a):
+            line(f"credentials.json agentManagerCredentials.{a} (pack-specific)", True)
+        else:
+            line(f"credentials.json agentManagerCredentials.{generic} (shared by every pack) or .{a}", am_have(generic))
     print(f"""   a) Agent Manager console → Projects → <project> → + Add Agent → "Externally-Hosted Agent", named exactly as above
       (or reuse an existing registration — then copy its values; check the key's JWT 'sub').
    b) Generate the API key and copy the OTel endpoint + key IMMEDIATELY (shown once).
-   c) Paste them into credentials.json under agentManagerCredentials.<agent> and tell Claude "updated" — Claude redeploys:
+   c) Paste them into credentials.json under agentManagerCredentials.<role>_agent (customer_agent / internal_agent /
+      guardrail_agent: reused by every pack) or <pack>_<role>_agent to override for one pack, and tell Claude "updated" —
+      Claude redeploys:
         scripts/usecase/deploy-usecase.sh {UC} --only customer-agent --reuse-images   (same for internal-agent, guardrail-agent)
    d) Tracing is OFF by default (small SaaS span quota). For a demo:  scripts/usecase/agent-tracing.sh on   (after: off)""")
     line(f"tracing now: {'ON' if get(CRED, 'AgentManager.tracingEnabled') else 'OFF'} (traced agents: {get(CRED, 'AgentManager.tracedAgents', ['*_customer_agent'])})")

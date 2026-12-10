@@ -104,12 +104,20 @@ echo "  Bal project: $BAL_PROJECT_DIR"
 echo "================================================"
 
 # ─── Phase 1: read this agent's credentials ──────────────────────────────────
-log "Phase 1: Reading agentManagerCredentials.$AGENT_NAME from credentials.json"
+# A pack-specific entry (<pack>_customer_agent) wins; otherwise the generic, shared-by-every-pack entry
+# (customer_agent / internal_agent / guardrail_agent: the part after the first "_").
+CRED_NAME="$AGENT_NAME"
 OTEL_ENDPOINT_RAW=$(read_json "agentManagerCredentials.${AGENT_NAME}.AMP_OTEL_ENDPOINT")
 API_KEY=$(read_json "agentManagerCredentials.${AGENT_NAME}.AMP_AGENT_API_KEY")
+if [[ -z "$OTEL_ENDPOINT_RAW" || -z "$API_KEY" ]] && [[ "$AGENT_NAME" == *_*_agent ]]; then
+  CRED_NAME="${AGENT_NAME#*_}"
+  OTEL_ENDPOINT_RAW=$(read_json "agentManagerCredentials.${CRED_NAME}.AMP_OTEL_ENDPOINT")
+  API_KEY=$(read_json "agentManagerCredentials.${CRED_NAME}.AMP_AGENT_API_KEY")
+fi
+log "Phase 1: Read agentManagerCredentials.$CRED_NAME from credentials.json (agent $AGENT_NAME)"
 
 if [[ -z "$OTEL_ENDPOINT_RAW" || -z "$API_KEY" ]]; then
-  fail "No agentManagerCredentials.${AGENT_NAME} entry (with AMP_OTEL_ENDPOINT + AMP_AGENT_API_KEY) found in $CREDENTIALS_FILE.
+  fail "No agentManagerCredentials.${AGENT_NAME} (or generic ${AGENT_NAME#*_}) entry (with AMP_OTEL_ENDPOINT + AMP_AGENT_API_KEY) found in $CREDENTIALS_FILE.
 
 Register '${AGENT_NAME}' as an Externally-Hosted Agent in the Agent Manager console first:
   1. Console -> Projects -> <the use case's project> -> + Add Agent -> Externally-Hosted Agent, name it '${AGENT_NAME}'

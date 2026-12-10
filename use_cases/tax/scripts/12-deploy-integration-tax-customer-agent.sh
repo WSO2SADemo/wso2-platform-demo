@@ -157,6 +157,8 @@ fi
 # Agent Manager registration is manual (feedback: never automated in use-case packs): skip until the
 # user has pasted this agent's AMP_OTEL_ENDPOINT/AMP_AGENT_API_KEY into credentials.json.
 AM_ENTRY=$(read_cred "agentManagerCredentials.tax_customer_agent.AMP_OTEL_ENDPOINT")
+# no pack-specific entry: the generic customer_agent one (shared by every pack) is used
+[[ -n "$AM_ENTRY" ]] || AM_ENTRY=$(read_cred "agentManagerCredentials.customer_agent.AMP_OTEL_ENDPOINT")
 if [[ -n "$AM_ENTRY" ]]; then
   log "Step 2b: Syncing Agent Manager tracing credentials into Config.toml/config-map"
   "$ROOT_DIR/scripts/wso2_component_configurations/configure-agent-manager-integration.sh" \

@@ -173,8 +173,8 @@ evaluators) — never try to automate them.
    Prompt Decorator with **Text** needs Json Path `$.messages[-1].content` (or empty); `$.messages` needs **Messages**
    — otherwise every call fails with 500 "use promptDecoratorConfig.messages when jsonPath resolves to an array".
 4. **k8s agents' tracing in AMP**: the user registers (or reuses) Externally-Hosted agents and puts
-   `AMP_OTEL_ENDPOINT`/`AMP_AGENT_API_KEY` into `credentials.json agentManagerCredentials.<id>_{customer,internal,guardrail}_agent`
-   (tax reuses the insurance registrations' values — ask which); then redeploy the three agents
+   `AMP_OTEL_ENDPOINT`/`AMP_AGENT_API_KEY` into `credentials.json agentManagerCredentials.{customer,internal,guardrail}_agent`
+   (generic, reused by EVERY pack since 2026-12-10 — today the insurance registrations; a `<id>_<role>_agent` entry overrides for one pack); then redeploy the three agents
    (`deploy-usecase.sh <id> --only customer-agent|internal-agent|guardrail-agent --reuse-images`) and let the user
    confirm traces. Evaluators on AMP Cloud are set up by the user.
 5. **Architecture diagram**: `use_cases/<id>/docs/architecture-agents.{svg,png,@2x.png}` — copy

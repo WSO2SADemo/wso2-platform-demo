@@ -114,6 +114,8 @@ done
 
 # ─── Step 2b: sync Agent Manager tracing credentials (skip if not registered yet) ──
 AM_ENTRY=$(read_cred "agentManagerCredentials.energy_guardrail_agent.AMP_OTEL_ENDPOINT")
+# no pack-specific entry: the generic guardrail_agent one (shared by every pack) is used
+[[ -n "$AM_ENTRY" ]] || AM_ENTRY=$(read_cred "agentManagerCredentials.guardrail_agent.AMP_OTEL_ENDPOINT")
 if [[ -n "$AM_ENTRY" ]]; then
   log "Step 2b: Syncing Agent Manager tracing credentials into Config.toml/config-map"
   "$ROOT_DIR/scripts/wso2_component_configurations/configure-agent-manager-integration.sh" \
