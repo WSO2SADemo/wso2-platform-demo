@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # claude-code-proxy.sh <usecase-id>
 #
-# Deploy step: the use case's Claude Code proxy on the AI Gateway. Each use case owns its own
-# proxy (its prompt-decorator / regex guardrail are themed to the industry), defined in
-# version control at manifest claudeCode.definition (an AI Workspace LLM-proxy body).
-#   1. create the proxy in the use case's AI Workspace project if it is missing
-#      (restore-ai-workspace.sh may already have recreated it from the export, with hand edits)
+# Deploy step: the Claude Code proxy on the AI Gateway. It is GENERIC, the same for every use case: a web
+# developer's coding assistant (prompt decorator: web development only; regex guardrail: claude-code-demo
+# folder only; token rate limit; llm-cost). One definition, scripts/lib/claude-code/claudecodeproxy.json
+# (manifest claudeCode.definition); only its context differs per use case: /<usecase>/claudecodeproxy.
+#   1. create the proxy in the use case's AI Workspace project if it is missing; if it exists (for
+#      example restore-ai-workspace.sh recreated it from an older export), re-apply the definition's
+#      policies and redeploy when they differ
 #   2. deploy it to onprem-ai-gw if it has no DEPLOYED deployment
 #   3. mint an API key when the proxy was created here or credentials.json has none
 #      (claudeCode.keyPath) — the Platform API always generates key values
@@ -24,6 +26,7 @@ KEYPATH=$(jq -r '.claudeCode.keyPath' "$M")
 PUBLIC=$(jq -r '.claudeCode.publicBaseUrl // "http://ai.gw.demo.choreolabs.com:18080"' "$M")
 [[ -f "$DEF" ]] || fail "definition $DEF not found"
 ID=$(jq -r .id "$DEF")
+DEFJSON=$(jq -c --arg c "/$UC/claudecodeproxy" '.context = $c' "$DEF")   # shared definition, per-use-case context
 save_cred() { local t; t=$(mktemp); jq --arg p "$1" --arg v "$2" 'setpath($p|split("."); $v)' "$CREDENTIALS_FILE" > "$t" && mv "$t" "$CREDENTIALS_FILE" && chmod 600 "$CREDENTIALS_FILE"; }
 
 # ── The Anthropic LLM provider the proxy sits on (shared by every pack, root org). Used to be made by hand once
@@ -62,19 +65,34 @@ if [[ -z "$PROV_KEY" ]]; then
   save_cred "$PROV_KEYPATH" "$PROV_KEY"; ok "provider key saved to credentials.json $PROV_KEYPATH"; sleep 8
 fi
 
-created=0
+created=0; redeployed=0
 CODE=$(papi_http GET "/llm-proxies/$ID?projectId=$PROJECT")
 if [[ $CODE != 200 ]]; then
   # Platform API wants projectId in the body too (400 'Project ID is required' without it); the exported
   # definition carries no provider key, so put the provider key in (as 02.4 does for the OpenAI proxies).
-  CODE=$(papi_http POST "/llm-proxies?projectId=$PROJECT" "$(jq -c --arg p "$PROJECT" --arg k "$PROV_KEY" '. + {projectId: $p} | .provider.auth.value = $k' "$DEF")")
+  CODE=$(papi_http POST "/llm-proxies?projectId=$PROJECT" "$(jq -c --arg p "$PROJECT" --arg k "$PROV_KEY" '. + {projectId: $p} | .provider.auth.value = $k' <<<"$DEFJSON")")
   [[ $CODE =~ ^20 ]] || fail "create $ID: HTTP $CODE $(head -c 300 "$RESP")"
   ok "created $ID in project $PROJECT"; created=1
-else ok "$ID exists"; fi
+else
+  pol() { jq -cS '{globalPolicies:(.globalPolicies // []),operationPolicies:(.operationPolicies // [])}'; }
+  if [[ "$(pol < "$RESP")" == "$(pol <<<"$DEFJSON")" ]]; then ok "$ID exists, policies match the definition"
+  else
+    BODY=$(jq -c --argjson d "$DEFJSON" --arg p "$PROJECT" --arg k "$PROV_KEY" \
+      'del(.createdAt,.createdBy,.updatedAt,.updatedBy,.readOnly,.associatedGateways,.deployments)
+       | .globalPolicies = $d.globalPolicies | .operationPolicies = ($d.operationPolicies // [])
+       | .projectId = $p | .provider.auth.value = $k' "$RESP")
+    CODE=$(papi_http PUT "/llm-proxies/$ID?projectId=$PROJECT" "$BODY")
+    [[ $CODE =~ ^20 ]] || fail "update $ID policies: HTTP $CODE $(head -c 300 "$RESP")"
+    ok "$ID: policies re-applied from the definition"
+    CODE=$(papi_http POST "/llm-proxies/$ID/deployments?projectId=$PROJECT" "$(jq -nc --arg n "onprem-ai-gw_$(date +%s)" '{name:$n,base:"current",gatewayId:"onprem-ai-gw",metadata:{}}')")
+    [[ $CODE =~ ^20 ]] || fail "redeploy $ID: HTTP $CODE $(head -c 300 "$RESP")"; ok "redeployed $ID"; redeployed=1
+    CODE=$(papi_http GET "/llm-proxies/$ID?projectId=$PROJECT")
+  fi
+fi
 CONTEXT=$(jq -r .context "$RESP"); HDR=$(jq -r '.security.apiKey.key // "X-API-Key"' "$RESP")
 
 CODE=$(papi_http GET "/llm-proxies/$ID/deployments?projectId=$PROJECT")
-if [[ "$(jq '[(.list // .)[]?|select(.status=="DEPLOYED")]|length' "$RESP" 2>/dev/null)" -gt 0 ]]; then ok "$ID is deployed"
+if [[ $redeployed == 1 || "$(jq '[(.list // .)[]?|select(.status=="DEPLOYED")]|length' "$RESP" 2>/dev/null)" -gt 0 ]]; then ok "$ID is deployed"
 else
   CODE=$(papi_http POST "/llm-proxies/$ID/deployments?projectId=$PROJECT" "$(jq -nc --arg n "onprem-ai-gw_$(date +%s)" '{name:$n,base:"current",gatewayId:"onprem-ai-gw",metadata:{}}')")
   [[ $CODE =~ ^20 ]] || fail "deploy $ID: HTTP $CODE $(head -c 300 "$RESP")"; ok "deployed $ID"

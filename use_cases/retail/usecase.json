@@ -276,8 +276,8 @@
     "_doc": "Only torn down when ICP is running (icp-deployment is scaled to 0 since 2026-11-11); cached ids/secrets in credentials.json ICP.* are kept so redeploys reuse them. accessControl: ICP roles (exact names the workflows' human tasks declare), the ICP groups that hold them in the project, and the is740 groups mapped to them at SSO login — created by configure-icp-access-control.sh, removed by teardown."
   },
   "claudeCode": {
-    "_doc": "The use case's own Claude Code proxy: its policies (prompt decorator, regex guardrail) are themed to the industry. Created from the definition by scripts/usecase/claude-code-proxy.sh, which also mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project.",
-    "definition": "use_cases/retail/ai_workspace/claudecodeproxy.json",
+    "_doc": "Generic Claude Code proxy (a web developer's coding assistant), the same for every use case: definition scripts/lib/claude-code/claudecodeproxy.json, context /<usecase>/claudecodeproxy. scripts/usecase/claude-code-proxy.sh creates it (or re-applies the definition's policies), mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project. Don't theme it per pack.",
+    "definition": "scripts/lib/claude-code/claudecodeproxy.json",
     "keyPath": "claude.codeProxy.retail.apiKey",
     "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
   },

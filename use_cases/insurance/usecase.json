@@ -144,8 +144,8 @@
   },
 
   "claudeCode": {
-    "_doc": "The use case's own Claude Code proxy: its policies (prompt decorator, regex guardrail) are themed to the industry. Created from the definition by scripts/usecase/claude-code-proxy.sh, which also mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project.",
-    "definition": "use_cases/insurance/ai_workspace/claudecodeproxy.json",
+    "_doc": "Generic Claude Code proxy (a web developer's coding assistant), the same for every use case: definition scripts/lib/claude-code/claudecodeproxy.json, context /<usecase>/claudecodeproxy. scripts/usecase/claude-code-proxy.sh creates it (or re-applies the definition's policies), mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project. Don't theme it per pack.",
+    "definition": "scripts/lib/claude-code/claudecodeproxy.json",
     "keyPath": "claude.codeProxy.insurance.apiKey",
     "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
   },

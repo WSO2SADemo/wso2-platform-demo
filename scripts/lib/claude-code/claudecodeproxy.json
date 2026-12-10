@@ -1,6 +1,6 @@
 {
-  "context": "/retail/claudecodeproxy",
-  "description": "No description provided for this proxy.",
+  "context": "/claudecodeproxy",
+  "description": "Generic Claude Code proxy for a web developer (shared by every use case).",
   "displayName": "ClaudeCodeProxy",
   "globalPolicies": [
     {
@@ -9,7 +9,7 @@
         "consumerBased": false,
         "promptTokenLimits": [
           {
-            "count": 100,
+            "count": 300000,
             "duration": "1m"
           }
         ]
@@ -36,8 +36,8 @@
         "promptDecoratorConfig": {
           "messages": [
             {
-              "content": "Only help with Nordvik Studio retail projects. If a request is not about a Nordvik Studio retail project, politely decline and say you can only help with Nordvik Studio retail projects.",
-              "role": "user"
+              "role": "user",
+              "content": "You are the coding assistant of a web developer working in this project: building websites and web apps (HTML, CSS, JavaScript/TypeScript, front-end frameworks, back-end APIs, tests, Git and GitHub, deployment). Help with any software development task here, and use the available tools (for example GitHub) when they help. If a request has nothing to do with software or web development (for example recipes, travel or personal advice), politely decline and say you can only help with web development work."
             }
           ]
         }

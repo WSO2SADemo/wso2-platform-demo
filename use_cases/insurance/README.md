@@ -4427,7 +4427,7 @@ version) plus `semantic-model-routing`, `time-based-model-routing`, `cost-based-
 | InsuranceGuardrailProxy2 · `/insurance/guardrailllmproxy2` (id `insurance-semantic-guard-proxy`, renamed) | OpenAI | semantic-prompt-guard → llm-cost → **token-based-ratelimit** (100 prompt / 1000 total tok/1m, moved here from Proxy1) | Semantic Prompt (= Topic Guardrail), AI Rate Limiting |
 | InsuranceGuardrailProxy3 · `/insurance/guardrailllmproxy3` (`scripts/32-create-prompt-compression-proxy-in-ai-gw.sh`) | OpenAI | **prompt-compressor** (≤50 est. tokens untouched, else keep 50%; `$.messages[-1].content`) → llm-cost | Prompt Compression |
 | InsuranceGuardrailProxy4 · `/insurance/guardrailllmproxy4` (`scripts/35-create-model-rollout-proxy-in-ai-gw.sh`, was console) | OpenAI | **model-weighted-round-robin** (gpt-4o-mini ×4, gpt-4.1-mini ×1, suspend 30 s; `requestModel` workaround) → llm-cost | Model Weighted Round Robin |
-| ClaudeCodeProxy · `/insurance/claudecodeproxy` (`scripts/usecase/claude-code-proxy.sh`, also creates the provider) | **Anthropic** (`full-flow-ai-api-anthropic`) | token-based-ratelimit (100 prompt tok/1m) → **regex-guardrail** (only `claude-code-demo` folder) → prompt-decorator ("Only help with HealthGuard insurance projects") → llm-cost | — (Claude Code in VS Code) |
+| ClaudeCodeProxy · `/insurance/claudecodeproxy` (`scripts/usecase/claude-code-proxy.sh`, also creates the provider) | **Anthropic** (`full-flow-ai-api-anthropic`) | token-based-ratelimit (300,000 prompt tok/1m) → **regex-guardrail** (only `claude-code-demo` folder) → prompt-decorator (generic: web development only; shared definition `scripts/lib/claude-code/claudecodeproxy.json`) → llm-cost | — (Claude Code in VS Code) |
 
 **Not deployed / not working, shown with disabled buttons:**
 
@@ -4453,8 +4453,8 @@ VS Code, folder `/Users/ramindu/wso2/general_demo/demo_resources/claude-code-dem
 `ANTHROPIC_BASE_URL=http://ai.gw.demo.choreolabs.com:18080/insurance/claudecodeproxy` (plain HTTP — the gateway cert only
 names the in-cluster host), `ANTHROPIC_AUTH_TOKEN=dummy-value`, `ANTHROPIC_CUSTOM_HEADERS="X-API-Key: <key>"`,
 `ANTHROPIC_MODEL=claude-haiku-4-5`. `ANTHROPIC_API_KEY` does **not** work in the extension (it needs an approval it
-never asks for → claude.ai login → 401, endless "loading"). Demo: insurance-only answers; 2nd prompt within a
-minute → "Retrying…"; the same settings in any other folder → 422.
+never asks for → claude.ai login → 401, endless "loading"). Demo: web-development answers (GitHub MCP tools work),
+unrelated requests politely declined; the same settings in any other folder → 422.
 
 **Gotchas worth knowing (details in TODO.md):**
 - Policy order matters: PII masking must run **before** semantic-cache (otherwise raw PII goes to the embedding

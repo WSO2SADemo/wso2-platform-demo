@@ -100,14 +100,16 @@ ids), the B2B landing's `config.js` — so a recreated IS app still forces that 
 (ConfigMaps, secrets, `Config.toml`) is applied separately and is not part of the hash. The first deploy after
 this change records the hashes; reuse starts from the next one.
 
-## Claude Code proxy (per use case)
+## Claude Code proxy (generic, every use case)
 
-Each use case owns its Claude Code proxy, because its policies are themed to the industry (insurance's prompt
-decorator: "Only help with HealthGuard insurance projects"). The definition is version-controlled at
-`use_cases/<id>/ai_workspace/claudecodeproxy.json`; the `claude-code-proxy` deploy step creates and deploys it,
+The Claude Code proxy is generic: a web developer's coding assistant, the same in every use case (don't theme it
+per pack). One definition, `scripts/lib/claude-code/claudecodeproxy.json`: token rate limit (300,000 prompt tokens a
+minute) → regex guardrail (`claude-code-demo` folder only) → prompt decorator (web development only, other requests
+politely declined) → llm-cost. Only the context differs: `/<id>/claudecodeproxy`. The `claude-code-proxy` deploy
+step creates and deploys it (or re-applies the definition's policies when an older export restored themed ones),
 mints a key into `claude.codeProxy.<id>.apiKey`, and rewrites `ANTHROPIC_BASE_URL` + the `X-API-Key` header in the
 file at `credentials.json → claude.codeDemoSettingsFile`. Teardown deletes it, so the Claude Code demo is offline
-while no use case is active. A new industry writes its own definition (decorator text, regex guardrail).
+while no use case is active. A new industry needs nothing: its manifest points at the shared definition.
 
 ## Adding an industry
 
