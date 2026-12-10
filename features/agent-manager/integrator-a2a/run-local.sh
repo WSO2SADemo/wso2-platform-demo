@@ -15,11 +15,11 @@ IPAAS="${IPAAS_DIR:-$HOME/WSO2Integrator/ipaas}"
 mkdir -p "$RUN"
 
 stop() {
-  for p in concierge specialist mcp; do
+  for p in concierge specialist mcp backend; do
     if [[ -f "$RUN/$p.pid" ]]; then kill "$(cat "$RUN/$p.pid")" 2>/dev/null || true; rm -f "$RUN/$p.pid"; fi
   done
   # bal run forks a java child; make sure nothing is left on the ports
-  for port in 8000 8084 9099; do
+  for port in 8000 8082 8083 8084 9099; do
     pid=$(lsof -tiTCP:$port -sTCP:LISTEN 2>/dev/null || true); [[ -n "$pid" ]] && kill $pid 2>/dev/null || true
   done
   echo "stopped"
@@ -42,9 +42,16 @@ OPENAI_API_KEY="$(python3 -c "import json;print(json.load(open('$REPO/credential
 export OPENAI_API_KEY SCENARIO
 python3 "$HERE/scripts/gen-scenarios.py" >/dev/null
 
-# 1. MCP server
+# 1. MCP server (+ its REST backend when the scenario names one: insurancemcp calls insuranceservice :8082/:8083)
 if [[ -z "${MCP_URL:-}" ]]; then
   folder=$(python3 -c "import json;print(json.load(open('$HERE/scenarios/$SCENARIO.json'))['mcpServer']['devantFolder'])")
+  backend=$(python3 -c "import json;print(json.load(open('$HERE/scenarios/$SCENARIO.json'))['mcpServer'].get('backendFolder',''))")
+  if [[ -n "$backend" ]]; then
+    bjar=$(ls "$IPAAS/$backend"/target/bin/*.jar 2>/dev/null | head -1 || true)
+    [[ -n "$bjar" ]] || { echo "no backend jar in $IPAAS/$backend/target/bin (run 'bal build' there)"; exit 1; }
+    # run outside the package folder: its Config.toml holds keys the REST services don't use (unused-config error)
+    start_bg backend "$RUN" bal run "$bjar"
+  fi
   jar=$(ls "$IPAAS/$folder"/target/bin/*.jar 2>/dev/null | head -1 || true)
   [[ -n "$jar" ]] || { echo "no MCP jar in $IPAAS/$folder/target/bin (run 'bal build' there, or set MCP_URL)"; exit 1; }
   start_bg mcp "$IPAAS/$folder" bal run "$jar"

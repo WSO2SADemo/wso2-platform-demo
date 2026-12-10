@@ -54,6 +54,7 @@ Admin and product passwords are in `credentials.json`. Hosts: `scripts/usecase/p
 | Guardrailed agent (`tax-ai-guardrai-deployment`) | k8s `ballerina` | guardrail lab |
 | **TaxAgent** (Python, LangGraph) | Agent Manager Cloud, platform-hosted | AMP console → Try It. Code: [`ramindu90/amp-python-agents`](https://github.com/ramindu90/amp-python-agents) folder `tax` (= Project Path); runbook in its `tax/README.md` |
 | `taxmcp` MCP server (14 tools) | Devant (Integration Platform SaaS) | GitHub `ramindu90/iPaaSMocks`, folder `taxmcp`; reached via an AMP MCP proxy |
+| A2A agent pair `civica-taxpayer-assistant` (WSO2 Integrator) → `civica-refund-agent` (Python A2A) | Choreo Agent Manager, platform-hosted | [runbook](../../features/agent-manager/integrator-a2a/runbooks/tax.md); scenario `features/agent-manager/integrator-a2a/scenarios/tax.json` |
 
 The k8s agents reuse the insurance Agent Manager registrations' OTel endpoint/key
 (`credentials.json → agentManagerCredentials.tax_*`, copied from `insurance_*`); registration stays manual.

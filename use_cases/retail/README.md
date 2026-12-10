@@ -33,6 +33,7 @@ return-refund workflow, B2B partner orgs, wallet (VC) login.
 
 - MCP server on Devant: GitHub `ramindu90/iPaaSMocks`, folder `retailmcp` (10 tools, same code as `mock_retail_backend`)
 - Python agent: GitHub `ramindu90/amp-python-agents`, **Project Path `retail`** — its README is the runbook (Parts A–F)
+- A2A agent pair on Choreo Agent Manager (Nordvik Studio: `nordvik-shopping-assistant` WSO2 Integrator chat agent → `nordvik-returns-agent` Python A2A agent, OAuth scopes/roles on `retail-mcp`): [runbook](../../features/agent-manager/integrator-a2a/runbooks/retail.md), scenario `features/agent-manager/integrator-a2a/scenarios/retail.json`
 - Diagram: [`docs/architecture-agents.svg`](docs/architecture-agents.svg) (PNG + @2x next to it)
 
 ## Run

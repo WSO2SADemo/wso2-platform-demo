@@ -20,6 +20,9 @@ What it does (driven by the SOURCE manifest's "scaffold" section):
     branding.heroPrompt (--hero-prompt <json> merged, BRAND_NAME, INDUSTRY), branding.heroImage (the
     login-hero.webp, made with cwebp from branding/login-hero.{png,jpg} when present)
   * README.md, TODO.md, REVIEW.md (leftover domain words per file); .gitignore line for b2b_portal/config.js
+  * the A2A agent-pair scenario (Choreo Agent Manager), required for every pack:
+    features/agent-manager/integrator-a2a/scenarios/<src>.json -> <id>.json, renamed, as a draft to rewrite
+    (playbook Phase G.3; scripts/gen-scenarios.py checks it and writes runbooks/<id>.md)
   * checks: every JSON parses, every .sh passes bash -n, no source id/brand/short left in paths or contents
 
 The target directory may already exist if it holds only branding/ (the hero image the user dropped in).
@@ -273,7 +276,27 @@ orgs, wallet (VC) login — on the shared platform (IS 7.4, APIM AIO, Platform G
 - Status / audit: `scripts/usecase/status-usecase.sh {NEW}`, `scripts/usecase/audit-usecase.sh`
 - Open domain rewrites: `REVIEW.md` (delete it when done); open items: `TODO.md`
 """)
-open(os.path.join(DST_DIR, "TODO.md"), "w").write(f"# {BRAND} ({NEW}) — open items\n\n")
+open(os.path.join(DST_DIR, "TODO.md"), "w").write(
+    f"# {BRAND} ({NEW}) — open items\n\n"
+    f"- [ ] A2A agent pair (Choreo Agent Manager): rewrite the draft "
+    f"`features/agent-manager/integrator-a2a/scenarios/{NEW}.json` once `{NEW}mcp` exists, then "
+    f"`scripts/gen-scenarios.py` + `run-local.sh {NEW}` + `test.sh {NEW}` (playbook Phase G.3)\n")
+
+# ---------------------------------------------------------------- A2A scenario draft (every pack has one)
+A2A = os.path.join(ROOT, "features/agent-manager/integrator-a2a/scenarios")
+a2a_src, a2a_dst = os.path.join(A2A, f"{SRC}.json"), os.path.join(A2A, f"{NEW}.json")
+if os.path.exists(a2a_dst):
+    print(f"[INFO]  A2A scenario {NEW}.json already exists, left as is")
+elif os.path.exists(a2a_src):
+    text, _ = rename(open(a2a_src, encoding="utf-8").read())
+    draft = json.loads(text)
+    draft["mcpServer"].pop("backendFolder", None)  # new packs' <id>mcp is self-contained (insurancemcp is not)
+    draft["draft"] = f"copied from {SRC}.json by new-usecase.py: rewrite it, then remove this key"
+    open(a2a_dst, "w").write(json.dumps(draft, indent=2, ensure_ascii=False) + "\n")
+    written.append(os.path.relpath(a2a_dst, ROOT))
+    print(f"[OK]    A2A scenario draft features/agent-manager/integrator-a2a/scenarios/{NEW}.json (rewrite: TODO.md)")
+else:
+    print(f"[WARN]  no A2A scenario {SRC}.json to copy; write scenarios/{NEW}.json by hand (playbook Phase G.3)")
 
 review = sc.get("review", [])
 rx = re.compile("|".join(re.escape(w) for w in review), re.I) if review else None
@@ -306,8 +329,8 @@ errs = []
 for d in written:
     p = os.path.join(ROOT, d)
     if d.endswith(".json"):
-        src = next(s for s, dd, _ in plan if dd == d)
-        try: json.load(open(os.path.join(ROOT, src)))
+        src = next((s for s, dd, _ in plan if dd == d), None)  # None: the A2A scenario draft
+        try: src and json.load(open(os.path.join(ROOT, src)))
         except Exception: continue  # was not valid JSON in the source either (e.g. JSONC)
         try: json.load(open(p))
         except Exception as e: errs.append(f"{d}: JSON {e}")

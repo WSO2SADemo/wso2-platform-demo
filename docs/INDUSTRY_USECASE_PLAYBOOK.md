@@ -7,7 +7,7 @@ the short version; this file is the detailed one. Tooling reference: `scripts/us
 Contents: [0 Ground rules](#0-ground-rules) · [A Design](#phase-a--design-with-the-user-no-cluster-changes) ·
 [B Scaffold](#phase-b--scaffold) · [C Rewrite (7 layers)](#phase-c--rewrite-the-business-content-offline-one-commit-per-layer) ·
 [D Go live](#phase-d--go-live) · [E Post-switch fixes](#phase-e--post-switch-gap-fixes) ·
-[F Hostnames](#phase-f--hostnames-demochoreolabscom) · [G Agent Manager](#phase-g--agent-manager) ·
+[F Hostnames](#phase-f--hostnames-demochoreolabscom) · [G Agent Manager (+ A2A pair)](#phase-g--agent-manager) ·
 [H Verify / demo](#phase-h--verification-and-demo-walk-through) · [I Prompt for a new scenario](#i--prompt-for-a-new-scenario) ·
 [J Switching between packs](#j--switching-between-existing-packs-round-trip) ·
 [K Tax pack: what changed](#k--tax-pack-2026-11-23-what-was-different)
@@ -280,6 +280,31 @@ What the platform move involved, for reference or if it ever has to be repeated:
 - **Architecture diagram:** `use_cases/<id>/docs/architecture-agents.{svg,png,@2x.png}` — copy the tax SVG, change the
   three pack labels, render with headless Chrome (`--headless=new --force-device-scale-factor=1|2
   --window-size=1440,1030 --screenshot=… file://…svg`); sips/qlmanage drop the arrowheads and bold or crop.
+
+### G.3 A2A agent pair on Choreo Agent Manager (required for every pack)
+Every pack has the two-agent A2A scenario of `features/agent-manager/integrator-a2a/` (README there): a customer-facing
+**Chat Agent** built with WSO2 Integrator (Ballerina) and a Python **A2A Agent** that owns the pack's money case
+(return, claim, refund), both platform-hosted on **Choreo Agent Manager** (`console.cloud.choreolabs.com`, formerly
+WSO2 Agent Manager Cloud), on the same `<id>mcp` (G.2) behind an OAuth (AgentID) MCP proxy with scopes and roles. The
+code is shared; a pack only adds one file, `features/agent-manager/integrator-a2a/scenarios/<id>.json`.
+1. `new-usecase.py` copies the source pack's scenario as a draft (`"draft"` key). After G.2's `<id>mcp` exists, rewrite
+   it: brand; concierge and specialist names, prompts and tool allowlists (the concierge reads and shops, the specialist
+   does the money case with the pack's auto-approve limit); the A2A skill; `oauth` (a scope for the tools both use, one
+   per agent, `back_office` for the rest, `revokeDemo` = a NEW scope on the specialist's write tool); `demo` (prompts on
+   both sides of the limit, one expected answer per prompt, backups, reset). Remove `"draft"`.
+2. `features/agent-manager/integrator-a2a/scripts/gen-scenarios.py` must say OK. It fails when a pack in `use_cases/`
+   has no scenario, a tool isn't on `<id>mcp`, an MCP tool has no scope, or a role misses its agent's scopes. It writes
+   `runbooks/<id>.md`, the console runbook (Choreo Agent Manager steps with the pack's names).
+3. Offline: `./run-local.sh <id>` then `./test.sh <id>` until ALL PASS (OpenAI direct, local `<id>mcp` jar). Hit so far:
+   a concierge asking for "a brief description" instead of handing off (insurance), and a concierge dropping the
+   specialist's refund id (tax); each fixed with one sentence in the concierge prompt. `insurancemcp` needs its REST
+   service (`mcpServer.backendFolder`, started by `run-local.sh`).
+4. Commit, then `./sync-to-amp-python-agents.sh`, commit and push `amp-python-agents` (Project Paths
+   `a2a/concierge-agent`, `a2a/specialist-agent`, runbook `a2a/runbooks/<id>.md`), and link the runbook from
+   `amp-python-agents/<id>/README.md` (Part G) and the pack README.
+5. The console steps (OAuth scopes, the two agents, roles + group, test, evaluation monitors) are the user's, from the
+   runbook. Gotchas already solved (README troubleshooting): LLM gateway 503 retry, MCP OAuth `resource`, specialist
+   spans, AgentID tokens cached up to 1 h (a role change needs a redeploy; a new scope on a tool bites at once).
 
 ---
 

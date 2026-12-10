@@ -13,6 +13,7 @@
 > folder `insurance` (Project Path), the Devant MCP server is `iPaaSMocks/insurancemcp`, and the agent architecture
 > diagram is [`docs/architecture-agents.png`](docs/architecture-agents.png). Deploy fixes since: the backend's
 > HPA name is read from the generated YAML; teardown deletes HPAs. Playbook: `docs/INDUSTRY_USECASE_PLAYBOOK.md`.
+> A2A agent pair on Choreo Agent Manager (HealthGuard: `healthguard-member-assistant` WSO2 Integrator chat agent → `healthguard-claims-agent` Python A2A agent, OAuth scopes/roles on `insurance-mcp`): [runbook](../../features/agent-manager/integrator-a2a/runbooks/insurance.md), scenario `features/agent-manager/integrator-a2a/scenarios/insurance.json`.
 
 End-to-end insurance demo: a mock backend, an AI chat agent with RAG (policy
 Q&A) and OBO (on-behalf-of, delegated claims submission) flows, and two React

@@ -1,6 +1,6 @@
 ---
 name: industry-usecase
-description: Whenever the user wants a NEW industry use case / use-case pack for this demo (e.g. "let's do an Energy use case like Repsol EyG", "create a banking/telco/retail use case", "new industry pack"), or wants to switch between existing ones — design it with the user, scaffold use_cases/<id>/ from the insurance pack with scripts/usecase/new-usecase.py, rewrite the business content, verify offline, then (with the user's OK) switch the live platform to it. Use this before copying use_cases/insurance by hand, before hand-writing a new usecase.json/identity.json, and before deploying any industry other than insurance. Also covers each pack's Agent Manager Python agent (one shared repo amp-python-agents, one folder per use case) and its MCP server on Devant (iPaaSMocks/<id>mcp), and removing the previous pack's Docker images on a switch.
+description: Whenever the user wants a NEW industry use case / use-case pack for this demo (e.g. "let's do an Energy use case like Repsol EyG", "create a banking/telco/retail use case", "new industry pack"), or wants to switch between existing ones — design it with the user, scaffold use_cases/<id>/ from the insurance pack with scripts/usecase/new-usecase.py, rewrite the business content, verify offline, then (with the user's OK) switch the live platform to it. Use this before copying use_cases/insurance by hand, before hand-writing a new usecase.json/identity.json, and before deploying any industry other than insurance. Also covers each pack's Choreo Agent Manager Python agent (one shared repo amp-python-agents, one folder per use case), its required A2A agent pair (features/agent-manager/integrator-a2a/scenarios/<id>.json + generated runbook) and its MCP server on Devant (iPaaSMocks/<id>mcp), and removing the previous pack's Docker images on a switch.
 ---
 
 # Industry use-case packs
@@ -139,7 +139,7 @@ already fail on 13.5 too — compare with the source), `npm run build` for UIs, 
    after a teardown deleted them; a pack's first teardown needs the snapshot fix already in
    `snapshot-ai-workspace.sh`. Ask before every switch: the active demo is offline for ~25-30 min.
 
-## Phase E — Agent Manager Cloud Python agent + Devant MCP server + diagram (part of every new pack)
+## Phase E — Choreo Agent Manager Python agent + A2A pair + Devant MCP server + diagram (part of every new pack)
 
 Do it after Phase C layer 1 (the MCP server copies `mock_<id>_backend`), any time before or after go-live. AMP is
 **Cloud** (SaaS): Claude prepares code and runbooks; the user does the console steps (agent, MCP registration,
@@ -177,7 +177,14 @@ evaluators) — never try to automate them.
    (generic, reused by EVERY pack since 2026-12-10 — today the insurance registrations; a `<id>_<role>_agent` entry overrides for one pack); then redeploy the three agents
    (`deploy-usecase.sh <id> --only customer-agent|internal-agent|guardrail-agent --reuse-images`) and let the user
    confirm traces. Evaluators on AMP Cloud are set up by the user.
-5. **Architecture diagram**: `use_cases/<id>/docs/architecture-agents.{svg,png,@2x.png}` — copy
+5. **A2A agent pair on Choreo Agent Manager (required for every pack)** — playbook G.3. `new-usecase.py` drafts
+   `features/agent-manager/integrator-a2a/scenarios/<id>.json` from the source pack; rewrite it for the pack (concierge =
+   WSO2 Integrator Chat Agent that reads/shops, specialist = Python A2A Agent for the money case, tool allowlists,
+   `oauth` scopes/roles/revokeDemo, `demo` prompts + expected answers), drop `"draft"`, then
+   `scripts/gen-scenarios.py` (fails if any pack lacks a scenario; writes `runbooks/<id>.md`), `./run-local.sh <id>` +
+   `./test.sh <id>` until ALL PASS, commit, `./sync-to-amp-python-agents.sh` + push amp-python-agents, link the runbook
+   from `amp-python-agents/<id>/README.md` Part G. The user does the console steps from the runbook.
+6. **Architecture diagram**: `use_cases/<id>/docs/architecture-agents.{svg,png,@2x.png}` — copy
    `use_cases/tax/docs/architecture-agents.svg`, change the three pack labels (`<id>mcp MCP proxy`, `Devant <id>mcp`,
    `<n> <industry> tools`), render with headless Chrome (sips/qlmanage drop arrowheads/bold or crop):
    `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars
