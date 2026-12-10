@@ -153,6 +153,7 @@ From a terminal: `CHAT_URL=<concierge invoke url> CHAT_KEY=<key> A2A_URL=<specia
 | … (HTTP 404/503) | Specialist suspended or not deployed in this environment |
 | Specialist restarts in a loop, 503 "upstream connect error" at the gateway, log ends in `ImportError: cannot import name 'OTEL_PYTHON_LOGGER_PROVIDER'` | FastAPI ≥ 0.140 clashes with the OpenTelemetry that auto instrumentation injects; keep `fastapi==0.139.0` in `requirements.txt` |
 | Specialist log says `Uvicorn running on http://0.0.0.0:8080` and the container restarts every 5 minutes (gateway 503 "connection timeout") | Agent Manager injects `PORT=8080`; the specialist listens on `A2A_PORT` (default 9099), never `PORT`. Rebuild from a commit with that change |
+| Concierge answers 503 "system is unreachable (MCP: … 401: Unauthorized)", stack trace through `sendNotificationMessage` | `ballerina/mcp` (1.3.0–1.5.0) sends `notifications/initialized` without the per-call auth headers. `mcp.bal` therefore uses its own minimal MCP client (`McpSession`); rebuild from a commit that has it |
 | Specialist fails every task with JSON-RPC `-32603` | `a2a-sdk` older than 1.1.5 with auto instrumentation; keep the pin in `requirements.txt` |
 | `tools: []` on `/health` | MCP proxy unreachable, Devant cold start, or the proxy denies the tools; see the logs ("MCP tools ready … offered=") |
 | Ballerina build fails on the buildpack | `distribution` must be 2201.13.x |

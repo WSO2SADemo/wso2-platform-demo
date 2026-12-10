@@ -3,7 +3,8 @@
 //   apikey -> <header>: <key>          (MCP proxy Security = API Key, default header X-API-Key)
 //   oauth  -> Authorization: Bearer    (MCP proxy Security = OAuth; token minted with the agent's AgentID)
 //   none   -> no header                (local runs straight against the MCP server)
-// ai:McpToolKit can't add custom headers, which is why this exists.
+// ai:McpToolKit can't add custom headers, and ballerina/mcp's client drops them on the
+// initialized notification, which is why this exists (own minimal client: McpSession).
 import ballerina/ai;
 import ballerina/http;
 import ballerina/log;
@@ -12,16 +13,14 @@ import ballerina/time;
 
 isolated class ScenarioMcpToolKit {
     *ai:McpBaseToolKit;
-    private final mcp:StreamableHttpClient mcpClient;
-    private final McpConfig & readonly cfg;
+    private final McpSession session;
     private final ai:ToolConfig[] & readonly tools;
     private final string[] & readonly toolNames;
 
     isolated function init(McpConfig cfg, string[] permitted) returns error? {
-        self.cfg = cfg.cloneReadOnly();
-        self.mcpClient = check new (cfg.url, {timeout: 60, httpVersion: http:HTTP_1_1});
-        check self.mcpClient->initialize({name: "concierge-agent", version: "0.1.0"}, headers = check authHeaders(cfg));
-        mcp:ListToolsResult listed = check self.mcpClient->listTools(headers = check authHeaders(cfg));
+        self.session = check new (cfg);
+        json listedJson = check self.session.request("tools/list", {});
+        mcp:ListToolsResult listed = check listedJson.cloneWithType();
         isolated function caller = self.callTool;
         ai:ToolConfig[] selected = [];
         string[] names = [];
@@ -29,7 +28,7 @@ isolated class ScenarioMcpToolKit {
             if permitted.length() > 0 && permitted.indexOf(t.name) is () {
                 continue;
             }
-            selected.push({name: t.name, description: t.description ?: "", parameters: check (<map<json>>t.inputSchema).cloneWithType(), caller});
+            selected.push({name: t.name, description: t.description ?: "", parameters: check t.inputSchema.toJson().cloneWithType(), caller});
             names.push(t.name);
         }
         self.tools = selected.cloneReadOnly();
@@ -38,12 +37,120 @@ isolated class ScenarioMcpToolKit {
     }
 
     public isolated function callTool(mcp:CallToolParams params) returns mcp:CallToolResult|error {
-        return self.mcpClient->callTool(params, headers = check authHeaders(self.cfg));
+        json result = check self.session.request("tools/call", check params.cloneWithType());
+        return result.cloneWithType();
     }
 
     public isolated function getTools() returns ai:ToolConfig[] => self.tools;
 
     isolated function names() returns string[] => self.toolNames;
+}
+
+// Minimal MCP Streamable HTTP client. ballerina/mcp 1.3.0-1.5.0 sends the notifications/initialized
+// message WITHOUT the per-call headers, so behind an Agent Manager MCP proxy (API key or OAuth) the
+// handshake fails with 401. This one sends the auth header on every message, keeps Mcp-Session-Id,
+// reads JSON or SSE replies, and re-initializes once when the session is gone (404).
+isolated class McpSession {
+    private final McpConfig & readonly cfg;
+    private final http:Client http;
+    private string sessionId = "";
+    private string protocolVersion = "";
+    private int nextId = 1;
+
+    isolated function init(McpConfig cfg) returns error? {
+        self.cfg = cfg.cloneReadOnly();
+        self.http = check new (cfg.url, {timeout: 60, httpVersion: http:HTTP_1_1});
+        check self.handshake();
+    }
+
+    isolated function handshake() returns error? {
+        lock {
+            self.sessionId = "";
+            self.protocolVersion = "";
+        }
+        json init = check self.send("initialize", {
+            protocolVersion: "2025-06-18",
+            capabilities: {},
+            clientInfo: {name: "concierge-agent", version: "0.1.0"}
+        }, false);
+        json|error pv = init.protocolVersion;
+        lock {
+            self.protocolVersion = pv is string ? pv : "2025-06-18";
+        }
+        _ = check self.send("notifications/initialized", (), true);
+    }
+
+    isolated function request(string method, json params) returns json|error {
+        json|error r = self.send(method, params, false);
+        if r is error && r.message().includes("HTTP 404") {
+            check self.handshake();
+            return self.send(method, params, false);
+        }
+        return r;
+    }
+
+    isolated function send(string method, json params, boolean notification) returns json|error {
+        map<json> msg = {jsonrpc: "2.0", method};
+        if params !is () {
+            msg["params"] = params;
+        }
+        int id = 0;
+        if !notification {
+            lock {
+                id = self.nextId;
+                self.nextId += 1;
+            }
+            msg["id"] = id;
+        }
+        map<string> headers = check authHeaders(self.cfg);
+        headers["Accept"] = "application/json, text/event-stream";
+        lock {
+            if self.sessionId != "" {
+                headers["Mcp-Session-Id"] = self.sessionId;
+            }
+            if self.protocolVersion != "" {
+                headers["MCP-Protocol-Version"] = self.protocolVersion;
+            }
+        }
+        http:Response resp = check self.http->post("", msg.cloneReadOnly(), headers, "application/json");
+        if resp.statusCode >= 300 {
+            string body = check resp.getTextPayload();
+            return error(string `MCP ${method}: HTTP ${resp.statusCode} ${body.length() > 200 ? body.substring(0, 200) : body}`);
+        }
+        string|http:HeaderNotFoundError sid = resp.getHeader("Mcp-Session-Id");
+        if sid is string && sid != "" {
+            lock {
+                self.sessionId = sid;
+            }
+        }
+        if notification {
+            return ();
+        }
+        string text = check resp.getTextPayload();
+        json reply = check parseReply(text, resp.getContentType(), id);
+        json|error err = reply.'error;
+        if err is map<json> {
+            return error(string `MCP ${method}: ${(err["message"] ?: "error").toString()}`);
+        }
+        return reply.result;
+    }
+}
+
+// A reply is plain JSON, or an SSE stream whose data: lines carry JSON-RPC messages.
+isolated function parseReply(string text, string contentType, int id) returns json|error {
+    if !contentType.toLowerAscii().startsWith("text/event-stream") {
+        return text.fromJsonString();
+    }
+    foreach string line in re `\n`.split(text) {
+        string l = line.trim();
+        if l.startsWith("data:") {
+            json|error m = l.substring(5).trim().fromJsonString();
+            if m is map<json> && m["id"] == id {
+                return m;
+            }
+        }
+    }
+    return error("MCP: no JSON-RPC reply in the event stream");
 }
 
 isolated function authHeaders(McpConfig cfg) returns map<string>|error {
