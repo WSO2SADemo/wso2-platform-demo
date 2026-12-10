@@ -1,5 +1,5 @@
-// A2A 1.0 client for the specialist agent. It discovers the JSON-RPC endpoint from the specialist's
-// agent card (served, and rewritten to gateway URLs, by the Agent Manager gateway), then sends one
+// A2A 1.0 client for the specialist agent. It reads the specialist's agent card (served, and rewritten,
+// by the Agent Manager gateway) and always calls <SPECIALIST_A2A_URL>/rpc, then sends one
 // SendMessage per hand-off and reads the reply from the returned Task (artifacts, then status message).
 // Failures (agent suspended, key revoked, gateway down) come back as a plain sentence, not an error,
 // so the concierge keeps chatting and tells the customer the specialist is unavailable.
@@ -20,7 +20,8 @@ isolated function a2aHeaders(SpecialistConfig cfg) returns map<string> {
     return h;
 }
 
-// Reads the agent card once and picks the JSON-RPC interface; falls back to <url>/rpc.
+// Always <url>/rpc. The card is read once for the log only: on Agent Manager Cloud (2026-12) the card
+// advertises https://<gw>/<agent-name>/rpc, which returns 404; only the invoke URL's /rpc works.
 isolated function rpcUrl(SpecialistConfig cfg) returns string {
     lock {
         if resolvedRpcUrl != "" {
@@ -32,17 +33,19 @@ isolated function rpcUrl(SpecialistConfig cfg) returns string {
     do {
         http:Client c = check new (base, {timeout: 30, httpVersion: http:HTTP_1_1});
         json card = check c->get("/.well-known/agent-card.json", a2aHeaders(cfg));
+        string advertised = "";
         json[] ifaces = check (check card.supportedInterfaces).ensureType();
         foreach json i in ifaces {
             json|error binding = i.protocolBinding;
             json|error u = i.url;
             if binding is string && binding.toUpperAscii() == "JSONRPC" && u is string {
-                url = u;
+                advertised = u;
                 break;
             }
         }
         json|error name = card.name;
-        log:printInfo("A2A agent card read", specialist = name is string ? name : "?", rpcUrl = url);
+        log:printInfo("A2A agent card read", specialist = name is string ? name : "?", rpcUrl = url,
+                cardRpcUrl = advertised);
     } on fail error e {
         log:printWarn("A2A agent card not readable, using <url>/rpc", 'error = e, rpcUrl = url);
     }
