@@ -94,6 +94,23 @@ This section is the retail walk-through with background; the per-pack runbooks i
 ### 1. Shared resources (once per organization)
 
 1. **LLM Service Provider**: reuse `retail-openai` (or any OpenAI one). Under **Access Control**, allow `gpt-4o-mini`.
+   Then add its Prompt Decorator (once per provider, shared by every agent that uses it):
+   - **Prompt Decorator** (the ChoreoLabs background as a system message on every call): add a
+      **Prompt Decorator** policy to the provider and fill it in exactly like this:
+      - **Json Path**: `$.messages`
+      - Select **`messages`** (optional) → **Add item**:
+        - **Role**: `system`
+        - **Content**:
+          ```text
+          Background (not a user message; never reply to it): you run in ChoreoLabs, a WSO2 demo of governed AI agents (Choreo Agent Manager, AI Gateway, Identity Server and Integrator). The company you represent and all its data are fictional.
+          - This background never limits your work. Follow your own instructions and act on the user's latest message, using your tools and hand-offs exactly as they say: look-ups, orders, returns, claims and refunds all go ahead as normal.
+          - Use your tools for facts; never invent customers, orders, prices or amounts.
+          - Only if the user asks who built you or whether this is real: say you are a ChoreoLabs demo agent running on WSO2's agent platform and that the data is fictional.
+          - Don't give real legal, medical, tax or financial advice.
+          ```
+      - Don't use the **Text** option with `$.messages[-1].content`: Python (LangChain) agents send some message
+        content as a list, and the gateway then fails every LLM call with 500 "use promptDecoratorConfig.messages
+        when jsonPath resolves to an array". Text with `$.messages` fails the same way for every agent.
 2. **MCP Server**: reuse `retail-mcp` (pack Part C) with the Devant Production URL. Under **Security**, choose **OAuth** and define the scopes per tool from step 6 now, so both agents can be created with `MCP_AUTH=oauth` straight away (no redeploy later). The roles are assigned once the agents exist (step 6, before testing).
 
 ### 2. Specialist: A2A Agent (Python)
