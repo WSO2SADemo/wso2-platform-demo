@@ -8,6 +8,22 @@ alone, since fixes here land across multiple sessions.
 
 ---
 
+## BLOCKED (2026-12-11): Choreo Agent Manager agent limit → one project per use case, then set up the A2A pairs
+
+- **Blocker:** Choreo Agent Manager (`console.cloud.choreolabs.com`) limits how many agents an organization can have.
+  The user is getting the limit raised and will say when it's done. Until then, only the retail A2A pair is set up
+  (`nordvik-shopping-assistant` + `nordvik-returns-agent`, project `retail`).
+- **After the limit is raised:**
+  1. Create one Choreo Agent Manager project per use case: `retail` (exists), `insurance`, `energy`, `tax` (any new pack
+     gets its own project too). Each project holds that pack's Python agent (`amp-python-agents/<id>`) and its A2A pair.
+  2. Per project, the user follows the pack's runbook `features/agent-manager/integrator-a2a/runbooks/<id>.md`
+     (also `amp-python-agents/a2a/runbooks/<id>.md`): Devant MCP server, `<id>-openai`, `<id>-mcp` on OAuth with the
+     scopes, both agents, roles + group `customer-facing-agents`, Try It with the test prompts. Insurance also needs
+     `insuranceservice` on Devant.
+  3. Claude checks with `CHAT_URL=… A2A_URL=… ./test.sh <id>` and updates the demo doc's "A2A runbooks per industry
+     pack" table ("Set up on Choreo Agent Manager" column).
+- The runbooks already assume the project is named after the use case (`Project <id> → Add Agent`).
+
 
 ## Gateway toggle — code done 2026-11-25, NOT deployed yet
 
