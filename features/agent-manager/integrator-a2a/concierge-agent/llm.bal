@@ -8,6 +8,7 @@ import ballerina/ai;
 import ballerina/ai.observe;
 import ballerina/http;
 import ballerina/jballerina.java;
+import ballerina/lang.runtime;
 import ballerina/log;
 
 isolated client class AmpModelProvider {
@@ -54,7 +55,18 @@ isolated client class AmpModelProvider {
             span.addTools(toolDefs);
         }
 
-        json|error resp = self.llm->post("/chat/completions", body, self.headers);
+        // Agent Manager Cloud's LLM gateway (envoy) answers some calls with a 503 "upstream connect error ...
+        // connection termination" within ~5 ms while the next call goes through (2026-12-10). The OpenAI SDKs
+        // retry 502/503/504 by default, so the Python agents never notice; do the same here.
+        json|error resp = error("not called");
+        foreach int attempt in 1 ... LLM_ATTEMPTS {
+            resp = self.llm->post("/chat/completions", body, self.headers);
+            if resp !is error || attempt == LLM_ATTEMPTS || !isRetryable(resp) {
+                break;
+            }
+            log:printWarn("LLM call failed, retrying", attempt = attempt, 'error = resp);
+            runtime:sleep(<decimal>attempt * 0.5d);
+        }
         if resp is error {
             ai:Error err = error ai:LlmConnectionError("Error while connecting to the model", resp);
             log:printError("LLM call failed", err);
@@ -116,6 +128,17 @@ isolated client class AmpModelProvider {
     isolated remote function generate(ai:Prompt prompt, typedesc<anydata> td = <>) returns td|ai:Error = @java:Method {
         'class: "demo.amp.UnsupportedGenerator"
     } external;
+}
+
+const LLM_ATTEMPTS = 4;
+
+// Gateway 502/503/504 and dropped connections are retried; 4xx (bad key, bad request, rate limit) are not.
+isolated function isRetryable(error e) returns boolean {
+    if e is http:ApplicationResponseError {
+        int status = e.detail().statusCode;
+        return status == 502 || status == 503 || status == 504;
+    }
+    return e is http:ClientConnectorError || e is http:IdleTimeoutError;
 }
 
 isolated function promptText(string|ai:Prompt content) returns string {
