@@ -32,7 +32,9 @@ from agent import CONFIG, ENGINE, SCENARIO, SPEC, SpecialistExecutor  # noqa: E4
 
 logging.basicConfig(level=logging.INFO)
 
-PORT = int(os.getenv("PORT", "9099"))
+# Not PORT: Agent Manager injects PORT=8080 into every container, while the A2A Agent type routes and
+# health-checks the port set on the agent (9099) -> the agent was restarted every 5 minutes.
+PORT = int(os.getenv("A2A_PORT", "9099"))
 RPC_PATH = "/rpc"
 REST_PATH = "/rest"
 PROTOCOL_VERSION = "1.0"
