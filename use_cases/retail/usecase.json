@@ -395,7 +395,8 @@
       "retail-llmproxy",
       "retail-llmproxy-internal",
       "retail-guardrail-proxy",
-      "retail-semantic-guard-proxy"
+      "retail-semantic-guard-proxy",
+    "claudecodeproxy"
     ],
     "mcpServers": [
       "customer-employee-mcp-server",

@@ -116,6 +116,37 @@ llm retail-llmproxy-internal        "Retail Internal LLM Proxy"         "Mistral
 llm retail-guardrail-proxy          "Retail Guardrail LLM Proxy"        "OpenAI LLM proxy with guardrails and semantic caching, for the evaluation agent" /retail/guardrailllmproxy
 llm retail-semantic-guard-proxy     "Retail Semantic Guard LLM Proxy"   "OpenAI LLM proxy carrying only the semantic prompt guard" /retail/semanticguardllmproxy
 
+# Claude Code LLM proxy (generic, scripts/usecase/claude-code-proxy.sh): Anthropic Messages API, not OpenAI-compatible.
+cat > "$WORK/anthropic-openapi.yaml" <<'YAML'
+openapi: 3.0.3
+info: {title: Claude Code LLM proxy (Anthropic Messages API), version: v1.0}
+paths:
+  /v1/messages:
+    post:
+      summary: Create a message (Claude); header X-API-Key = the proxy key, anthropic-version = 2023-06-01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, max_tokens, messages]
+              properties:
+                model: {type: string, example: claude-haiku-4-5}
+                max_tokens: {type: integer}
+                system: {type: string}
+                messages:
+                  type: array
+                  items:
+                    type: object
+                    properties: {role: {type: string}, content: {}}
+      responses:
+        '200': {description: Message}
+YAML
+publish apis "$(meta_json claudecodeproxy "Claude Code LLM Proxy" "v1.0" \
+  "Generic Claude Code proxy (Anthropic): web development only (prompt decorator), demo-folder regex guardrail, token rate limit, cost" \
+  REST "${AI_GW}/retail/claudecodeproxy" '["retail","ai-gw","llm","anthropic"]')" "$WORK/anthropic-openapi.yaml"
+
 # ─── ai-gw: MCP proxy ────────────────────────────────────────────────────────
 log "Publishing ai-gw MCP proxy"
 publish mcp-servers "$(meta_json customer-employee-mcp-server "CustomerEmployeeMcpServer" "v1.0.0" \
