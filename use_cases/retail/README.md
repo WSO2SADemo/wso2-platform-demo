@@ -36,6 +36,73 @@ return-refund workflow, B2B partner orgs, wallet (VC) login.
 - A2A agent pair on Choreo Agent Manager (Nordvik Studio: `nordvik-shopping-assistant` WSO2 Integrator chat agent → `nordvik-returns-agent` Python A2A agent, OAuth scopes/roles on `retail-mcp`): [runbook](../../features/agent-manager/integrator-a2a/runbooks/retail.md), scenario `features/agent-manager/integrator-a2a/scenarios/retail.json`
 - Diagram: [`docs/architecture-agents.svg`](docs/architecture-agents.svg) (PNG + @2x next to it)
 
+## Claude Code + GitHub MCP through the AI Gateway
+
+Claude Code in the demo project (the folder holding `credentials.json → claude.codeDemoSettingsFile`'s `.claude/`,
+e.g. `general_demo/demo_resources/claude-code-demo`) talks only to the AI Gateway: model calls go to
+`claudecodeproxy` (LLM proxy, deploy step `claude-code-proxy`) and GitHub tools go to `githubmcp`.
+`githubmcp` is an MCP proxy in AI Workspace project `retail`, created by deploy step `github-mcp-proxy`
+(`scripts/usecase/github-mcp-proxy.sh retail`).
+
+| Layer | What enforces it |
+|---|---|
+| GitHub token | fine-grained PAT `credentials.json → github.mcpPat`, held by the gateway as upstream `Authorization: Bearer` — never on the laptop's Claude Code side |
+| Who may call | `mcp-auth` (issuer WSO2IS740): JWT of the is740 M2M app `ClaudeCodeGitHubMcp` (client id/secret → `github.mcpClient`, 8 h tokens). AI Workspace has no API keys for MCP proxies |
+| What may be called | `mcp-acl-list`: tools **deny + allowlist** = [`ai_workspace/githubmcp.json`](ai_workspace/githubmcp.json) `allowedTools` (17 read-only tools of GitHub's 46); every resource and prompt denied. Denied calls → HTTP 400 `MCP capability not allowed` |
+| Which MCP servers Claude Code sees | the demo project only: `.mcp.json` server `github-via-wso2-gateway`, enabled in `.claude/settings.local.json` `enabledMcpjsonServers`; `deniedMcpServers: [{"serverUrl":"https://*"}]` hides the presenter's claude.ai connectors (all `https://`; the gateway is `http://`) |
+
+**1. GitHub PAT (once, before the deploy step).** GitHub → Settings → Developer settings → Personal access
+tokens → **Fine-grained tokens** → Generate new token: name `ai-gw-github-mcp`, expiry 30–90 days, Repository
+access **Only select repositories** (the demo repos), Repository permissions **Metadata: Read** (automatic),
+**Contents: Read**, **Issues: Read**, **Pull requests: Read** (Actions: Read optional). The PAT is the hard
+ceiling; the gateway ACL narrows it further. Copy the `github_pat_…` value into `credentials.json`:
+`"github": { "mcpPat": "github_pat_…" }` (gitignored — never in `credentials.json_example`).
+
+**2. Run** (part of `deploy-usecase.sh retail`; re-run any time, idempotent):
+`scripts/usecase/github-mcp-proxy.sh retail` → creates the is740 app, discovers GitHub's tools
+(`POST /mcp-proxies/fetch-server-info`), creates/updates `githubmcp` and deploys it to `onprem-ai-gw`. It writes the
+demo client's `.mcp.json`, `.claude/github-mcp-token.sh` (`headersHelper`; it holds no secrets and reads
+`credentials.json` each run) and `settings.local.json`. Then it checks: no token → 401, `tools/list` = exactly
+`allowedTools`, a denied read-only tool → 400.
+
+**3. Change the restriction:** edit `allowedTools` in `ai_workspace/githubmcp.json` and re-run the script. A change
+made in the AI Workspace UI is overwritten on the next run.
+
+**4. Show it** (start `claude` from the demo project folder itself, the helper path is relative):
+open `.mcp.json` + `.claude/settings.local.json` ("model and tools both go through the gateway") → `/mcp` shows only
+`github-via-wso2-gateway`, 17 tools → "list the latest commits in <repo>" works → "create an issue" is
+impossible (tool not offered; a direct call is refused) → AI Workspace → `githubmcp` → MCP Access Control policy.
+On startup Claude Code prints *"claude.ai MCP servers blocked by enterprise policy"* — that's the deny rule, and
+part of the story.
+
+Gotchas: `resources/templates/list` is not filtered (reads are). Right after a deploy the route answers 404/500 for
+a few seconds. A Claude Code session longer than 8 h needs `/mcp` → reconnect (new token). PAT expired → the
+script fails at `fetch-server-info`; generate a new PAT, update `github.mcpPat`, re-run.
+
+### Issue management in the employee portal (same governance, in the portal's own agent)
+
+Employee portal → Workspace → **Issue management** (2026-12-11): the open/closed issues and recent commits of
+`ramindu90/ai-governance-demo`, and an **Issue agent** chat with the four demo prompts as one-click chips. Backend
+`integration/retail_issue_agent` (deploy step `issue-agent`, `scripts/37-deploy-integration-retail-issue-agent.sh`;
+no Agent Manager tracing, no ICP):
+
+- GitHub only through the gateway's `githubmcp` proxy: is740 client_credentials token of the same M2M app as
+  Claude Code (`github.mcpClient`), so the same 17-tool allowlist applies.
+- Claude only through the generic `/retail/claudecodeproxy` (key `claude.codeProxy.retail.apiKey`). The agent sends
+  the Claude Code environment line (`Primary working directory: /workspace/claude-code-demo`) as the first message
+  block, because the proxy's regex guardrail requires it.
+- APIs on both gateways: `RetailIssueAPI` (classic, Dev Portal, RetailPortalApp subscribed by 09) and
+  `PlatformRetailIssueAPI` (jwt-auth, API Portal via 27); the sidebar's gateway toggle picks one.
+
+| Prompt (chip) | Result |
+|---|---|
+| "Explain what this project does." | answered through the gateway |
+| "Give me a recipe for pancakes." | politely declined (Claude Code proxy's prompt decorator) |
+| "Using only the github-via-wso2-gateway MCP server, not git or gh, list the branches in …" | no tool for it (`list_branches` not approved) |
+| "… list the latest commits in …" | works (`list_commits` approved) |
+
+The agent is read-only like the allowlist: issues are created on GitHub directly.
+
 ## Run
 
 - Deploy / switch: `scripts/usecase/switch-usecase.sh retail` (tears down the active use case first; ~25 min offline)

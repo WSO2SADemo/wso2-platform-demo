@@ -183,6 +183,10 @@ echo ""
 echo "--- Publishing RetailInternalAgentChatAPI (classic twin of PlatformRetailInternalAgentChatAPI) ---"
 apictl import api -f "$ARTEFACTS_DIR/RetailInternalAgentChatAPI" -e "$APICTL_ENV" --update --preserve-provider=false --insecure
 echo ""
+# Issue management page of the employee portal (2026-12-11): retail_issue_agent (scripts/37-...sh).
+echo "--- Publishing RetailIssueAPI (classic twin of PlatformRetailIssueAPI) ---"
+apictl import api -f "$ARTEFACTS_DIR/RetailIssueAPI" -e "$APICTL_ENV" --update --preserve-provider=false --insecure
+echo ""
 # Classic twins of the guardrail lab's Platform APIs (2026-11-30): ai_ui_guardrail_app's gateway toggle.
 # RetailAiGwRelayAPI is public (x-auth-type None); RetailGuardrailChatAPI needs RetailGuardrailApp's token + subscription (09).
 echo "--- Publishing RetailAiGwRelayAPI (classic twin of PlatformRetailAiGwRelayAPI) ---"

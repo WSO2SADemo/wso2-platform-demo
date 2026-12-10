@@ -161,7 +161,9 @@
       "PlatformRetailInternalAPI",
       "RetailAiGwRelayAPI",
       "RetailGuardrailChatAPI",
-      "PlatformRetailGuidanceRAGAPI"
+      "PlatformRetailGuidanceRAGAPI",
+      "RetailIssueAPI",
+      "PlatformRetailIssueAPI"
     ],
     "mcpServers": [
       "RetailMcp"
@@ -202,7 +204,8 @@
         "internal-agent-deployment",
         "retail-ai-guard-deployment",
         "retail-ai-gw-re-deployment",
-        "retail-refund-w-deployment"
+        "retail-refund-w-deployment",
+        "retail-issue-ag-deployment"
       ],
       "services": [
         "retail-backend-svc",
@@ -210,7 +213,8 @@
         "internal-agent",
         "retail-ai-guard",
         "retail-ai-gw-re",
-        "retail-refund-w"
+        "retail-refund-w",
+        "retail-issue-ag"
       ],
       "configmaps": [
         "ballerina-values-retail-backend",
@@ -218,14 +222,16 @@
         "ballerina-values-retail-internal-agent",
         "ballerina-values-retail-guardrail-agent",
         "ballerina-values-retail-ai-gw-re",
-        "ballerina-values-retail-refund-workflow"
+        "ballerina-values-retail-refund-workflow",
+        "ballerina-values-retail-issue-agent"
       ],
       "secrets": [
         "ballerina-retail-customer-agent-secrets",
         "ballerina-retail-internal-agent-secrets",
         "ballerina-retail-guardrail-agent-secrets",
         "ballerina-retail-ai-gw-relay-secrets",
-        "ballerina-retail-refund-workflow-secrets"
+        "ballerina-retail-refund-workflow-secrets",
+        "ballerina-retail-issue-agent-secrets"
       ]
     },
     "sample-ui-apps": {
@@ -279,6 +285,11 @@
     "_doc": "Generic Claude Code proxy (a web developer's coding assistant), the same for every use case: definition scripts/lib/claude-code/claudecodeproxy.json, context /<usecase>/claudecodeproxy. scripts/usecase/claude-code-proxy.sh creates it (or re-applies the definition's policies), mints its key and points the Claude Code demo client (credentials.json claude.codeDemoSettingsFile) at it. Teardown deletes it with the rest of the project. Don't theme it per pack.",
     "definition": "scripts/lib/claude-code/claudecodeproxy.json",
     "keyPath": "claude.codeProxy.retail.apiKey",
+    "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
+  },
+  "githubMcp": {
+    "_doc": "GitHub MCP proxy for the Claude Code demo, beside claudecodeproxy. scripts/usecase/github-mcp-proxy.sh creates the is740 M2M client app, the proxy (upstream PAT credentials.json github.mcpPat, mcp-auth + mcp-acl-list tool allowlist from the definition), deploys it, and adds server 'github' to the demo client's .mcp.json. Teardown deletes the proxy with the rest of the project; the restore PUT keeps the stored PAT.",
+    "definition": "use_cases/retail/ai_workspace/githubmcp.json",
     "publicBaseUrl": "http://ai.gw.demo.choreolabs.com:18080"
   },
   "credentials": {
@@ -378,6 +389,7 @@
       "platformretailguardrailchatapi-1-0-0",
       "platformretailaigwrelayapi-1-0-0",
       "platformretailguidanceragapi-1-0-0",
+    "platformretailissueapi-1-0-0",
       "retail-llmproxy-openai",
       "retail-llmproxy-openai-internal",
       "retail-llmproxy",
@@ -500,6 +512,10 @@
         "run": "scripts/usecase/claude-code-proxy.sh retail"
       },
       {
+        "name": "github-mcp-proxy",
+        "run": "scripts/usecase/github-mcp-proxy.sh retail"
+      },
+      {
         "name": "ui-apps",
         "run": "use_cases/retail/scripts/06-deploy-sample-ui-apps.sh"
       },
@@ -539,6 +555,10 @@
       {
         "name": "refund-workflow",
         "run": "use_cases/retail/scripts/30-deploy-integration-retail-refund-workflow.sh"
+      },
+      {
+        "name": "issue-agent",
+        "run": "use_cases/retail/scripts/37-deploy-integration-retail-issue-agent.sh"
       },
       {
         "name": "agent-chat-api",

@@ -5,6 +5,7 @@ import TokenInfoPanel from '../components/TokenInfoPanel';
 import config from '../config';
 import { decodeJwt, curityLogout } from '../auth/curityAuth';
 import GatewayToggle from '../components/GatewayToggle';
+import IssueManagement from './IssueManagement';
 
 // curitySession (optional): set when the user logged in via the "Login to workspace
 // via Curity" button (auth/curityAuth.js). In that mode the Curity access token is
@@ -15,6 +16,7 @@ export default function EmployeeDashboard({ curitySession }) {
   const { getAccessToken, getDecodedIdToken, isSignedIn, isLoading } = useAsgardeo();
   const curityUser = isCurity ? (decodeJwt(curitySession.idToken) || {}) : null;
 
+  const [section, setSection] = useState("returns");   // sidebar: "returns" | "issues"
   const [searchTerm, setSearchTerm] = useState("");
   const [members, setMembers] = useState([]);
   const [returns, setReturns] = useState([]);
@@ -304,15 +306,18 @@ export default function EmployeeDashboard({ curitySession }) {
           }}>
             Workspace
           </div>
-          <div style={{
-            width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-            padding: '9px 12px', margin: '1px 0', borderRadius: 8,
-            textAlign: 'left', color: '#b81d31', fontSize: '0.85rem', fontWeight: 600,
-            background: '#faf7f5',
-          }}>
-            <span style={{ fontSize: '0.95rem' }}>↩️</span>
-            Orders &amp; Returns
-          </div>
+          {[{ id: 'returns', icon: '↩️', label: 'Orders & Returns' }, { id: 'issues', icon: '🐞', label: 'Issue management' }].map((item) => (
+            <button key={item.id} onClick={() => setSection(item.id)} style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', cursor: 'pointer',
+              padding: '9px 12px', margin: '1px 0', borderRadius: 8,
+              textAlign: 'left', fontSize: '0.85rem', fontWeight: 600,
+              color: section === item.id ? '#b81d31' : '#525252',
+              background: section === item.id ? '#faf7f5' : 'transparent',
+            }}>
+              <span style={{ fontSize: '0.95rem' }}>{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
         </div>
 
         {/* Sign out */}
@@ -346,7 +351,7 @@ export default function EmployeeDashboard({ curitySession }) {
               padding: '5px 14px', fontSize: '0.7rem', color: '#737373', fontWeight: 500,
             }}>
               Nordvik <span style={{ color: '#d4d4d4', margin: '0 4px' }}>/</span>
-              <span style={{ color: '#1c1c1c', fontWeight: 700 }}>Orders &amp; Returns</span>
+              <span style={{ color: '#1c1c1c', fontWeight: 700 }}>{section === 'issues' ? 'Issue management' : <>Orders &amp; Returns</>}</span>
             </div>
             <span style={{ fontSize: '0.7rem', color: '#737373' }}>
               WSO2 API Platform · Nordvik Studio Demo
@@ -365,7 +370,9 @@ export default function EmployeeDashboard({ curitySession }) {
           {/* Main Content */}
           <div style={{ flex: 1, padding: '20px 40px 40px 20px', overflowY: 'auto' }}>
 
-            {isCheckingPermissions ? (
+            {section === 'issues' ? (
+              <IssueManagement accessToken={accessToken} />
+            ) : isCheckingPermissions ? (
               <div style={{ textAlign: 'center', marginTop: '100px', color: '#64748b' }}>Checking permissions...</div>
             ) : isCurity && listError ? (
               <div style={{ textAlign: 'center', marginTop: '100px', padding: '40px', background: '#fff1f2', borderRadius: '12px', border: '1px solid #fda4af' }}>
@@ -529,7 +536,7 @@ export default function EmployeeDashboard({ curitySession }) {
           aren't in nvk_manager group — same as the customer portal
           showing this to every signed-in user regardless of role. */}
       {/* Hidden for Curity logins: the OBO flow is an IS token exchange + IS consent. */}
-      {!isCurity && (
+      {!isCurity && section === 'returns' && (
         <OBOChatAgent accessToken={accessToken} username={username} onOboToken={setOboToken} onAgentToken={setAgentToken} />
       )}
 

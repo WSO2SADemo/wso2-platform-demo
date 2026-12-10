@@ -1,0 +1,50 @@
+type: api
+version: v4.6.0
+data:
+  name: PlatformRetailIssueAPI
+  description: |
+    Nordvik Studio issue management (employee portal): GitHub issues and commits of the web shop's repository and an issue-management chat agent (retail_issue_agent). The agent reaches GitHub only through the AI Gateway's githubmcp MCP proxy (approved read-only tools; list_branches is not approved) and Claude only through the generic Claude Code proxy. Secured via the gateway-native jwt-auth policy (scripts/02.3-deploy-apis-to-platform-gw.sh).
+  context: /platformretailissueapi
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: CREATED
+  isDefaultVersion: true
+  isRevision: false
+  revisionId: 0
+  type: HTTP
+  gatewayVendor: wso2
+  gatewayType: APIPlatform
+  transport:
+  - http
+  - https
+  tags:
+  - issues
+  - chat
+  policies:
+  - Unlimited
+  authorizationHeader: Authorization
+  visibility: PUBLIC
+  corsConfiguration:
+    corsConfigurationEnabled: true
+    accessControlAllowOrigins:
+    - '*'
+    accessControlAllowHeaders:
+    - authorization
+    - Access-Control-Allow-Origin
+    - Content-Type
+    - SOAPAction
+    accessControlAllowMethods:
+    - GET
+    - PUT
+    - POST
+    - DELETE
+    - PATCH
+    - OPTIONS
+  endpointConfig:
+    endpoint_type: http
+    production_endpoints:
+      url: http://retail-issue-ag.ballerina.svc.cluster.local:9090/
+    sandbox_endpoints:
+      url: http://retail-issue-ag.ballerina.svc.cluster.local:9090/
+  endpointImplementationType: ENDPOINT
+  websubSubscriptionConfiguration: null

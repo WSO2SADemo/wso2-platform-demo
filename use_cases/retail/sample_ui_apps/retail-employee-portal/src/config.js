@@ -65,10 +65,13 @@ const API_BASES = {
   platform: {
     agentApiBase: 'https://platform.gw.demo.choreolabs.com:8443/platformretailinternalapi/1.0.1',
     oboChatApiBase: 'https://platform.gw.demo.choreolabs.com:8443/platformretailinternalagentchatapi/1.0.0/internal_retail_obo',
+    // Issue management page (2026-12-11): PlatformRetailIssueAPI → retail_issue_agent
+    issueApiBase: 'https://platform.gw.demo.choreolabs.com:8443/platformretailissueapi/1.0.0/retail_issues',
   },
   classic: {
     agentApiBase: 'https://aio.demo.choreolabs.com/retailinternalapi/1.0.0',
     oboChatApiBase: 'https://aio.demo.choreolabs.com/retailinternalagentchatapi/1.0.0/internal_retail_obo',
+    issueApiBase: 'https://aio.demo.choreolabs.com/retailissueapi/1.0.0/retail_issues',
   },
 };
 
@@ -97,6 +100,7 @@ const config = {
   get gateway() { return getGateway(); },
   get agentApiBase() { return API_BASES[getGateway()].agentApiBase; },
   get oboChatApiBase() { return API_BASES[getGateway()].oboChatApiBase; },
+  get issueApiBase() { return API_BASES[getGateway()].issueApiBase; },
 };
 
 export default config;

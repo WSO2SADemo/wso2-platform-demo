@@ -284,6 +284,9 @@ WF_API_ID=$(resolve_api_id "RetailRefundAPI")
 INTERNAL_CHAT_API_ID=$(resolve_api_id "RetailInternalAgentChatAPI")
 [[ -n "$WF_API_ID" && -n "$INTERNAL_CHAT_API_ID" ]] || fail "RetailRefundAPI / RetailInternalAgentChatAPI not found — run 02.1 first"
 ensure_subscription "$PORTAL_APP_ID" "$INTERNAL_CHAT_API_ID" "RetailInternalAgentChatAPI"
+ISSUE_API_ID=$(resolve_api_id "RetailIssueAPI")   # employee portal: Issue management page (2026-12-11)
+if [[ -n "$ISSUE_API_ID" ]]; then ensure_subscription "$PORTAL_APP_ID" "$ISSUE_API_ID" "RetailIssueAPI"
+else echo "[WARN]  RetailIssueAPI not found — run 02.1 first" >&2; fi
 if [[ -n "$CUSTOMER_PORTAL_APP_ID" ]]; then
   ensure_subscription "$CUSTOMER_PORTAL_APP_ID" "$WF_API_ID" "RetailRefundAPI"
 fi

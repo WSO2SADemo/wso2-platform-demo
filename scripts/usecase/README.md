@@ -24,6 +24,7 @@ listed belongs to the shared platform and is never touched.
 | `generate-site-passwords.py [<id>] [--out <file>]` | Writes `site_passwords.json` (repo root, git-ignored): URL + usernames/passwords of every platform site and of the pack's portals, derived from `credentials.json` and the pack's `usecase.json` (`hosts`, `vc`) + `identity.json` (login apps by `allowedOrigins`, role → group → members, B2B orgs, TOTP). Run at the end of every `deploy-usecase.sh` (so switches too), by `setup-is-identity-resources.sh` and `rotate-is-admin-password.sh` |
 | `print-hosts.sh [<id>\|--all]` | `/etc/hosts` lines for the platform + use case(s) (from the manifests' `hosts`) and the names your `/etc/hosts` still lacks |
 | `claude-code-proxy.sh <id>` | Deploy step: the use case's own Claude Code proxy from `claudeCode.definition`, its key, and the Claude Code demo client's `settings.local.json` |
+| `github-mcp-proxy.sh <id>` | Deploy step (packs with a `githubMcp` section, today retail): GitHub MCP proxy `githubmcp` from `githubMcp.definition` — PAT `github.mcpPat` upstream, is740 M2M app `ClaudeCodeGitHubMcp` (mcp-auth), `mcp-acl-list` tool allowlist — plus the demo client's `.mcp.json`, `.claude/github-mcp-token.sh` (headersHelper, copy of `github-mcp-token.sh`) and `settings.local.json` (`enabledMcpjsonServers`, `deniedMcpServers` hiding claude.ai connectors). Verifies 401 / allowlist / denied tool |
 | `agent-tracing.sh on\|off\|status` | Agent Manager tracing switch for every pack (`credentials.json AgentManager.tracingEnabled`, default off). Only customer agents trace (`AgentManager.tracedAgents`, default `*_customer_agent`). Turn it on for an Agent Manager demo, off afterwards: the SaaS span quota is small. Live agents get the ConfigMap + restart, no rebuild. See `use_cases/insurance/TODO.md` (2026-11-25) |
 | `register-icp-integrations.sh <id>` | Deploy step `icp-register`: registers the pack's 4 agent/relay integrations with ICP and writes their runtime secret into the local `Config.toml`/config-map (a teardown deletes them). Idempotent |
 | `render-local-config.py <id> [--list\|--force]` | Creates the pack's gitignored `Config.toml` / `config-map-*.yaml` / `ballerina-*-secrets.yaml` from the tracked `*.tmpl` next to them and `credentials.json` (`{{cred:path}}`, `{{b64cred:path}}`, `{{repo}}`). Never overwrites an existing file unless `--force`. Run automatically by `deploy-usecase.sh`, the pack scripts 01/12/13/17/20/30 and the ICP registration helpers, so a fresh clone or a newly scaffolded pack needs nothing by hand |
@@ -110,6 +111,14 @@ step creates and deploys it (or re-applies the definition's policies when an old
 mints a key into `claude.codeProxy.<id>.apiKey`, and rewrites `ANTHROPIC_BASE_URL` + the `X-API-Key` header in the
 file at `credentials.json → claude.codeDemoSettingsFile`. Teardown deletes it, so the Claude Code demo is offline
 while no use case is active. A new industry needs nothing: its manifest points at the shared definition.
+
+**GitHub MCP for the same Claude Code project (optional, retail today).** A pack's `usecase.json` `githubMcp`
+section + `ai_workspace/githubmcp.json` + deploy step `github-mcp-proxy` (after `claude-code-proxy`) add a GitHub
+MCP proxy with a read-only tool allowlist. Teardown deletes the proxy with the project, but the is740 app
+`ClaudeCodeGitHubMcp` and `credentials.json github.*` stay. The restore PUT keeps the stored PAT, because the
+Platform API keeps an upstream auth value that an update leaves empty. PAT steps, the full layer table and the demo
+flow: `use_cases/retail/README.md` → "Claude Code + GitHub MCP through the AI Gateway". To add it to another pack,
+copy those two pieces and the step.
 
 ## Adding an industry
 

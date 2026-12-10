@@ -235,6 +235,12 @@ head("Claude Code demo session (the use case's Claude Code proxy got a new key)"
 line(f"Proxy key minted into credentials.json {ck or 'claude.codeProxy.<id>.apiKey'}", bool(get(CRED, ck)) if ck else None)
 line(f"Settings file updated: credentials.json claude.codeDemoSettingsFile → {get(CRED, 'claude.codeDemoSettingsFile', '(not set)')}")
 line("Restart that Claude Code demo session (quit and start again) so it picks up the new key and URL.")
+if get(M, "githubMcp"):
+    line("GitHub MCP (deploy step github-mcp-proxy): .mcp.json server github-via-wso2-gateway, claude.ai connectors hidden")
+    line("GitHub PAT in credentials.json github.mcpPat (fine-grained, read-only, demo repos only)", bool(get(CRED, "github.mcpPat")))
+    line("is740 client app ClaudeCodeGitHubMcp → credentials.json github.mcpClient", bool(get(CRED, "github.mcpClient.clientId")))
+    line(f"Start claude from the demo project folder → /mcp shows only github-via-wso2-gateway. Allowlist: {get(M, 'githubMcp.definition')} "
+         f"(edit + re-run scripts/usecase/github-mcp-proxy.sh {UC}). Steps: use_cases/retail/README.md")
 
 # ─── 9. optional ──────────────────────────────────────────────────────────────────────────────────
 head("Optional / on request")

@@ -1,0 +1,32 @@
+{
+  "_doc": "GitHub MCP proxy for the Claude Code demo (scripts/usecase/github-mcp-proxy.sh). Upstream = GitHub's remote MCP server, authenticated with credentials.json github.mcpPat (Authorization: Bearer). Clients authenticate with an is740 JWT (mcp-auth, issuer WSO2IS740) minted from the M2M app below. mcp-acl-list: tools in deny mode, so ONLY allowedTools are listed and callable; every resource and prompt is denied. Edit allowedTools and re-run the script to change the restriction.",
+  "id": "githubmcp",
+  "displayName": "GitHubMcp",
+  "description": "GitHub remote MCP server for Claude Code, read-only tool allowlist enforced by the gateway",
+  "version": "v1.0.0",
+  "context": "/githubmcp",
+  "upstreamUrl": "https://api.githubcopilot.com/mcp",
+  "mcpSpecVersion": "2025-06-18",
+  "isApp": "ClaudeCodeGitHubMcp",
+  "allowedTools": [
+    "get_me",
+    "search_repositories",
+    "get_file_contents",
+    "list_commits",
+    "get_commit",
+    "list_tags",
+    "get_tag",
+    "list_releases",
+    "get_latest_release",
+    "get_label",
+    "list_issues",
+    "issue_read",
+    "search_issues",
+    "list_pull_requests",
+    "pull_request_read",
+    "search_pull_requests",
+    "search_code"
+  ],
+  "allowedResources": [],
+  "allowedPrompts": []
+}

@@ -106,6 +106,7 @@ so the file grows during the run. Don't add those fields yourself.
 | `identityProvider.platformOrgHandle` | keep the default `fullfloworg` (script 12 registers it) |
 | `useCase.active` | keep `insurance` for a clean install |
 | `claude.wso2ClaudeKey`, `claude.codeDemoSettingsFile` | Anthropic key and Claude Code settings path (optional, guardrail lab's Claude Code proxy) |
+| `github.mcpPat` | GitHub fine-grained PAT for the Claude Code demo's GitHub MCP proxy (optional; packs with `githubMcp`, e.g. retail — steps in `use_cases/retail/README.md`). `github.mcpClient` is written by `github-mcp-proxy.sh` |
 | `mistral.mistral_key` | Mistral key (optional; the demo runs on OpenAI, and the Mistral steps skip when it's empty) |
 | `google.clientId`, `google.clientSecret`, `google.redirectUri` | Google OAuth client (optional) |
 | `IdentityServer740.smtp.*` | Mailtrap SMTP (optional; set `enabled` to `true`) |

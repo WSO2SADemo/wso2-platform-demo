@@ -371,6 +371,17 @@ deploy_platform_api "PlatformRetailInternalAgentChatAPI" "{
     '/internal_retail_obo/obo_chat': '',
 }"
 
+# PlatformRetailIssueAPI (2026-12-11) — the employee portal's Issue management page (retail_issue_agent,
+# scripts/37-deploy-integration-retail-issue-agent.sh): GitHub issues/commits and an issue chat agent, all through
+# the AI Gateway (githubmcp MCP proxy + generic Claude Code proxy). Any valid is740 token ('' = auth, no scope).
+deploy_platform_api "PlatformRetailIssueAPI" "{
+    '/retail_issues/health': '',
+    '/retail_issues/issues': '',
+    '/retail_issues/issues/{number}': '',
+    '/retail_issues/commits': '',
+    '/retail_issues/chat': '',
+}"
+
 # PlatformRetailGuardrailChatAPI (2026-09-09) — the "evaluation agent"
 # flow, own agent identity (agentID/agentSecret via RetailGuardrailApp),
 # dedicated OpenAI LLM proxy (RetailGuardrailProxy,

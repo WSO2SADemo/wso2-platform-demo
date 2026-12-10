@@ -8,6 +8,26 @@ alone, since fixes here land across multiple sessions.
 
 ---
 
+## OPEN (2026-12-11): "Issue management" page (governed GitHub issue agent) only in retail — add to the other packs
+
+Retail's employee portal has a Workspace item **Issue management**: GitHub issues and commits of
+`ramindu90/ai-governance-demo` plus an issue chat agent, all through the AI Gateway (GitHub via the `githubmcp`
+MCP proxy with its 17-tool allowlist, Claude via the generic `/<pack>/claudecodeproxy`). It shows the Claude Code
+demo's four behaviours in the portal: a project question answered, an unrelated one declined, "list the branches"
+fails (no tool), "list the latest commits" works.
+
+Retail pieces: `integration/retail_issue_agent` (no tracing, no ICP), `scripts/37-deploy-integration-retail-issue-agent.sh`
+(deploy step `issue-agent`), `apim_artefacts/{Platform,}RetailIssueAPI` (02.1, 02.3, 09 subscription, API Portal via 27),
+`sample_ui_apps/retail-employee-portal/src/pages/IssueManagement.jsx` (+ nav in EmployeeDashboard.jsx, `issueApiBase` in
+config.js), `usecase.json` (apim.apis, apiPortal.apis, kubernetes lists, step).
+
+To add it to insurance / energy / tax: the pack first needs the `githubMcp` section + `github-mcp-proxy` step (retail
+only today), then copy the pieces above with the pack's names (`<pack>_issue_agent`, `<Pack>IssueAPI`, the employee
+portal's sidebar) and the Claude Code proxy key path `claude.codeProxy.<pack>.apiKey`. `new-usecase.py` copies from a
+source pack, so scaffolding a new pack from retail brings it along.
+
+---
+
 ## BLOCKED (2026-12-11): Choreo Agent Manager agent limit → one project per use case, then set up the A2A pairs
 
 - **Blocker:** Choreo Agent Manager (`console.cloud.choreolabs.com`) limits how many agents an organization can have.

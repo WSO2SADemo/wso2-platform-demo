@@ -1,0 +1,27 @@
+[container.image]
+repository="ramilu90"
+name="retail_issue_agent"
+tag="1.0.0"
+
+# Secrets (env vars, read via os:getEnv defaults in config.bal). The deploy script
+# (scripts/37-deploy-integration-retail-issue-agent.sh) creates the Secret from credentials.json.
+[[cloud.secret.envs]]
+key_ref="mcpClientId"
+secret_name="ballerina-retail-issue-agent-secrets"
+
+[[cloud.secret.envs]]
+key_ref="mcpClientSecret"
+secret_name="ballerina-retail-issue-agent-secrets"
+
+[[cloud.secret.envs]]
+key_ref="claudeProxyKey"
+secret_name="ballerina-retail-issue-agent-secrets"
+
+[[cloud.secret.envs]]
+key_ref="truststorePassword"
+secret_name="ballerina-retail-issue-agent-secrets"
+
+# Non-secret values (BAL_CONFIG_DATA TOML), also written by the deploy script.
+[[cloud.config.envs]]
+key_ref="BAL_CONFIG_DATA"
+config_name="ballerina-values-retail-issue-agent"
