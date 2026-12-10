@@ -1,0 +1,163 @@
+# Agent Manager: WSO2 Integrator chat agent + A2A specialist
+
+A two-agent scenario for WSO2 Agent Manager (AMP) that works with every industry pack:
+
+- **Concierge**, the customer-facing **Chat Agent**, built with **WSO2 Integrator (Ballerina)**. It answers from the pack's MCP tools, but only the read and shopping tools its scenario allows.
+- **Specialist**, an **A2A Agent** in Python (official `a2a-sdk`, LangGraph). It owns the money case of the pack (returns, claims, refunds) with its own, different tool allowlist.
+- The concierge hands those cases to the specialist over **A2A 1.0**. It reads the specialist's agent card, then sends `SendMessage`, all through the Agent Manager gateway.
+
+```
+ Try It / chat UI ─► Concierge (Ballerina, Chat Agent :8000) ──A2A 1.0 (card + SendMessage)──► Specialist (Python a2a-sdk, A2A Agent :9099)
+                        │ API-Key          │ X-API-Key / AgentID                                  │ API-Key          │ X-API-Key / AgentID
+                        ▼                  ▼                                                      ▼                  ▼
+                  AMP LLM proxy      AMP MCP proxy (tools: read + order)                    AMP LLM proxy      AMP MCP proxy (tools: return/claim/refund)
+                        └──────────► OpenAI            └──────────► pack MCP server on Devant (retailmcp, insurancemcp, energymcp, taxmcp) ◄──┘
+```
+
+What it shows in Agent Manager, mapped to the questions customers ask:
+
+| Topic | Where it shows |
+|---|---|
+| Framework-agnostic lifecycle | One project, a Ballerina agent and a Python agent, both platform-hosted, dev → prod |
+| Agent identity | Each agent has its own AgentID; MCP proxy in **OAuth** mode means every tool call carries the agent's own token |
+| Least-privilege tools | Concierge gets 4–5 tools, specialist 3–5 different ones, from the same MCP server (allowlist in code + **Manage Tools** / scopes on the proxy) |
+| Agent-to-agent governance | The specialist is reachable only through the gateway (API key or JWT), and the agent card is served and rewritten by the gateway |
+| Traces | Concierge trace: LLM spans (model, tokens), MCP tool spans, the A2A call; specialist trace for the same hand-off |
+| Evaluation | Evaluators/monitors on both agents (AMP Console) |
+| Kill switch | **Suspend** the specialist: the concierge says the returns/claims/refund desk is unavailable and keeps helping with everything else |
+| Guardrails | LLM guardrails on either agent's LLM configuration, no redeploy |
+
+## Scenarios
+
+One file per pack in `scenarios/`. Each file holds the brand, both prompts, both tool allowlists, the A2A skill and the demo prompts. `scripts/gen-scenarios.py` copies them into both agents. Run it after any edit and commit the generated `concierge-agent/scenarios.bal`. The agents pick one with the env var `SCENARIO`.
+
+| `SCENARIO` | Concierge (Integrator) | Specialist (A2A) | MCP server (Devant / `~/WSO2Integrator/ipaas`) | Auto limit | Tested locally |
+|---|---|---|---|---|---|
+| `retail` | Nordvik Shopping Assistant: getMember, getOrders, searchProducts, placeOrder | Nordvik Returns Agent: getOrders, getReturns, startReturn | `retailmcp` | €100 | yes, 2026-12-07 |
+| `insurance` | HealthGuard Member Assistant: getPolicy, getClaims | HealthGuard Claims Specialist: getPolicy, getClaims, submitClaim | `insurancemcp` | $1,000 | not yet |
+| `energy` | Solara Customer Assistant: getAccount, getBills, getReadings, listTariffs, getOutages | Solara Billing Specialist: getBills, getReadings, getRefunds, submitMeterReading, requestRefund | `energymcp` | €50 | not yet (no local jar) |
+| `tax` | Civica Taxpayer Assistant: getTaxpayer, getReturns, getAssessments, getDeadlines, listDeductions | Civica Refund Specialist: getReturns, getRefunds, listDeductions, fileAmendment, requestRefund | `taxmcp` | €500 | yes, 2026-12-07 |
+
+New pack: copy a scenario file, change the brand, prompts, tool names (from the pack's `<id>mcp/mcp_server.bal`) and demo prompts, then run `scripts/gen-scenarios.py`. No code changes are needed.
+
+## Files
+
+| Path | What |
+|---|---|
+| `concierge-agent/` | Ballerina **2201.13.4** package (the AMP Ballerina buildpack supports 2201.13.x only). `main.bal` is the chat contract and agent; `llm.bal` is the model provider for the AMP LLM proxy; `mcp.bal` is the MCP toolkit with allowlist and API-key/AgentID auth; `a2a.bal` is the A2A client tool `askSpecialist`; `config.bal` reads env vars and discovers injected ones |
+| `concierge-agent/libs/`, `native/` | 1 KB jar behind `AmpModelProvider.generate()` (see "Why the custom model provider") |
+| `specialist-agent/` | Python 3.11/3.12 A2A server (`app.py` card + `/rpc` + `/rest`), engine (`agent.py`), env discovery (`config.py`, same rules as `amp-python-agents`), AgentID tokens (`agent_identity.py`) |
+| `scenarios/*.json` | The scenario definitions (single source) |
+| `run-local.sh`, `test.sh` | Local run without Agent Manager; PASS/FAIL check (local or against the AMP invoke URL) |
+
+### Why the custom model provider
+
+The AMP LLM proxy authenticates with an **`API-Key`** header and needs `Authorization` empty. The stock `ballerinax/ai.openai` provider always sends `Authorization: Bearer` and can't add headers. `llm.bal` sends the right header and records the same GenAI chat span (`ballerina/ai.observe`), so model, tokens and messages still appear in AMP traces.
+
+`ai:ModelProvider` also requires a dependently typed `generate()`, which Ballerina only allows as an external function. `ai:Agent` never calls it, so it's backed by a one-class jar that returns an error. Rebuild the jar with `javac --release 21 -cp <ballerina-rt-2201.13.x.jar> -d out native/src/demo/amp/UnsupportedGenerator.java && jar cf libs/amp-unsupported-generate.jar -C out .`.
+
+Likewise, `ai:McpToolKit` can't add headers, so `mcp.bal` sends `X-API-Key` itself (or a Bearer token minted with the agent's AgentID).
+
+## Run locally (no Agent Manager)
+
+```bash
+cd features/agent-manager/integrator-a2a
+./run-local.sh retail        # MCP :8084 (from ~/WSO2Integrator/ipaas/retailmcp), specialist :9099, concierge :8000
+./test.sh retail             # PASS/FAIL
+curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d '{"session_id":"s1","message":"Hi, my email is sam@gmail.com. The t-shirt from order NV-1042 is the wrong colour, I want to return it."}'
+./run-local.sh stop
+```
+
+The first run creates `.venv` (about 5 minutes). OpenAI is called directly with `credentials.json → openAI.wso2openAIKey`. The MCP mock keeps its data in memory, so restart it (re-run `run-local.sh`) to reset the demo data.
+
+## Step-by-step: Agent Manager (Cloud or self-hosted 2026.11.0+)
+
+A2A agents need Agent Manager **2026.11.0 STS / Cloud**. The 1.0.0 LTS line doesn't have the A2A Agent type.
+
+**Prerequisites:**
+- The pack's MCP server on Devant, as in `amp-python-agents/<pack>/README.md` Part A: `retailmcp` etc., scale-to-zero off, Production URL ending in `/mcp`.
+- This folder in a GitHub repository that Agent Manager can read. The Project Paths below assume the platform repo; if Agent Manager can't read it, copy the two agent folders into `ramindu90/amp-python-agents/a2a/` and use those paths.
+
+### 1. Shared resources (once per organization)
+
+1. **LLM Service Provider**: reuse `retail-openai` (or any OpenAI one). Under **Access Control**, allow `gpt-4o-mini`.
+2. **MCP Server**: reuse `retail-mcp` (pack Part C) with the Devant Production URL. Under **Security**, choose **API Key** (header `X-API-Key`) for the first run. Switch to OAuth/AgentID in step 5.
+
+### 2. Specialist: A2A Agent (Python)
+
+Project `retail` → **Add Agent** → **Platform-Hosted Agent** → **Source Code**:
+
+| Field | Value |
+|---|---|
+| Name | `nordvik-returns-agent` (the `specialist.name` of the scenario) |
+| Repository / Branch | the repo holding this folder / `main` |
+| Project Path | `features/agent-manager/integrator-a2a/specialist-agent` |
+| Build | **Python**, version `3.12`, start command `python main.py` |
+| Enable auto instrumentation | on |
+| Agent Type | **A2A Agent**, Port **9099** |
+| Env vars | `SCENARIO=retail`, `OPENAI_MODEL=gpt-4o-mini` (optional) |
+| LLM provider / MCP | `retail-openai` / `retail-mcp` |
+
+Then **Deploy**. When it's up:
+- Under **Configure → Configurations and Secrets**, set **Endpoint Authentication = API key** and create a key. That key is what the concierge uses.
+- Under **Configure → A2A** tab, the agent card should show the skill **Process a return**. If it shows **Failed**, click **Refetch**.
+- Copy the **Invoke URL**.
+- Check it: `A2A_URL=<invoke url> A2A_KEY=<key> ./test.sh retail` (the card check passes; the chat checks need step 3).
+
+### 3. Concierge: Chat Agent (WSO2 Integrator)
+
+**Add Agent** → **Platform-Hosted Agent** → **Source Code**:
+
+| Field | Value |
+|---|---|
+| Name | `nordvik-shopping-assistant` |
+| Project Path | `features/agent-manager/integrator-a2a/concierge-agent` |
+| Build | **Ballerina** (version comes from `Ballerina.toml`: 2201.13.4) |
+| Enable auto instrumentation | on (the package imports `ballerinax/amp`) |
+| Agent Type | **Chat Agent** (port 8000, `/chat`) |
+| Env vars | `SCENARIO=retail`, `SPECIALIST_A2A_URL=<specialist invoke URL>`, `SPECIALIST_A2A_API_KEY=<specialist key>` (mark it **secret**) |
+| LLM provider / MCP | `retail-openai` / `retail-mcp` |
+
+No env-var renaming is needed. The agent discovers the injected `<PREFIX>_URL`/`_API_KEY` pairs, as the Python agents do. `GET /health` shows what it found.
+
+### 4. Test (Try It on the concierge)
+
+1. "Hi, my email is sam@gmail.com. What did I order recently?" → NV-1057, NV-1042, NV-0988 (MCP tool spans)
+2. "Do you have the Linen Shirt in white, size M?" → in stock, €45
+3. "The t-shirt from order NV-1042 is the wrong colour, I want to return it." → **A2A hand-off** → RET-2xxx, €39, refunded automatically
+4. "The camel wool coat from NV-1057 has a torn seam, I want my money back." → RET-2xxx, €249, **Returns Agent review**
+5. "Can I also return the linen shirt from order NV-0988?" → refused, already returned
+
+**Traces:** on the concierge, the agent span contains the LLM spans, the MCP tool spans and `askSpecialist` (with the HTTP call to the specialist's `/rpc`). On the specialist, its own trace shows `getOrders` and `startReturn`.
+
+From a terminal: `CHAT_URL=<concierge invoke url> CHAT_KEY=<key> A2A_URL=<specialist invoke url> A2A_KEY=<key> ./test.sh retail`.
+
+### 5. Governance moves for the demo
+
+| Move | How | What the audience sees |
+|---|---|---|
+| Least privilege | On `retail-mcp`, open **Manage Tools**, or set **Security = OAuth** with scopes per role (e.g. `retail-read` for the concierge's role, `retail-returns` for the specialist's role), then redeploy both agents | Each agent calls only its own tools with its own AgentID token; a tool outside its scope gets a 403 at the gateway |
+| Kill switch | **Suspend** `nordvik-returns-agent` (Deploy page) | Step 3 now says the returns desk is unavailable, while steps 1–2 still work. Resume to restore |
+| Revoke a caller | Delete the specialist's API key used by the concierge | Same as suspend, but scoped to one caller |
+| Guardrail | Add a guardrail (e.g. PII or prompt decorator) to the concierge's LLM configuration | Applied without a redeploy |
+| Evaluate | Add evaluators/monitors to both agents | Scores per agent over time |
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Concierge `/chat` 503 "No LLM configured" | No LLM configuration attached in this environment, or not redeployed since |
+| Concierge says the specialist is unavailable (HTTP 400) | The `A2A-Version` header is missing. The concierge always sends it, so the URL likely isn't the specialist's invoke URL |
+| … (HTTP 401) | `SPECIALIST_A2A_API_KEY` is wrong or revoked, or the endpoint auth changed |
+| … (HTTP 404/503) | Specialist suspended or not deployed in this environment |
+| Specialist fails every task with JSON-RPC `-32603` | `a2a-sdk` older than 1.1.5 with auto instrumentation; keep the pin in `requirements.txt` |
+| `tools: []` on `/health` | MCP proxy unreachable, Devant cold start, or the proxy denies the tools; see the logs ("MCP tools ready … offered=") |
+| Ballerina build fails on the buildpack | `distribution` must be 2201.13.x |
+
+## Limits (verify before claiming in a demo)
+
+- Linking the concierge trace and the specialist trace into one end-to-end trace (W3C trace-context across the A2A call) isn't documented in Agent Manager. Show two traces side by side.
+- **Suspend** applies to platform-hosted agents only. For externally hosted agents, revoke keys and use short token lifetimes.
+- A2A is 1.0 only (no 0.3 clients) and needs the STS/Cloud lines.
+- The end user is passed to the tools as an email in the prompt. There's no OBO delegation here; the packs' own agents show OBO.

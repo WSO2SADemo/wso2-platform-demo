@@ -1,0 +1,9 @@
+.run/
+.venv/
+specialist-agent/.env
+specialist-agent/__pycache__/
+concierge-agent/target/
+concierge-agent/Config.toml
+
+# Needed by the Agent Manager Ballerina buildpack (platform dependency of concierge-agent); overrides the repo-wide *.jar ignore.
+!concierge-agent/libs/amp-unsupported-generate.jar
