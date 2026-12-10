@@ -116,7 +116,7 @@ paths:
               type: object
               required: [message]
               properties:
-                message: {type: string, example: "Using only the github-via-wso2-gateway MCP server, not git or gh, list the latest commits in ramindu90/ai-governance-demo."}
+                message: {type: string, example: "List the latest commits in ramindu90/ai-governance-demo."}
                 sessionId: {type: string, example: issue-session-001}
       responses:
         '200':
