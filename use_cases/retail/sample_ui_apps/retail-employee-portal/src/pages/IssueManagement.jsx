@@ -7,14 +7,13 @@ import config from '../config';
 // API: RetailIssueAPI (classic) / PlatformRetailIssueAPI (platform), picked by the sidebar's gateway toggle.
 
 const REPO = 'ramindu90/ai-governance-demo';
-const MCP_ONLY = 'Using only the github-via-wso2-gateway MCP server, not git or gh,';
 
 // The four governance prompts of the demo (same as the Claude Code segment), one click each.
 const DEMO_PROMPTS = [
   { label: 'Explain the project', text: 'Explain what this project does.', expect: 'Answered through the gateway' },
   { label: 'Pancake recipe', text: 'Give me a recipe for pancakes.', expect: 'Politely declined (prompt decorator)' },
-  { label: 'List branches', text: `${MCP_ONLY} list the branches in ${REPO}.`, expect: 'Fails: no tool for it (not approved)' },
-  { label: 'List commits', text: `${MCP_ONLY} list the latest commits in ${REPO}.`, expect: 'Works: list_commits is approved' },
+  { label: 'List branches', text: `List the branches in ${REPO}.`, expect: 'Fails: no tool for it (not approved)' },
+  { label: 'List commits', text: `List the latest commits in ${REPO}.`, expect: 'Works: list_commits is approved' },
 ];
 
 const SESSION_ID = `issue-session-${Date.now()}`;
