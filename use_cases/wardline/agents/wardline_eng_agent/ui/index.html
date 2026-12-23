@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="mark" id="mark">A</div><b id="name">Agent</b>
+  <span class="tag">externally hosted agent · LLM, MCP and identity from WSO2 Agent Manager</span>
+</header>
+<div class="page">
+  <aside class="card">
+    <h2>What Agent Manager gives this agent</h2>
+    <p class="small muted">The agent runs on this machine. Everything it uses comes from Agent Manager.</p>
+    <dl id="wiring"><dt>LLM</dt><dd class="muted">loading…</dd></dl>
+
+    <h3>Agent ID token (the agent's own identity)</h3>
+    <p class="small muted">Client credentials from Agent Manager's Agent ID, minted for the MCP server on every turn.
+      Its scopes follow the roles assigned to the agent in <b>Agent ID → Roles</b>.</p>
+    <div id="scopes"></div>
+    <code class="jwt" id="jwt">—</code>
+    <details><summary>Decoded (header + payload)</summary><pre class="claims" id="claims"></pre></details>
+    <p><button class="btn" id="refresh">Mint a new token</button></p>
+
+    <h3>Try it</h3>
+    <ol class="small">
+      <li>Ask something that only reads: the token carries the read scope, the tool chip is green.</li>
+      <li>Ask it to change something: if no role assigned to the agent holds the write scope, the Agent Manager
+        gateway refuses the tool (403, red chip).</li>
+      <li>In Agent Manager → <b>Agent ID → Roles</b>, assign a role that holds the write scope, then ask again: allowed.
+        No restart needed.</li>
+      <li>Agent Manager → your agent → <b>Traces</b>: one trace per question, with the LLM and tool calls in it.</li>
+    </ol>
+  </aside>
+
+  <section class="card chat">
+    <div class="chat-head">
+      <div>
+        <h2 id="chat-title">Chat</h2>
+        <p class="small muted" id="chat-sub"></p>
+      </div>
+      <button class="btn" id="reset">New chat</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <form id="composer">
+      <input id="input" autocomplete="off" placeholder="Ask the agent…">
+      <button class="btn primary" id="send">Send</button>
+    </form>
+  </section>
+</div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

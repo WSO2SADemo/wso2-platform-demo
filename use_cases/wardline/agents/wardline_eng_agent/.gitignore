@@ -1,0 +1,4 @@
+config.env
+*.crt
+.venv/
+__pycache__/

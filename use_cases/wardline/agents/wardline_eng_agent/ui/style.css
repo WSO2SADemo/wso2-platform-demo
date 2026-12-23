@@ -1,0 +1,45 @@
+/* The sample UI's styles. */
+:root { --navy:#0b2545; --navy2:#13315c; --red:#e63946; --bg:#f4f6fa; --line:#dde3ec; --muted:#5c6b80; --ok:#1d8a5b; --okbg:#e5f5ee; --deny:#c62835; --denybg:#fdecee; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:#1b2430; background:var(--bg); }
+header { background:var(--navy); color:#fff; display:flex; align-items:center; gap:14px; padding:12px 22px; }
+header .mark { width:28px; height:28px; border-radius:7px; background:var(--red); display:grid; place-items:center; font-weight:700; }
+header b { font-size:16px; } header em { font-style:normal; opacity:.75; }
+header .tag { margin-left:auto; font-size:12px; background:var(--navy2); padding:4px 10px; border-radius:20px; }
+.page { display:grid; grid-template-columns: 360px 1fr; gap:18px; padding:18px 22px; max-width:1400px; margin:0 auto; }
+.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+h2 { font-size:15px; margin:0 0 6px; color:var(--navy); } h3 { font-size:13px; margin:14px 0 4px; color:var(--navy); }
+.muted { color:var(--muted); } .small { font-size:12px; }
+code { font:12px ui-monospace, SFMono-Regular, Menlo, monospace; background:#f0f3f8; padding:1px 4px; border-radius:4px; word-break:break-all; }
+dl { margin:6px 0 0; display:grid; grid-template-columns: 74px 1fr; gap:6px 8px; font-size:12px; }
+dt { color:var(--muted); } dd { margin:0; word-break:break-all; }
+.scope { display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:12px; font-size:12px; background:var(--okbg); color:var(--ok); }
+.scope.none { background:var(--denybg); color:var(--deny); }
+.jwt { display:block; font:11px ui-monospace, Menlo, monospace; word-break:break-all; max-height:90px; overflow:auto; background:#f7f9fc; border:1px solid var(--line); border-radius:6px; padding:6px; margin-top:6px; }
+.jwt .h { color:#b3261e; } .jwt .p { color:#6a3fb5; } .jwt .s { color:var(--muted); font-style:italic; }
+details summary { cursor:pointer; font-size:12px; margin-top:6px; color:var(--navy2); }
+pre.claims { font-size:11px; background:#f7f9fc; border:1px solid var(--line); border-radius:6px; padding:8px; overflow:auto; max-height:260px; }
+button { font:inherit; cursor:pointer; }
+.btn { border:1px solid var(--line); background:#fff; border-radius:7px; padding:6px 12px; }
+.btn.primary { background:var(--navy); color:#fff; border-color:var(--navy); }
+.btn:disabled { opacity:.5; cursor:default; }
+.chat { display:flex; flex-direction:column; height: calc(100vh - 100px); }
+.chat-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.messages { flex:1; overflow:auto; padding:10px 2px; display:flex; flex-direction:column; gap:10px; }
+.msg { display:flex; flex-direction:column; max-width:82%; }
+.msg.user { align-self:flex-end; align-items:flex-end; }
+.bubble { padding:10px 13px; border-radius:12px; white-space:pre-wrap; }
+.user .bubble { background:var(--navy); color:#fff; border-bottom-right-radius:3px; }
+.assistant .bubble { background:#eef2f8; border-bottom-left-radius:3px; }
+.bubble a { color:inherit; }
+.chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+.chip { font-size:11px; padding:2px 8px; border-radius:12px; background:var(--okbg); color:var(--ok); }
+.chip.deny { background:var(--denybg); color:var(--deny); } .chip.warn { background:#fff4e0; color:#8a5a00; }
+.chip small { opacity:.75; margin-left:3px; }
+.samples { display:flex; flex-direction:column; gap:8px; margin:auto 0; }
+.sample { text-align:left; border:1px dashed #b9c4d6; background:#fff; border-radius:8px; padding:9px 12px; color:var(--navy2); }
+.sample:hover { background:#f6f8fc; }
+form { display:flex; gap:8px; border-top:1px solid var(--line); padding-top:12px; }
+form input { flex:1; border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; }
+.typing { color:var(--muted); font-style:italic; }
+ol { padding-left:18px; margin:6px 0; } li { margin:3px 0; }
